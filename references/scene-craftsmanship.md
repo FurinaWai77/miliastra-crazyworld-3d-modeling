@@ -29,10 +29,11 @@ Within the layout itself, build **Macro → Meso → Micro**:
    - Extend island/cliff skirts cleanly below the waterline or cliff floor so camera angles near water never reveal hollow undersides.
    - Keep boundary/foundation fill blocks tucked inside perimeter walls and cliffs so flat geometric edges do not poke out into open water or valleys.
 2. **Meso (Road Network, Ramps, Stairs & Structural Supports)**:
-   - Design roads as continuous elevation paths rather than disconnected flat rectangles.
+   - **Route layout**. Connect spawn or arrival points, junctions, entrances, and destinations with a continuous road surface and coherent elevations. Set widths, turning space, and changes of level for the intended player, vehicle, or traffic. Use openings and recognizable landmarks to clarify the way at important turns.
    - **Gentle elevation changes**: use smooth pitched road slabs aligned continuously along the climb direction, avoiding staircase-like jagged steps on mild hills.
    - **Steep elevation changes**: use verified **stepped** official stair prefabs. Inspect actual mesh profiles before committing—a prefab named "stair" or "steps" may actually be a flat-top dais or platform.
    - **Bends & corners**: tuck corner transitions cleanly into adjacent road edges with matching prefab material/color; eliminate protruding 45° diamond corners, cantilevered triangles, or mismatched bright filler patches.
+   - **Roadside finish**. Spend detail on shoulders, verges, curbs, and the points where paths meet stairs, buildings, cliffs, or water. Use fitted retaining walls, plants, or props where they belong. Keep the usable road width and the view into each junction clear.
    - **Bridges, viaducts & piers**:
      - Merge shared joints between consecutive arches into a single centered pier (avoid placing duplicate overlapping piers at arch junctions).
      - Never leave flat-bottomed truncated arches hovering above streets or roofs.
@@ -50,6 +51,8 @@ Within the layout itself, build **Macro → Meso → Micro**:
 **For a faithful match to a specific image, broaden the search and compare in detail.** This applies to a user-authored design or real-world subject. Treat the target image as the primary reference for its framing and visible features. Search for about 15–25 distinct reference images, starting with other views of the same subject and version, then looking for close-ups and scale references. Record what each view supports in `work/reference_checklist.md`, along with source links, approximate dimensions, and features still unconfirmed. Count duplicate crops and reposts as one view. If few images exist, record the searches and gaps. Use related examples to inform plausible design choices for unseen areas and label them as inferred.
 
 Compare the target and the build side by side at blockout and again before handoff. For 3D work, use `b.add_vista("ref_match", ...)` to match the reference camera and render `vista_ref_match.png`. For 2D work, compare both images at the same crop and scale. Check silhouette, landmarks and their relative sizes and spacing, negative space, perspective, color and material, plus recognizable details. Compare measurable proportions using the full width, height, or another shared anchor. Record discrepancies, make the corrections supported by the references, and rerender the affected views. Report consequential differences that remain because the reference coverage or native pieces are limited.
+
+When the target image shows a road, give it a dedicated comparison in both passes. Trace its visible centerline, bends, junctions, and endpoints. Compare width against nearby doors or buildings, and use supporting views to check slopes and level changes. Then match visible paving, curbs, walls, and planting along the route. Mark parts beyond the visible route as inferred where supporting views are unavailable.
 
 ## 3. Preventing Visual Artifacts
 
