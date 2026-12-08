@@ -73,7 +73,7 @@ $blender = (python -B "$skill/scripts/doctor.py" --skip-blender-probe --json | C
 python -B "$skill/scripts/export_gia.py" --verify model.gia --compare model.request
 ```
 
-Open `model.blend` to inspect the block. The readback compares `model.gia` against `model.request`. For a prefab build, remove `native_preview=False` and [pass your measured bounds](./prefab-cheatsheet.md#measure-and-use-prefab-bounds) to the builder.
+Open `model.blend` to inspect the block. The readback compares `model.gia` against `model.request`. For a prefab build, remove `native_preview=False` and [pass your measured bounds](./prefab-cheatsheet.md#measure-prefab-bounds-and-silhouettes) to the builder.
 
 ## Project layout
 

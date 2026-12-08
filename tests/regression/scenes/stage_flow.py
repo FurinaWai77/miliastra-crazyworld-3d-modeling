@@ -18,6 +18,16 @@ ap.add_argument("--out")
 stage = ap.parse_known_args(sys.argv[sys.argv.index("--") + 1:])[0].stage
 
 if stage == "blockout":
+    import bpy
+
+    render = bpy.context.scene.render
+    render.resolution_percentage = 50
+    render.image_settings.file_format = "JPEG"
+    render.use_border = True
+    render.use_crop_to_border = True
+    render.border_max_x = 0.75
+    render.use_multiview = True
+    render.image_settings.views_format = "INDIVIDUAL"
     bo = MiliastraSceneBuilder("stage")
     bo.mass("keep", 0, 0, 10, 8, 0.0, 6.0)
     bo.mass("tower", 8, 0, 3, 3, 0.0, 12.0)

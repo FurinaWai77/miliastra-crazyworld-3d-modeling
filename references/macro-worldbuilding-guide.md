@@ -27,9 +27,9 @@ The following four-part blueprint describes the harbor example:
    - `Tier 1` (`Z = 0.8 – 2.2 m`): Waterfront quay promenade, arched entrance Paifang, busy market stalls.
    - `Tier 2` (`Z = 4.2 – 7.5 m`): Terraced upper street, teahouse deck, or stone stairway landing.
    - Connect every tier transition with walkable stone steps (`riser <= 0.35 m`, tread `>= 0.35 m`) or gentle ramps (`<= 25°`).
-3. **Hero Sightline & `add_vista(...)` Framing**:
+3. **Hero Sightline, `vista_spawn` & 3-Layer Depth**:
    - Place **1 Hero Landmark** rising **`>= 1.8x–2.5x` above median building eaves** along the primary visual axis (e.g., Harbor Paifang → Main Stepped Avenue → Multi-Tier Teahouse / Temple Roof).
-   - Register at least 1–2 human-eye **Signature Vistas** pointing down that avenue with `b.add_vista("hero_avenue", (x, y, z), (tx, ty, tz), lens=32.0)`.
+   - Register `b.add_vista("spawn", ...)` at the player's actual entry/spawn viewpoint (plus hero vistas like `hero_avenue`) and verify **foreground–midground–background framing**: foreground framing (archway, eaves, or tree branch), midground leading route, and background landmark silhouette (`≥ 1.4×` surrounding roofs) rather than facing a blank wall or flat roof sea.
 4. **80/20 Entity Budget Plan**:
    - Allocate **50–60%** of budget to Hero Landmark + 2 Secondary Hero Pockets (harbor gate plaza + stepped market junction).
    - Allocate **20–25%** to mid-ground diverse houses (background massing only needs eaves, walls, windows, chimneys—skip interior furniture).
@@ -97,6 +97,14 @@ Visible repetition is the fastest way for a scene to look machine-made. A player
 - Modular structure (fence runs, wall panels, stair treads, roof tiles, lantern strings) may repeat; that is how it is designed to read.
 - For freestanding props, trees and rocks, alternate 2–3 prefab IDs per role, vary yaw freely, vary uniform scale within about ±15%, and cluster them in uneven groups instead of evenly spaced rows.
 
+### Repetition at a route decision
+
+Repeat a module when its rhythm conveys structure or direction. Test the last interval where a player must make a choice. In a shrine approach, paired posts can mark the sides of a path; if the path turns, an opening in the side fence can signal the turn before the destination comes into view. In a guesthouse, repeated porch bays establish the scale of the facade. Set back the entrance and open the rail at its landing so a player approaching the porch can identify the door.
+
+![Two eye-level drawings of the same guesthouse porch. In the left view a continuous rail crosses the door. The right view leaves the door bay open for entry.](../assets/route-review/porch-opening.svg)
+
+The two drawings share the camera, door, posts and path. Compare where the rail meets the path in each. A change at one bay gives the repeated railing a clear endpoint. Use this principle for structural parts within a building; the whole-building prefab budget above still applies. Review the result from the previous stop as well as directly in front of the opening. [Player-route review](./geometry-and-visual-qa.md#follow-the-players-route)
+
 ### Verify
 - Run `audit_scene.py --checks composition`. Treat `repeated_building_prefab` and `clone_army_grid` as defects to fix, not notes to report, unless the brief asks for the repetition. The report lists `building_prefab_variety` (distinct building prefabs ÷ building instances) and the offending IDs in `repeated_building_prefabs`.
 - Inspect the overview and every vista for copies a viewer would notice. The audit only sees prefab IDs, so also check kitbashed or primitive-built houses by eye.
@@ -124,6 +132,8 @@ Keep proportions grounded to a `1.65 m` character:
 - Alleyway / street width: `3.2–5.5 m` (`2–3` carts wide—never a barren `20 m` concrete desert).
 - Market canopies / awnings: `Z_bottom = 2.2–2.6 m`, projecting `1.2–1.8 m` into streets.
 - **Living detail checklist** (target `>= 15–25%` of total entity count): warm lanterns hung under eaves (`--lighting dusk|night`), docked vessels, stacked crates/barrels, wooden carts, signboards, arched footbridges, potted shrubs, coastal pines & bamboo clusters.
+- **Micro-Scene Clustering & Negative Space**: Group props into functional storytelling trios (e.g., tea-stall set, dock-cargo cluster, shrine incense corner) with primary/secondary/accent scale hierarchy instead of sprinkling crates uniformly across the map. Actively preserve **30–40% clean negative space** along road centers, plaza cores, and primary facades so focal points breathe.
+- **Lighting Rhythm (`--lighting dusk|night`)**: Never line streets with uniformly spaced, identical-brightness lanterns. Concentrate warm pools at entrances, intersections, shopfronts, and landmarks while keeping back alleys and distant ridges cooler and darker to guide player wayfinding.
 
 ---
 

@@ -194,7 +194,7 @@ def _container(blob):
     return _decode(blob[20:-4])
 
 
-def check_static_gia(blob, expected_entities=None):
+def check_static_gia(blob, expected_entities=None, *, match_ids=False):
     """Independently decode static world-space entities and compare fields."""
     collection = _container(blob)
     if any(n == 2 for n, _, _ in collection):
@@ -203,8 +203,13 @@ def check_static_gia(blob, expected_entities=None):
     if not assets:
         raise ValueError('Static export cannot be empty')
     errors = []
+    expected_by_id = {}
     if expected_entities is not None and len(expected_entities) != len(assets):
         errors.append('Static entity count mismatch')
+    if expected_entities is not None:
+        expected_by_id = {entity['entity_id']: entity for entity in expected_entities}
+        if len(expected_by_id) != len(expected_entities):
+            errors.append('Duplicate entity_id found in comparison input')
     seen = set()
     max_errors = {'position': 0.0, 'rotation': 0.0, 'scale': 0.0}
     colored = material = 0
@@ -258,6 +263,8 @@ def check_static_gia(blob, expected_entities=None):
             'override_decor_material': bool(_single(appearance, 8, 0, 0)),
             'fill_material': _single(appearance, 9, 0),
         }
+        if enabled and not 0 <= actual_app['opacity'] <= 100:
+            raise ValueError('Opacity must be between 0 and 100')
         transform = _slot(core, 6, 1, 11)
         if _single(transform, 501, 0) != 0xffffffff:
             raise ValueError('Static transform marker invalid')
@@ -270,9 +277,17 @@ def check_static_gia(blob, expected_entities=None):
                 raise ValueError('Non-finite transform')
         if min(coords['scale'].values()) <= 0:
             raise ValueError('Non-positive scale')
-        if expected_entities is None or index >= len(expected_entities):
+        if expected_entities is None:
             continue
-        expected = expected_entities[index]
+        if match_ids:
+            expected = expected_by_id.get(ident)
+            if expected is None:
+                errors.append(f'Static entity ID {ident} missing from comparison input')
+                continue
+        else:
+            if index >= len(expected_entities):
+                continue
+            expected = expected_entities[index]
         if (expected.get('gia_parent_id') is not None or not expected['unit']['is_static']
                 or not expected['visibility']['model_visible'] or expected['display']['display_type'] != 0):
             errors.append(f'Entity {index + 1} contains unsupported source semantics')

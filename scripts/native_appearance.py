@@ -2,7 +2,11 @@
 import bpy
 
 
-def apply_native_appearance(root, appearance, cache):
+def _srgb_to_linear(c: float) -> float:
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def apply_native_appearance(root, appearance, cache, *, use_alpha=True):
     """Set a cached per-appearance collection, preserving source assets and mesh data.
 
     Return unsupported fields so callers can report approximations explicitly.
@@ -16,6 +20,7 @@ def apply_native_appearance(root, appearance, cache):
     color_on = bool(app.get('custom_color_enabled'))
     material_on = bool(app.get('custom_material_enabled'))
     argb = int(app.get('color_argb', 0xFFFFFFFF)) & 0xffffffff
+    alpha = float(app.get('opacity', 100.0)) / 100.0 if color_on and use_alpha else 1.0
     blend = int(app.get('blend_mode', 6700))
     fill = int(app.get('fill_material', 0)) if material_on else None
     unsupported = []
@@ -25,19 +30,21 @@ def apply_native_appearance(root, appearance, cache):
     if material_on and fill not in (6710, 6711):
         unsupported.append(f'fill_material {fill}')
         material_on = False
-    if not color_on and not material_on:
+    if not color_on and not material_on and alpha == 1.0:
         root.instance_collection = base
         return unsupported
 
-    key = (base.name, argb if color_on else None, blend if color_on else None, fill if material_on else None)
+    key = (base.name, argb if color_on else None, blend if color_on else None, fill if material_on else None, alpha)
     if key in cache:
-        root.instance_collection = cache[key]
-        return unsupported
+        variant, preview_gaps = cache[key]
+        root.instance_collection = variant
+        return unsupported + preview_gaps
 
-    tint = tuple(((argb >> shift) & 255) / 255.0 for shift in (16, 8, 0)) if color_on else (1.0, 1.0, 1.0)
+    tint = tuple(_srgb_to_linear(((argb >> shift) & 255) / 255.0) for shift in (16, 8, 0)) if color_on else (1.0, 1.0, 1.0)
     strength = ((argb >> 24) & 255) / 255.0
     collections, objects, materials = {}, {}, {}
-    fill_mat = _fill_material(fill, tint) if material_on else None
+    fill_mat = _fill_material(fill, tint, alpha) if material_on else None
+    alpha_previewed = []
 
     def clone_collection(source):
         if source in collections:
@@ -63,7 +70,10 @@ def apply_native_appearance(root, appearance, cache):
                         new_mat = materials.get(original_mat)
                         if new_mat is None:
                             new_mat = original_mat.copy()
-                            _tint_material(new_mat, tint, strength, blend)
+                            if color_on:
+                                _tint_material(new_mat, tint, strength, blend)
+                            if alpha < 1.0:
+                                alpha_previewed.append(_apply_material_alpha(new_mat, alpha))
                             materials[original_mat] = new_mat
                     duplicate.material_slots[index].link = 'OBJECT'
                     duplicate.material_slots[index].material = new_mat
@@ -76,9 +86,12 @@ def apply_native_appearance(root, appearance, cache):
             duplicate.parent = objects[original.parent]
             duplicate.matrix_parent_inverse = original.matrix_parent_inverse.copy()
             duplicate.matrix_basis = original.matrix_basis.copy()
-    cache[key] = variant
+    preview_gaps = ['opacity on display materials without a Principled shader'] if (
+        alpha < 1.0 and fill_mat is None and (not alpha_previewed or not all(alpha_previewed))
+    ) else []
+    cache[key] = variant, preview_gaps
     root.instance_collection = variant
-    return unsupported
+    return unsupported + preview_gaps
 
 
 def _tint_material(material, tint, strength, blend):
@@ -102,7 +115,35 @@ def _tint_material(material, tint, strength, blend):
         tree.links.new(mix.outputs[0], base)
 
 
-def _fill_material(fill, tint):
+def _apply_material_alpha(material, factor):
+    tree = material.node_tree
+    if tree is None:
+        return False
+    applied = False
+    for shader in tree.nodes:
+        if shader.type != 'BSDF_PRINCIPLED':
+            continue
+        applied = True
+        alpha = shader.inputs['Alpha']
+        if alpha.is_linked:
+            upstream = alpha.links[0].from_socket
+            tree.links.remove(alpha.links[0])
+            multiply = tree.nodes.new('ShaderNodeMath')
+            multiply.operation = 'MULTIPLY'
+            multiply.inputs[1].default_value = factor
+            tree.links.new(upstream, multiply.inputs[0])
+            tree.links.new(multiply.outputs[0], alpha)
+        else:
+            alpha.default_value *= factor
+    if applied:
+        if hasattr(material, 'surface_render_method'):
+            material.surface_render_method = 'DITHERED'
+        else:
+            material.blend_method = 'BLEND'
+    return applied
+
+
+def _fill_material(fill, tint, alpha=1.0):
     mat = bpy.data.materials.new('NativePreview_Ice' if fill == 6710 else 'NativePreview_Petrified')
     mat.use_nodes = True
     tree = mat.node_tree
@@ -135,4 +176,6 @@ def _fill_material(fill, tint):
     elements[1].color = tuple(stops[-1][1][i] * tint[i] for i in range(3)) + (1.0,)
     for position, color in stops[1:-1]:
         elements.new(position).color = tuple(color[i] * tint[i] for i in range(3)) + (1.0,)
+    if alpha < 1.0:
+        _apply_material_alpha(mat, alpha)
     return mat

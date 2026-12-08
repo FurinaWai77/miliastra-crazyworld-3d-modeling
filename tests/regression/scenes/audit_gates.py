@@ -43,7 +43,7 @@ else:
         x0 = -22.0 + (i % 9) * 5.0
         y0 = 4.0 + (i // 9) * 5.0
         b.box("prop", f"crate_block_{i}", x0, x0 + 1.0, y0, y0 + 1.0, 0.0, 1.0, [0.55, 0.40, 0.25, 1.0])
-    # Bulk float_ok on grounded structural/terrain names (>15%): MUST trigger excessive_expected_float & structural_expected_float
+    # Eight floating structures produce different rate warnings at town and cottage scales.
     for i in range(4):
         b.expected_float.add(b.box("pier", f"pier_slab_{i}", -15.0 + i * 5.0, -13.0 + i * 5.0, -18.0, -16.0, 3.0, 3.5, [0.5, 0.4, 0.3, 1.0]))
         b.expected_float.add(b.box("rock", f"rim_rock_{i}", -15.0 + i * 5.0, -13.5 + i * 5.0, 16.0, 17.5, 4.0, 5.5, [0.4, 0.4, 0.42, 1.0]))

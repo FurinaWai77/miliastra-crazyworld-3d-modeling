@@ -10,17 +10,28 @@ passing probes never replaces visual inspection of multi-angle renders.
 import argparse
 import collections
 import json
+import math
 import os
 import re
 import sys
 from pathlib import Path
 
-import bpy
-from mathutils import Vector
-from mathutils.bvhtree import BVHTree
+try:
+    import bpy
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+except ImportError:  # Allow importing pure-Python helpers outside Blender for unit tests
+    bpy = None
+    Vector = None
+    BVHTree = None
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from offline_gia.offline_blend_extract import entity_local_matrix, matrix_error
+try:
+    from offline_gia.offline_blend_extract import entity_local_matrix, matrix_error, mismatched_special_roots, objects_missing_export_roles
+except Exception:
+    entity_local_matrix = None
+    matrix_error = None
+    objects_missing_export_roles = None
 
 VALID_CHECKS = {"integrity", "grounding", "coplanar", "clipping", "composition"}
 WATER_KEYWORDS = (
@@ -55,8 +66,11 @@ def parse_args():
                     choices=("landmark", "terraces", "ridge"),
                     help="Check an intended dominant skyline, stepped ground, or continuous ridge (repeatable)")
     ap.add_argument("--budget", type=int, default=0, help="Optional total item cap (0 = report counts only)")
+    ap.add_argument("--ignore-object", action="append", default=[],
+                    help="Omit a named Blender-only reference from plugin-free roundtrip checks (repeatable)")
     ap.add_argument("--export-mode", default="", help="Optional export mode override for round-trip check")
-    ap.add_argument("--gap-threshold", type=float, default=0.25, help="Positive bottom-gap threshold in meters (default 0.25; use 0.02 for props)")
+    ap.add_argument("--gap-threshold", type=float, default=None,
+                    help="Positive bottom-gap threshold in meters (default: 0.02 for prop scale, 0.25 otherwise)")
     ap.add_argument("--max-findings", type=int, default=30, help="Max findings saved per check (default 30)")
     ap.add_argument("--out", help="Optional JSON report output path (if omitted, prints top findings to stdout)")
     ap.add_argument("--expected-float", default="",
@@ -67,6 +81,7 @@ def parse_args():
     ap.add_argument("--no-world-ground", action="store_true", help="Report unsupported bottoms even at/under the ground plane")
     ap.add_argument("--no-plugin", action="store_true", help="Do not import miliastra_ugc; verify scene objects and transforms against the request and snapshot")
     ap.add_argument("--allow-primitives", action="store_true", help="Suppress excessive_primitives warnings (e.g. for intentional 2D pixel art or primitive props)")
+    ap.add_argument("--backdrop-prefix", default="", help="Optional comma-separated name prefixes explicitly marking backdrop cliffs/mountains")
     return ap.parse_args(argv)
 
 
@@ -231,7 +246,7 @@ def annotate_and_cluster(rows, meta, rules):
     return rows, out
 
 
-def check_snapshot_roundtrip(scene, saved, snapshot):
+def check_snapshot_roundtrip(scene, saved, snapshot, ignored=()):
     entities = {e["entity_id"]: e for e in saved["entities"]}
     roots = [obj for obj in scene.objects if obj.get("gil_roundtrip_role") == "entity_root"]
     root_ids = {obj.get("gil_entity_id") for obj in roots}
@@ -255,7 +270,10 @@ def check_snapshot_roundtrip(scene, saved, snapshot):
                 or obj.get("gil_entity_name") != entity.get("name")):
             changed.append(entity["entity_id"])
     snapshot_equal = saved == snapshot
-    matches = snapshot_equal and ids_match and not changed
+    unmarked, untracked = objects_missing_export_roles(scene, set(ignored))
+    absent_ignored = sorted(set(ignored) - {obj.name for obj in scene.objects})
+    unmatched_special_roots = mismatched_special_roots(scene, saved)
+    matches = snapshot_equal and ids_match and not (changed or unmarked or untracked or absent_ignored or unmatched_special_roots)
     return {
         "status": "verified" if matches else "mismatch",
         "source": "embedded_snapshot_plugin_free",
@@ -266,11 +284,146 @@ def check_snapshot_roundtrip(scene, saved, snapshot):
         "max_matrix_err": round(max_matrix, 6),
         "changed_entity_count": len(changed),
         "changed_entity_sample": changed[:10],
+        "unmarked_entity_count": len(unmarked),
+        "unmarked_entity_sample": unmarked[:10],
+        "untracked_object_count": len(untracked),
+        "untracked_object_sample": untracked[:10],
+        "ignored_names_not_found": absent_ignored,
+        "mismatched_special_roots": unmatched_special_roots,
         "exact_equal": matches,
     }
 
 
-def check_integrity(scene, args, ugc_mod, ugc_err):
+WALKABLE_COLLISION_KW = (
+    "路面", "道路", "街道", "石阶", "台阶", "楼梯", "步道", "桥面", "地板", "平台", "台基",
+    "road", "street", "stair", "step", "bridge", "floor", "platform", "pad", "walkway", "deck",
+)
+
+
+def load_catalog_semantics(lib_dir: str | None = None) -> dict[int, str]:
+    """Optional mapping of prefab_id -> 'name category tags' from official_prefab_blender_library.json."""
+    try:
+        from doctor import find_miliastra_assets
+        lib_root, _ = find_miliastra_assets(lib_dir, None)
+        if not lib_root:
+            return {}
+        cat_path = Path(lib_root) / "official_prefab_blender_library.json"
+        if not cat_path.is_file():
+            return {}
+        raw = json.loads(cat_path.read_bytes())
+        out: dict[int, str] = {}
+        for p in raw.get("prefabs", []) if isinstance(raw, dict) else []:
+            if not isinstance(p, dict) or "prefab_id" not in p:
+                continue
+            pid = int(p["prefab_id"])
+            parts = [
+                str(p.get("name") or p.get("display_name") or ""),
+                str(p.get("category") or p.get("group") or ""),
+                " ".join(str(t) for t in (p.get("tags") or [])),
+            ]
+            out[pid] = " ".join(s for s in parts if s).strip()
+        return out
+    except Exception:
+        return {}
+
+
+def analyze_request_entities(ents: list[dict], scene_scale: str = "auto", catalog_text: dict[int, str] | None = None) -> tuple[dict, list[dict]]:
+    """Pure-Python request-level integrity checks: non-uniform/negative scale, opacity caveat, gameplay walkable collision."""
+    catalog_text = catalog_text or {}
+    neg_scale = []
+    nonuniform_scale = []
+    semi_transparent = []
+    walkable_no_col = []
+
+    for e in ents:
+        if not isinstance(e, dict):
+            continue
+        pid = int(e.get("prefab_id", 0) or 0)
+        name = str(e.get("name") or e.get("local_id") or e.get("entity_id") or "")
+        is_prim = 10009001 <= pid <= 10009009
+        sc = e.get("scale")
+        if not is_prim and isinstance(sc, dict):
+            vals = [float(sc.get("x", 1.0)), float(sc.get("y", 1.0)), float(sc.get("z", 1.0))]
+            if min(vals) < 0.0:
+                neg_scale.append({"name": name, "prefab_id": pid, "scale": [round(v, 3) for v in vals]})
+            else:
+                abs_v = [abs(v) for v in vals]
+                if min(abs_v) > 1e-6:
+                    ratio = max(abs_v) / min(abs_v)
+                    if ratio > 2.5:
+                        nonuniform_scale.append({
+                            "name": name, "prefab_id": pid,
+                            "ratio": round(ratio, 2), "scale": [round(v, 3) for v in vals],
+                        })
+
+        app = e.get("appearance")
+        if isinstance(app, dict) and "opacity" in app:
+            try:
+                op = float(app["opacity"])
+                if op < 99.9:
+                    semi_transparent.append({"name": name, "opacity": round(op, 1)})
+            except (TypeError, ValueError):
+                pass
+
+        if scene_scale == "gameplay":
+            col = e.get("collision")
+            if isinstance(col, dict) and col.get("is_active") is False:
+                hay = f"{name} {catalog_text.get(pid, '')}".lower()
+                if any(k in hay for k in WALKABLE_COLLISION_KW):
+                    walkable_no_col.append({"name": name, "prefab_id": pid})
+
+    metrics = {
+        "negative_scale_count": len(neg_scale),
+        "extreme_nonuniform_scale_count": len(nonuniform_scale),
+        "semi_transparent_count": len(semi_transparent),
+    }
+    warnings = []
+    if neg_scale:
+        warnings.append({
+            "code": "negative_scale",
+            "count": len(neg_scale),
+            "sample": neg_scale[:10],
+            "message": (
+                f"{len(neg_scale)} non-primitive prefab(s) use negative scale (mirroring), which can invert normals or "
+                "misalign hitboxes in Miliastra. Use positive scales and rotation instead."
+            ),
+        })
+    if nonuniform_scale:
+        nonuniform_scale.sort(key=lambda r: -r["ratio"])
+        warnings.append({
+            "code": "extreme_nonuniform_scale",
+            "count": len(nonuniform_scale),
+            "sample": nonuniform_scale[:10],
+            "message": (
+                f"{len(nonuniform_scale)} non-primitive prefab(s) exceed 2.5x non-uniform scale distortion "
+                f"(max {nonuniform_scale[0]['ratio']}x on {nonuniform_scale[0]['name']}), causing UV stretching in-game."
+            ),
+        })
+    if semi_transparent:
+        warnings.append({
+            "code": "opacity_preview_caveat",
+            "severity": "info",
+            "count": len(semi_transparent),
+            "sample": semi_transparent[:10],
+            "message": (
+                f"{len(semi_transparent)} entity(s) set opacity < 100%. Note: Blender renders this as semi-transparent, "
+                "whereas Yuanxing static-decoration color_argb uses the 4th byte as color-blend strength, not alpha."
+            ),
+        })
+    if walkable_no_col:
+        metrics["walkable_collision_disabled_count"] = len(walkable_no_col)
+        warnings.append({
+            "code": "walkable_collision_disabled",
+            "count": len(walkable_no_col),
+            "sample": walkable_no_col[:10],
+            "message": (
+                f"{len(walkable_no_col)} walkable road/stair/bridge/floor entity(s) have collision=False in gameplay mode."
+            ),
+        })
+    return metrics, warnings
+
+
+def check_integrity(scene, args, ugc_mod, ugc_err, catalog_text=None):
     unpacked = [img.name for img in bpy.data.images if img.packed_file is None and img.filepath]
     out = {
         "unpacked_images": len(unpacked),
@@ -302,6 +455,11 @@ def check_integrity(scene, args, ugc_mod, ugc_err):
                 out["primitive_note"] = msg
                 if not getattr(args, "allow_primitives", False):
                     integrity_warnings.append({"code": "excessive_primitives", "message": msg})
+            ent_metrics, ent_warnings = analyze_request_entities(
+                ents, scene_scale=getattr(args, "scene_scale", "auto"), catalog_text=catalog_text
+            )
+            out.update(ent_metrics)
+            integrity_warnings.extend(ent_warnings)
         if args.budget > 0:
             out["within_budget"] = total <= args.budget
             util = round(total / args.budget, 3)
@@ -313,7 +471,7 @@ def check_integrity(scene, args, ugc_mod, ugc_err):
         text_name = scene.get("miliastra_ugc_scene_text_name")
         if ugc_mod is None and isinstance(text_name, str) and text_name in bpy.data.texts:
             snap = json.loads(bpy.data.texts[text_name].as_string())
-            out["roundtrip"] = check_snapshot_roundtrip(scene, saved, snap)
+            out["roundtrip"] = check_snapshot_roundtrip(scene, saved, snap, args.ignore_object)
         elif ugc_mod is None:
             out["roundtrip"] = {"status": "skipped", "reason": f"miliastra_ugc_unavailable: {ugc_err}"}
         else:
@@ -378,7 +536,7 @@ def classify_support(name: str) -> str:
     return "water" if is_water_name(name) else "solid"
 
 
-def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_findings: int, meta=None, rules=None, ground_z=0.0):
+def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_findings: int, meta=None, rules=None, ground_z=0.0, scene_scale="auto"):
     """True bottom-vertex downward BVH probe starting below overhead spans."""
     g_verts, g_faces, face_owner = [], [], []
     bboxes = {}
@@ -497,13 +655,15 @@ def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_f
         if r["expected"] and any(k in r["name"].lower() for k in STRUCTURAL_GROUND_KW)
     ]
     grounding_warnings = []
-    if expected_float_ratio > 0.15 and max(expected_matched_total, expected_declared_ids) >= 5:
+    expected_float_limit = 0.35 if scene_scale in ("town", "interior") else 0.15
+    if expected_float_ratio > expected_float_limit and max(expected_matched_total, expected_declared_ids) >= 5:
         grounding_warnings.append({
             "code": "excessive_expected_float",
             "message": (
                 f"{max(expected_matched_total, expected_declared_ids)}/{checked_cnt} ({expected_float_ratio:.0%}) "
-                "entities are exempted via expected_float/float_ok (> 15%). Auto-tagging is an unverified author "
-                "declaration—not manual inspection—and can mask real floating props/structures."
+                f"entities are exempted via expected_float/float_ok (> {expected_float_limit:.0%} for {scene_scale} scale). "
+                "Architectural towns naturally allow up to 35% for eaves, hanging lanterns, gables, and wall trims; "
+                "verify exemptions visually so real floating props are not masked."
             ),
         })
     if len(suspicious_expected) >= 3:
@@ -597,12 +757,27 @@ def check_coplanar(ent_verts, ent_faces, ent_names, max_findings: int):
                     })
 
     pairs.sort(key=lambda r: (-r["aabb_overlap_xy_m2"], r["dz"]))
+    severe = [p for p in pairs if p["dz"] <= 0.005 and p["aabb_overlap_xy_m2"] >= 1.0]
+    coplanar_warnings = []
+    if severe:
+        top = severe[0]
+        coplanar_warnings.append({
+            "code": "severe_coplanar_zfight",
+            "count": len(severe),
+            "message": (
+                f"{len(severe)} coplanar pair(s) have dz <= 5mm and overlap >= 1.0 m^2 "
+                f"(worst: '{top['a'][1]}' vs '{top['b'][1]}', dz={top['dz']}m, overlap={top['aabb_overlap_xy_m2']} m^2). "
+                "Offset one surface by 10-20mm or trim the overlap to eliminate z-fighting."
+            ),
+        })
     return {
         "note": (
             "Horizontal-slab AABB pre-filter (upward normal.z > 0.85, z_span <= 0.15m, dz <= 0.012m) "
             "visible from +1.55m eye height. Not exact 2D triangle clipping; may miss tilted ramps or over-flag concave shapes."
         ),
         "candidate_count": len(pairs),
+        "severe_count": len(severe),
+        "warnings": coplanar_warnings,
         "coplanar_candidates": pairs[:max_findings],
     }
 
@@ -617,11 +792,14 @@ CLIPPING_SEMANTICS = {
     "sign_awning": ("招牌", "雨棚", "遮阳", "门帘", "匾", "sign", "awning", "curtain", "plaque"),
     "roof": ("屋顶", "瓦顶", "亭顶", "坡顶", "roof", "eave"),
     "wall": ("墙", "山墙", "wall", "gable"),
+    "road_stair": ("路面", "道路", "街道", "石阶", "台阶", "楼梯", "步道", "阶梯", "road", "street", "stair", "step", "walkway", "sidewalk", "path"),
+    "pier": ("桥墩", "墩", "栈柱", "pier", "pylon", "stilt"),
+    "building": ("民居", "商铺", "楼", "房", "阁", "殿", "亭", "塔", "house", "shop", "building", "hall", "pavilion", "inn", "tavern"),
 }
 
 
-def _semantic_cats(name: str) -> set[str]:
-    low = name.lower()
+def _semantic_cats(name: str, catalog_desc: str = "") -> set[str]:
+    low = f"{name} {catalog_desc}".lower()
     return {cat for cat, kws in CLIPPING_SEMANTICS.items() if any(k in low for k in kws)}
 
 
@@ -642,13 +820,24 @@ def _clip_rule(cats_a: set[str], cats_b: set[str]) -> str | None:
         return "foliage_into_roof"
     if ("roof" in cats_a and "wall" in cats_b) or ("roof" in cats_b and "wall" in cats_a):
         return "wall_protruding_through_roof"
+    if ("road_stair" in cats_a and cats_b & {"rock", "foliage"}) or (
+        "road_stair" in cats_b and cats_a & {"rock", "foliage"}
+    ):
+        return "rock_or_foliage_blocking_path"
+    if ("pier" in cats_a and cats_b & {"wall", "building"}) or (
+        "pier" in cats_b and cats_a & {"wall", "building"}
+    ):
+        return "pier_into_wall_or_building"
     return None
 
 
-def check_clipping(ent_verts, ent_faces, ent_names, max_findings: int):
-    """Semantic BVH mesh-overlap detector for prop/rock/foliage/wall clipping."""
+def check_clipping(ent_verts, ent_faces, ent_names, max_findings: int, meta=None, catalog_text=None):
+    """Semantic BVH mesh-overlap detector for prop/rock/foliage/wall/road/pier clipping."""
+    meta = meta or {}
+    catalog_text = catalog_text or {}
     bboxes = {}
     cats = {}
+    total_non_macro = 0
     for key, verts in ent_verts.items():
         faces = ent_faces[key]
         if not verts or not faces:
@@ -659,7 +848,10 @@ def check_clipping(ent_verts, ent_faces, ent_names, max_findings: int):
         x0, x1, y0, y1, z0, z1 = min(xs), max(xs), min(ys), max(ys), min(zs), max(zs)
         if max(x1 - x0, y1 - y0) > 80.0:
             continue
-        c = _semantic_cats(ent_names.get(key, str(key)))
+        total_non_macro += 1
+        pid, _ = meta.get(key, (None, ""))
+        cat_desc = catalog_text.get(int(pid), "") if pid is not None else ""
+        c = _semantic_cats(ent_names.get(key, str(key)), cat_desc)
         if not c:
             continue
         bboxes[key] = (x0, x1, y0, y1, z0, z1)
@@ -716,8 +908,19 @@ def check_clipping(ent_verts, ent_faces, ent_names, max_findings: int):
                 hits = upper_hits
 
             if len(hits) >= 2:
+                eff_rule = rule
+                severity = "warning"
+                if rule == "wall_protruding_through_roof":
+                    roof_k = ka if "roof" in ca else kb
+                    wall_k = kb if roof_k == ka else ka
+                    roof_z1 = bboxes[roof_k][5]
+                    wall_z1 = bboxes[wall_k][5]
+                    if wall_z1 > roof_z1 + 0.35:
+                        eff_rule = "roof_embedded_in_wall"
+                        severity = "info"
                 findings.append({
-                    "rule": rule,
+                    "rule": eff_rule,
+                    "severity": severity,
                     "a": [str(ka), ent_names.get(ka, str(ka))],
                     "b": [str(kb), ent_names.get(kb, str(kb))],
                     "overlap_xyz": [round(ox, 2), round(oy, 2), round(oz, 2)],
@@ -725,21 +928,30 @@ def check_clipping(ent_verts, ent_faces, ent_names, max_findings: int):
                     "tri_hits": len(hits),
                 })
 
-    findings.sort(key=lambda r: (-r["overlap_m3"], -r["tri_hits"]))
+    findings.sort(key=lambda r: (r.get("severity") == "info", -r["overlap_m3"], -r["tri_hits"]))
+    unclassified_ratio = round(1.0 - (len(bboxes) / total_non_macro), 3) if total_non_macro else 0.0
+    actionable_count = sum(1 for r in findings if r.get("severity") != "info")
+    info_count = len(findings) - actionable_count
     return {
         "note": (
-            "Semantic BVH mesh-overlap detector across railings, props, rocks, foliage, openings, walls, and roofs "
-            "(overlap >= 0.015 m^3, >= 2 intersecting triangle pairs)."
+            "Semantic BVH mesh-overlap detector across railings, props, rocks, foliage, openings, walls, roofs, roads, and piers "
+            "(overlap >= 0.015 m^3, >= 2 intersecting triangle pairs). Side-wing/waist eaves embedded into taller walls are labeled "
+            "roof_embedded_in_wall (severity=info)."
         ),
-        "candidate_count": len(findings),
+        "classified_entity_count": len(bboxes),
+        "total_checked_entities": total_non_macro,
+        "unclassified_ratio": unclassified_ratio,
+        "candidate_count": actionable_count,
+        "info_candidate_count": info_count,
         "clipping_candidates": findings[:max_findings],
     }
 
 
-def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, scene_scale="auto", max_findings=30, allow_primitives=False, composition_goals=()):
-    """Macro composition diagnostics: clone-army grids, repeated building prefabs, flat skylines, single flat tiers, living-detail sparsity, broken cliffs, primitive stacking."""
+def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, scene_scale="auto", max_findings=30, allow_primitives=False, composition_goals=(), catalog_text=None, backdrop_prefixes=()):
+    """Macro composition diagnostics: clone-army grids, repeated/adjacent building prefabs, flat skylines, single flat tiers, living-detail sparsity, broken cliffs, primitive stacking."""
     meta = meta or {}
     yaws = yaws or {}
+    catalog_text = catalog_text or {}
     rules = rules or {"name_prefixes": [], "prefab_ids": set(), "entity_ids": set()}
 
     ground_flat_kw = ("地面", "地基", "地板", "广场", "路面", "街道", "道路", "台基", "ground", "floor", "plaza", "road", "street", "terrain", "platform", "slab", "apron", "courtyard")
@@ -756,7 +968,10 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
         "pier", "barrel", "crate", "cart", "table", "chair", "sign", "pot", "well", "bell", "statue",
     )
     foliage_kw = ("树", "花", "草", "竹", "松", "藤", "灌木", "tree", "pine", "bamboo", "flower", "grass", "vine", "shrub", "bush")
-    backdrop_kw = ("山", "崖", "峰", "石", "岩", "rock", "cliff", "mountain", "peak", "ridge", "crag", "boulder")
+    rock_kw = ("山石", "景石", "巨石", "石块", "近石", "岩石", "假山", "rock", "boulder", "crag")
+    backdrop_kw = ("山", "崖", "峰", "山麓", "远山", "背景山", "cliff", "mountain", "peak", "ridge", "crag")
+    backdrop_exclude_kw = ("山石", "景石", "山墙", "石阶", "石桥", "石墩", "石狮", "假山", "gable")
+    bd_prefixes = tuple(p.strip().lower() for p in backdrop_prefixes if p and p.strip())
 
     boxes = []
     for key, verts in ent_verts.items():
@@ -769,12 +984,22 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
         hi = (max(xs), max(ys), max(zs))
         sx, sy, sz = hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]
         name = ent_names.get(key, str(key))
-        lname = name.lower()
         pid, _ = meta.get(key, (None, name))
+        cat_desc = catalog_text.get(int(pid), "") if pid is not None else ""
+        lname = f"{name} {cat_desc}".lower()
+        name_low = name.lower()
         is_water = is_water_name(name)
         is_ground = any(k in lname for k in ground_flat_kw)
-        is_backdrop = (not is_water) and any(k in lname for k in backdrop_kw)
+        if bd_prefixes:
+            is_backdrop = (not is_water) and any(name_low.startswith(p) for p in bd_prefixes)
+        else:
+            is_backdrop = (
+                (not is_water)
+                and any(k in name_low for k in backdrop_kw)
+                and not any(k in name_low for k in backdrop_exclude_kw)
+            )
         is_foliage = any(k in lname for k in foliage_kw)
+        is_rock = (not is_water) and any(k in lname for k in rock_kw)
         is_detail = (not is_water) and (is_foliage or any(k in lname for k in detail_kw))
         is_expected_float = expected_float_rule(key, name, pid, rules) is not None
         boxes.append({
@@ -783,7 +1008,7 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
             "lo": lo, "hi": hi,
             "cx": (lo[0] + hi[0]) * 0.5, "cy": (lo[1] + hi[1]) * 0.5,
             "sx": sx, "sy": sy, "sz": sz, "footprint": sx * sy,
-            "is_water": is_water, "is_ground": is_ground, "is_backdrop": is_backdrop,
+            "is_water": is_water, "is_ground": is_ground, "is_backdrop": is_backdrop, "is_rock": is_rock,
             "is_foliage": is_foliage, "is_detail": is_detail, "is_expected_float": is_expected_float,
         })
 
@@ -809,7 +1034,7 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
     # 1. Clone-army check: repeated volumetric architectural/building blocks aligned orthogonally
     clone_groups = collections.defaultdict(list)
     for b in boxes:
-        if b["is_water"] or b["is_ground"] or b["is_backdrop"] or b["is_foliage"]:
+        if b["is_water"] or b["is_ground"] or b["is_backdrop"] or b["is_rock"] or b["is_foliage"]:
             continue
         if any(k in b["lname"] for k in structural_skip_kw):
             continue
@@ -842,7 +1067,7 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
     for b in boxes:
         if b["pid"] is None or 10009001 <= int(b["pid"]) <= 10009009:
             continue
-        if b["is_water"] or b["is_ground"] or b["is_backdrop"] or b["is_foliage"] or b["is_detail"]:
+        if b["is_water"] or b["is_ground"] or b["is_backdrop"] or b["is_rock"] or b["is_foliage"] or b["is_detail"]:
             continue
         if any(k in b["lname"] for k in structural_skip_kw + modular_part_kw):
             continue
@@ -855,6 +1080,28 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
          for pid, g in building_reuse.items() if len(g) >= 3),
         key=lambda c: -c["count"],
     )
+    adjacent_duplicates = []
+    for pid, g in building_reuse.items():
+        if len(g) < 2:
+            continue
+        for i in range(len(g)):
+            b1 = g[i]
+            for j in range(i + 1, len(g)):
+                b2 = g[j]
+                gx = max(0.0, max(b1["lo"][0], b2["lo"][0]) - min(b1["hi"][0], b2["hi"][0]))
+                gy = max(0.0, max(b1["lo"][1], b2["lo"][1]) - min(b1["hi"][1], b2["hi"][1]))
+                edge_gap = math.hypot(gx, gy)
+                cdist = math.hypot(b1["cx"] - b2["cx"], b1["cy"] - b2["cy"])
+                span_ref = max(b1["sx"], b1["sy"], b2["sx"], b2["sy"])
+                if edge_gap < 6.0 or cdist < span_ref * 1.5:
+                    adjacent_duplicates.append({
+                        "prefab_id": pid,
+                        "a": b1["name"],
+                        "b": b2["name"],
+                        "edge_gap_m": round(edge_gap, 2),
+                        "center_dist_m": round(cdist, 2),
+                    })
+    adjacent_duplicates.sort(key=lambda r: (r["edge_gap_m"], r["center_dist_m"]))
 
     # 2. Skyline ratio check: max architectural roofline vs median roofline
     solid_non_water = [b for b in boxes if not b["is_water"]]
@@ -898,12 +1145,14 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
     cliffs = [b for b in boxes if b["is_backdrop"] and (b["sz"] >= 3.0 or b["footprint"] >= 8.0)]
     backdrop_status = "none"
     backdrop_max_gap = 0.0
+    backdrop_worst_pairs = []
     if len(cliffs) == 1:
         backdrop_status = "single_peak"
     elif len(cliffs) >= 2:
-        nearest_gaps = []
+        nearest_pairs = []
         for i, c1 in enumerate(cliffs):
             best = 1e9
+            best_other = None
             for j, c2 in enumerate(cliffs):
                 if i == j:
                     continue
@@ -912,8 +1161,16 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
                 gap = (gx * gx + gy * gy) ** 0.5
                 if gap < best:
                     best = gap
-            nearest_gaps.append(best)
-        backdrop_max_gap = round(max(nearest_gaps), 2)
+                    best_other = c2
+            nearest_pairs.append({
+                "a": c1["name"],
+                "b": best_other["name"] if best_other else "",
+                "gap_m": round(best, 2),
+                "a_xy": [round(c1["cx"], 1), round(c1["cy"], 1)],
+            })
+        nearest_pairs.sort(key=lambda r: -r["gap_m"])
+        backdrop_max_gap = nearest_pairs[0]["gap_m"]
+        backdrop_worst_pairs = nearest_pairs[:5]
         backdrop_status = "fragmented" if backdrop_max_gap > 5.0 else "continuous"
 
     # Assemble macro composition warnings
@@ -952,6 +1209,16 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
                 f"{len(reused_buildings)} building prefab(s) appear >= 3 times (largest: prefab {top['prefab_id']} x{top['count']}; "
                 f"building variety {building_variety}). Swap in other building prefabs from search_prefabs.py, or kitbash "
                 "distinct variants (annex, wing, porch, roof or facade changes) so no two neighbors read as copies."
+            ),
+        })
+    if eff_scale in ("cottage", "town") and adjacent_duplicates:
+        top_adj = adjacent_duplicates[0]
+        warnings.append({
+            "code": "adjacent_duplicate_building",
+            "message": (
+                f"{len(adjacent_duplicates)} pair(s) of identical building prefab are placed as direct neighbors "
+                f"(closest: prefab {top_adj['prefab_id']} '{top_adj['a']}' & '{top_adj['b']}', edge gap {top_adj['edge_gap_m']}m). "
+                "Separate identical building IDs with different buildings, foliage, or kitbashed variants."
             ),
         })
     if eff_scale in ("cottage", "town", "interior") and len(boxes) >= 15 and living_detail_ratio < 0.15:
@@ -997,11 +1264,13 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
         "backdrop_cliffs": len(cliffs),
         "backdrop_continuity": backdrop_status,
         "backdrop_max_gap_m": backdrop_max_gap,
+        "backdrop_worst_pairs": backdrop_worst_pairs,
         "clone_army_count": len(clone_clusters),
         "building_prefab_instances": building_instances,
         "building_prefab_distinct": len(building_reuse),
         "building_prefab_variety": building_variety,
         "repeated_building_prefabs": reused_buildings[:max_findings],
+        "adjacent_duplicate_buildings": adjacent_duplicates[:max_findings],
         "warning_count": len(warnings),
         "warnings": warnings,
         "clone_army_clusters": clone_clusters[:max_findings],
@@ -1039,30 +1308,48 @@ def main():
     else:
         ugc_mod, ugc_err = try_load_miliastra(args.host_dir, args.library)
 
+    catalog_text = load_catalog_semantics(args.library)
     report = {"blend": str(blend_p.resolve()), "checks": {}}
 
     if "integrity" in requested:
-        report["checks"]["integrity"] = check_integrity(scene, args, ugc_mod, ugc_err)
+        report["checks"]["integrity"] = check_integrity(scene, args, ugc_mod, ugc_err, catalog_text=catalog_text)
 
     if requested & {"grounding", "coplanar", "clipping", "composition"}:
         ent_verts, ent_faces, ent_names = extract_evaluated_meshes(scene)
-        meta = request_meta(args) if (requested & {"grounding", "composition"}) else {}
+        meta = request_meta(args) if (requested & {"grounding", "clipping", "composition"}) else {}
         rules = load_expected_float(args) if (requested & {"grounding", "composition"}) else None
+        eff_scale = args.scene_scale
+        if eff_scale == "auto":
+            all_xs = [v.x for vs in ent_verts.values() for v in vs]
+            all_ys = [v.y for vs in ent_verts.values() for v in vs]
+            span_m = max((max(all_xs) - min(all_xs)) if all_xs else 0.0, (max(all_ys) - min(all_ys)) if all_ys else 0.0)
+            if span_m < 12.0 and len(ent_verts) <= 45:
+                eff_scale = "prop"
+            elif span_m < 28.0:
+                eff_scale = "cottage"
+            else:
+                eff_scale = "town"
+        eff_gap_threshold = args.gap_threshold if args.gap_threshold is not None else (0.02 if eff_scale == "prop" else 0.25)
+        bd_prefixes = [p.strip() for p in (args.backdrop_prefix or "").split(",") if p.strip()]
         if "grounding" in requested:
             report["checks"]["grounding"] = check_grounding(
-                ent_verts, ent_faces, ent_names, args.gap_threshold, args.max_findings,
+                ent_verts, ent_faces, ent_names, eff_gap_threshold, args.max_findings,
                 meta=meta, rules=rules,
                 ground_z=None if args.no_world_ground else args.ground_z,
+                scene_scale=eff_scale,
             )
         if "coplanar" in requested:
             report["checks"]["coplanar"] = check_coplanar(ent_verts, ent_faces, ent_names, args.max_findings)
         if "clipping" in requested:
-            report["checks"]["clipping"] = check_clipping(ent_verts, ent_faces, ent_names, args.max_findings)
+            report["checks"]["clipping"] = check_clipping(
+                ent_verts, ent_faces, ent_names, args.max_findings, meta=meta, catalog_text=catalog_text
+            )
         if "composition" in requested:
             report["checks"]["composition"] = check_composition(
                 ent_verts, ent_names, meta=meta, yaws=request_yaws(args),
                 rules=rules, scene_scale=args.scene_scale, max_findings=args.max_findings,
                 allow_primitives=args.allow_primitives, composition_goals=args.composition_goal,
+                catalog_text=catalog_text, backdrop_prefixes=bd_prefixes,
             )
 
     if args.out:

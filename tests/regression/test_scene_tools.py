@@ -8,6 +8,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from scene_builder import Assembly, MiliastraSceneBuilder, P_BOX
 from voxel_art import merge_voxels_3d, parse_voxels
+import audit_scene
+import prefab_shape
+import render_preview
 
 
 class SceneToolsTests(unittest.TestCase):
@@ -66,6 +69,118 @@ class SceneToolsTests(unittest.TestCase):
         self.assertEqual(len(boxes), 2)
         total_vol = sum((b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]) for b in (x["bounds"] for x in boxes))
         self.assertEqual(total_vol, 10)
+
+    def test_voxel_colors_preserve_rgb_and_reject_transparency(self):
+        opaque = parse_voxels({"voxels": [[0, 0, 0, [1, 2, 3]], [1, 0, 0, [4, 5, 6, 255]]]})
+        self.assertEqual(opaque, {(0, 0, 0): (1, 2, 3), (1, 0, 0): (4, 5, 6)})
+        with self.assertRaisesRegex(ValueError, "opaque voxel colors"):
+            parse_voxels({"voxels": [[0, 0, 0, [1, 2, 3, 0]]]})
+
+    def test_audit_request_integrity_rules(self):
+        ents = [
+            {"prefab_id": 10009001, "name": "prim_stretched", "scale": {"x": 10.0, "y": 0.2, "z": 1.0}},
+            {"prefab_id": 20001035, "name": "cliff_neg", "scale": {"x": -1.0, "y": 1.0, "z": 1.0}},
+            {"prefab_id": 20001036, "name": "rock_stretched", "scale": {"x": 4.0, "y": 1.0, "z": 0.5}},
+            {"prefab_id": 20002144, "name": "roof_ok", "scale": {"x": 1.5, "y": 1.0, "z": 1.0}, "appearance": {"opacity": 60.0}},
+            {"prefab_id": 20003001, "name": "road_seg_01", "scale": {"x": 1.0, "y": 1.0, "z": 1.0}, "collision": {"is_active": False}},
+        ]
+        metrics, warns = audit_scene.analyze_request_entities(ents, scene_scale="town")
+        codes = {w["code"] for w in warns}
+        self.assertEqual(metrics["negative_scale_count"], 1)
+        self.assertEqual(metrics["extreme_nonuniform_scale_count"], 1)
+        self.assertEqual(metrics["semi_transparent_count"], 1)
+        self.assertIn("negative_scale", codes)
+        self.assertIn("extreme_nonuniform_scale", codes)
+        self.assertIn("opacity_preview_caveat", codes)
+        self.assertNotIn("walkable_collision_disabled", codes)
+
+        _, gp_warns = audit_scene.analyze_request_entities(ents, scene_scale="gameplay")
+        self.assertIn("walkable_collision_disabled", {w["code"] for w in gp_warns})
+
+    def test_audit_clipping_semantics_and_catalog_fallback(self):
+        cats_unnamed_rock = audit_scene._semantic_cats("prop_01", "山石 景观岩石")
+        cats_road = audit_scene._semantic_cats("road_main_01")
+        cats_pier = audit_scene._semantic_cats("pier_01")
+        cats_house = audit_scene._semantic_cats("house_a")
+        self.assertIn("rock", cats_unnamed_rock)
+        self.assertEqual(audit_scene._clip_rule(cats_unnamed_rock, cats_road), "rock_or_foliage_blocking_path")
+        self.assertEqual(audit_scene._clip_rule(cats_pier, cats_house), "pier_into_wall_or_building")
+        self.assertIsNone(audit_scene._clip_rule(cats_pier, cats_road))
+
+    def test_audit_adjacent_duplicate_building(self):
+        def box_verts(x0, x1, y0, y1, z0, z1):
+            return [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
+
+        ent_verts = {
+            1: box_verts(0, 6, 0, 5, 0, 5),
+            2: box_verts(8, 14, 0, 5, 0, 5),  # edge gap 2m -> adjacent!
+            3: box_verts(-25, -19, 0, 5, 0, 5),
+        }
+        ent_names = {1: "house_a", 2: "house_b", 3: "house_c"}
+        meta = {1: (20009101, "house_a"), 2: (20009101, "house_b"), 3: (20009102, "house_c")}
+        res = audit_scene.check_composition(ent_verts, ent_names, meta=meta, scene_scale="town")
+        codes = {w["code"] for w in res["warnings"]}
+        self.assertIn("adjacent_duplicate_building", codes)
+        self.assertNotIn("repeated_building_prefab", codes)
+
+    def test_render_preview_helpers(self):
+        report = {
+            "checks": {
+                "grounding": {
+                    "full_float_candidates": [
+                        {"entity_id": 101, "name": "crate_float", "expected": False},
+                        {"entity_id": 102, "name": "lantern_hang", "expected": True},
+                    ]
+                },
+                "clipping": {"clipping_candidates": [{"a": ["201", "rock_1"], "b": ["202", "road_1"]}]},
+                "coplanar": {"coplanar_candidates": [{"a": ["301", "slab_a"], "b": ["302", "slab_b"]}]},
+            }
+        }
+        buckets = render_preview.extract_qa_overlay_targets(report)
+        self.assertIn("101", buckets["unexpected_float"])
+        self.assertNotIn("102", buckets["unexpected_float"])
+        self.assertIn("rock_1", buckets["clipping"])
+        self.assertIn("slab_b", buckets["coplanar"])
+
+        ok_piv = render_preview.compute_prop_pivot_check((-0.5, -0.5, 0.0), (0.5, 0.5, 1.2))
+        self.assertTrue(ok_piv["pivot_grounded"])
+        self.assertTrue(ok_piv["pivot_centered_xy"])
+        bad_piv = render_preview.compute_prop_pivot_check((2.0, 0.0, 0.4), (3.0, 1.0, 1.4))
+        self.assertFalse(bad_piv["pivot_grounded"])
+        self.assertFalse(bad_piv["pivot_centered_xy"])
+
+    def test_fit_forwards_blend_mode_and_prefab_shape_classify(self):
+        b = MiliastraSceneBuilder("blend_test")
+        b.fit("terrace", "t_0", P_BOX, 0.0, 0.0, 0.0, w=2.0, d=2.0, h=1.0, color=(0.5, 0.6, 0.4, 1.0), blend_mode=6701)
+        self.assertEqual(b.entities[0]["appearance"]["blend_mode"], 6701)
+
+        # Right-triangle extruded along X: vertical leg at y=1, hypotenuse descending to y=0
+        wedge = [
+            (0.0, 0.0, 0.0), (1.0, 0.0, 0.0),
+            (0.0, 1.0, 0.0), (1.0, 1.0, 0.0),
+            (0.0, 1.0, 1.0), (1.0, 1.0, 1.0),
+        ]
+        cls, _, extr, _, env = prefab_shape.analyse(wedge, [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], bins=10)
+        self.assertEqual(cls, "extruded_right_triangle")
+        self.assertEqual(extr, "x")
+        self.assertIsNone(env)
+
+    def test_backdrop_excludes_courtyard_rocks_and_reports_worst_pairs(self):
+        def box_verts(x0, x1, y0, y1, z0, z1):
+            return [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
+
+        ent_verts = {
+            1: box_verts(0, 6, 0, 6, 0, 5),      # courtyard rock (must NOT be backdrop)
+            2: box_verts(0, 4, 10, 14, 0, 4),    # stone stair (must NOT be backdrop)
+            3: box_verts(-30, -20, 40, 50, 0, 20),  # backdrop mountain A
+            4: box_verts(-12, -2, 40, 50, 0, 22),   # backdrop mountain B (gap = 8m)
+        }
+        ent_names = {1: "山石0", 2: "石阶0", 3: "背景山_西", 4: "背景山_东"}
+        res = audit_scene.check_composition(ent_verts, ent_names, scene_scale="town", composition_goals=("ridge",))
+        self.assertEqual(res["backdrop_cliffs"], 2)
+        self.assertEqual(res["backdrop_max_gap_m"], 8.0)
+        self.assertEqual(len(res["backdrop_worst_pairs"]), 2)
+        self.assertEqual(res["backdrop_worst_pairs"][0]["a"], "背景山_西")
 
 
 if __name__ == "__main__":

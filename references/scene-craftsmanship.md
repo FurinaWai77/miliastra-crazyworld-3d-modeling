@@ -54,7 +54,19 @@ For large or reference-sensitive builds, keep source links, verified proportions
 - **Z-Fighting / Coplanar Flicker**: When two upward-facing slabs overlap horizontally by more than a small seam, either trim the overlap edge cleanly or separate their top surfaces by `~10 mm` (`0.01 m`) so depth-buffer fighting cannot occur.
 - **Material & Color Richness**: Build deliberate material and color variety across stone, wood, roof tiles, foliage, cloth, and warm lighting accents—avoid flat monochrome spans. When cloning slabs or rocks to patch gaps or build transition wedges, clone from an adjacent visible asset with matching material and color tint—never patch dark stone roads with raw bright white blocks, or warm sandstone cliffs with flat cool-grey boxes.
 - **Terrain Distribution & Low Asset Repetition**: Distribute landforms, rock clusters, vegetation, and architectural dressing organically across varied elevations and sightlines rather than flat uniform grids. Break up repetition by combining multiple official prefab families, varying yaw/pitch/scale where physically natural, and pairing hero focal pieces with secondary and micro dressing.
+- **Wall & Cliff Seam Dressing (Skirt Transitions)**: Because Miliastra lacks terrain vertex-blend decals, break up at least **60%** of eye-level junctions where building walls or cliff bases meet roads/ground using stepped plinths, low planters, shrubs, rocks, or leaned props so structures never read as pasted stickers.
 - **Intentional Art Direction**: Preserve deliberate stylized elements (such as floating mystical rock strata or multi-tier eaves) when they belong to the design intent; distinguish structural bugs from intentional fantasy geometry before editing.
+
+### Standard Naming Prefixes (For Reliable Automated Audits)
+
+`audit_scene.py` classifies entities using prefab catalog metadata first and entity names as fallback. Use clear semantic prefixes so `clipping`, `composition`, and `cutaway` checks never silently skip unnamed props (`prop_01`, `obj_a`):
+
+| Role | Recommended Prefix | Role | Recommended Prefix |
+|---|---|---|---|
+| Terrain / ground / road | `ground_`, `road_`, `stair_` | Building / wall / roof | `house_`, `wall_`, `roof_`, `ceiling_` |
+| Bridges & piers | `bridge_`, `pier_` | Openings | `door_`, `window_` |
+| Railings & fences | `rail_`, `fence_` | Lighting | `lantern_`, `lamp_` |
+| Foliage & rocks | `tree_`, `bush_`, `rock_`, `cliff_` | Street props & signs | `stall_`, `table_`, `crate_`, `sign_`, `awning_` |
 
 ## 4. Common Modeling Anti-Patterns & Composition Guardrails
 
@@ -66,7 +78,7 @@ Avoid the recurring failure modes observed in automated multi-scene builds:
 - **Enforce 3-tier scale & value hierarchy in blockout**: Separate Hero / Secondary / Filler masses (hero landmark `≥ 1.4×` secondary), establish a clear lightness ladder (`≥ 0.30` sRGB spread from hero stone to base rock/shadow), and limit high-saturation focal accents to 1–2 colors.
 - **Prefab-first over primitive stacking**: Check `primitive_ratio` in `audit_scene.py`; if basic primitives (`10009001–10009009`) exceed `60%` on an architectural or landscape scene, search the official catalog before stacking more boxes.
 - **No stepped-cube gables, mansards, or arches**: Clip gable/side walls strictly below the exact roof slope plane (`z <= roof_z(y) - margin`), and keep bridge stair treads strictly above the arch intrados.
-- **Region-authentic roof curvature**: Liyue/Inazuma eaves curve **concavely** upward at corners (`飞檐翘角`); never approximate Chinese roofs with convex helmet/loaf domes—use verified curved tile prefabs (`20002144` + `20002143`).
+- **Region-authentic roof curvature & under-eave envelope**: Never approximate Chinese roofs with convex helmet/loaf domes—use verified curved tile prefabs (`20002144` + `20002143`). Note that `20002144`'s main stepped tile slope bows **above** the straight ridge-to-eave chord by `~0.12–0.25` rise while only the final ~10% eave tip curves upward (`飞檐翘角`). Measure curved roofs and gables with `scripts/prefab_shape.py` and keep under-eave gables/bargeboards strictly below `roof_envelope` `h_low(t)`.
 - **Two-point anchorage on every beam, lintel, brace, and rail**: Never leave horizontal rails, lintels, or underside struts terminating in mid-air; snap both endpoints inside supporting posts/walls.
 - **No disc-pasted water, bare-stone planting, or placeholder bar "calligraphy"**: Never stack flat cyan discs on grass for streams/ponds, never plant bamboo/trees on bare stone slabs without planters, never simulate signboard calligraphy with blank yellow rectangles, and always seat standalone statues/Paifang on a dressed plaza/courtyard base.
 - **Lighting & voxel QA hygiene**: Use `render_preview.py --lighting night|dusk` for night-market/lantern scenes and `--lighting overcast` for small-voxel pixel-art builds (prevents harsh 45° diagonal shadows from mimicking triangulated creases).

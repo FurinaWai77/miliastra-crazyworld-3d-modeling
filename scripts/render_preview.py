@@ -20,12 +20,24 @@ import re
 import sys
 from pathlib import Path
 
-import bpy
-from mathutils import Vector
-from mathutils.bvhtree import BVHTree
+try:
+    import bpy
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+except ImportError:  # Allow importing pure-Python helpers outside Blender for unit tests
+    bpy = None
+    Vector = None
+    BVHTree = None
 
 FOLIAGE_ROOF_KEYWORDS = ("竹", "树", "松", "屋顶", "瓦顶", "tree", "bamboo", "roof")
 LANTERN_KEYWORDS = ("灯笼", "石灯", "路灯", "壁灯", "灯", "lantern", "lamp")
+BACKDROP_KEYWORDS = ("山", "崖", "峰", "山麓", "远山", "背景山", "cliff", "mountain", "peak", "ridge", "crag")
+BACKDROP_EXCLUDE_KEYWORDS = ("山石", "景石", "山墙", "石阶", "石桥", "石墩", "石狮", "假山", "gable")
+
+
+def _is_backdrop_name(name: str) -> bool:
+    low = name.lower()
+    return any(k in low for k in BACKDROP_KEYWORDS) and not any(k in low for k in BACKDROP_EXCLUDE_KEYWORDS)
 
 
 def parse_args():
@@ -48,6 +60,17 @@ def parse_args():
                     help="Disable automatic camera sightline occlusion avoidance")
     ap.add_argument("--cameras", help="Optional JSON file of signature vistas ([{name, location, target, lens}] or {vistas: [...]}); `<request>.vistas.json` is auto-loaded if present")
     ap.add_argument("--hide-cutaway", default="", help="Comma-separated name substrings (e.g. ceiling,roof,天花板,屋顶) hidden during overview/top-down views for interior cutaway QA")
+    ap.add_argument("--preset", choices=("standard", "prop"), default="standard",
+                    help="Camera preset: standard (5 architectural/scene angles) or prop (3/4, front, side, back, bottom + pivot check)")
+    ap.add_argument("--scale-mannequin", action="store_true",
+                    help="Place a temporary non-exported translucent 1.65 m human-scale silhouette in eye-level renders")
+    ap.add_argument("--qa-overlay", help="Path to audit_report.json to render color-coded diagnostic overlay passes (red=float, magenta=clipping, cyan=coplanar, yellow=bbox_proxy)")
+    ap.add_argument("--hide-backdrop", action="store_true",
+                    help="Hide outer backdrop mountain/cliff entities during standard camera renders so eye-level views are never blocked")
+    ap.add_argument("--engine", choices=("eevee", "cycles"), default="eevee",
+                    help="Render engine: eevee (default, fast) or cycles (use with --device cpu to avoid laptop GPU TDR)")
+    ap.add_argument("--device", choices=("gpu", "cpu"), default="gpu",
+                    help="Compute device for Cycles (default gpu; pass --engine cycles --device cpu for CPU fallback)")
     return ap.parse_args(argv)
 
 
@@ -55,75 +78,72 @@ def srgb_to_linear(c: float) -> float:
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
 
-def apply_request_colors(req_path: Path, use_alpha: bool = True) -> tuple[int, int]:
-    """Apply serialized color_rgb (+ opacity) as preview materials. Returns (applied, semi_transparent_applied)."""
+def apply_request_colors(req_path: Path, use_alpha: bool = True) -> tuple[int, int, int]:
+    """Apply request preview materials, returning primitive, translucent, and native counts."""
     req_data = json.loads(req_path.read_bytes())
     if str(Path(__file__).resolve().parent) not in sys.path:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from native_appearance import apply_native_appearance
-    appearance_by_eid = {int(e['entity_id']): e.get('appearance') or {} for e in req_data.get('entities', [])}
+    from native_appearance import _fill_material, apply_native_appearance
+    appearance_by_eid = {int(e["entity_id"]): e.get("appearance") or {} for e in req_data.get("entities", [])}
     native_cache = {}
-    for obj in bpy.context.scene.objects:
-        eid = obj.get('gil_entity_id')
-        if obj.get('miliastra_geometry_kind') == 'native_asset' and eid is not None and int(eid) in appearance_by_eid:
-            unsupported = apply_native_appearance(obj, appearance_by_eid[int(eid)], native_cache)
-            if unsupported:
-                print(f"Native preview {obj.name}: unsupported {', '.join(unsupported)}")
-    color_by_eid = {}
-    for e in req_data.get("entities", []):
-        app = e.get("appearance") or {}
-        if app.get("custom_color_enabled") and isinstance(app.get("color_rgb"), int):
-            rgb = int(app["color_rgb"])
-            alpha = max(0.0, min(1.0, float(app.get("opacity", 100.0)) / 100.0)) if use_alpha else 1.0
-            color_by_eid[int(e["entity_id"])] = (
-                round(((rgb >> 16) & 0xFF) / 255.0, 4),
-                round(((rgb >> 8) & 0xFF) / 255.0, 4),
-                round((rgb & 0xFF) / 255.0, 4),
-                round(alpha, 4),
-            )
-
     mat_cache = {}
     col_cache = {}
+    native_applied = 0
     applied = 0
     semi = 0
-    for obj in bpy.data.objects:
+    for obj in bpy.context.scene.objects:
         eid = obj.get("gil_entity_id")
-        if eid is None:
-            continue
-        rgba = color_by_eid.get(int(eid))
-        if rgba is None:
+        app = appearance_by_eid.get(int(eid)) if eid is not None else None
+        if not app:
             continue
         if obj.get("miliastra_geometry_kind") == "native_asset":
+            unsupported = apply_native_appearance(obj, app, native_cache, use_alpha=use_alpha)
+            if unsupported:
+                print(f"Native preview {obj.name}: unsupported {', '.join(unsupported)}")
+            elif app.get("custom_color_enabled") or app.get("custom_material_enabled"):
+                native_applied += 1
+                if use_alpha and app.get("custom_color_enabled") and float(app.get("opacity", 100.0)) < 100.0:
+                    semi += 1
             continue
-        app = appearance_by_eid.get(int(eid), {})
-        if app.get('custom_material_enabled') and int(app.get('fill_material', 0)) in (6710, 6711):
+
+        fill = int(app.get("fill_material", 0)) if app.get("custom_material_enabled") else 0
+        colored = app.get("custom_color_enabled") and isinstance(app.get("color_rgb"), int)
+        if not colored and fill not in (6710, 6711):
             continue
-        mat = mat_cache.get(rgba)
-        if mat is None:
-            mat = bpy.data.materials.new(f"QAPreview_{len(mat_cache):02d}")
-            bsdf = mat.node_tree.nodes.get("Principled BSDF") if mat.node_tree else None
-            if bsdf:
-                bsdf.inputs["Base Color"].default_value = (
-                    srgb_to_linear(rgba[0]),
-                    srgb_to_linear(rgba[1]),
-                    srgb_to_linear(rgba[2]),
-                    1.0,
-                )
-                bsdf.inputs["Roughness"].default_value = 0.68
-                if rgba[0] > 0.75 and rgba[1] > 0.55 and rgba[2] < 0.30:
-                    bsdf.inputs["Metallic"].default_value = 0.65
-                    bsdf.inputs["Roughness"].default_value = 0.30
-                if rgba[3] < 0.999 and "Alpha" in bsdf.inputs:
+        alpha = max(0.0, min(1.0, float(app.get("opacity", 100.0)) / 100.0)) if use_alpha and colored else 1.0
+        is_semi = alpha < 0.999
+        if fill in (6710, 6711):
+            argb = int(app.get("color_argb", 0xFFFFFFFF)) if colored else 0xFFFFFFFF
+            tint = tuple(((argb >> shift) & 0xFF) / 255.0 for shift in (16, 8, 0))
+            mat_key = ("fill", fill, tint, alpha)
+            if mat_key not in mat_cache:
+                mat_cache[mat_key] = _fill_material(fill, tint, alpha)
+        else:
+            rgb = int(app["color_rgb"])
+            rgba = tuple(round(((rgb >> shift) & 0xFF) / 255.0, 4) for shift in (16, 8, 0)) + (round(alpha, 4),)
+            mat_key = rgba
+            if mat_key not in mat_cache:
+                mat = bpy.data.materials.new(f"QAPreview_{len(mat_cache):02d}")
+                mat.use_nodes = True
+                bsdf = mat.node_tree.nodes.get("Principled BSDF")
+                if bsdf:
+                    bsdf.inputs["Base Color"].default_value = (
+                        srgb_to_linear(rgba[0]), srgb_to_linear(rgba[1]), srgb_to_linear(rgba[2]), 1.0,
+                    )
+                    bsdf.inputs["Roughness"].default_value = 0.68
+                    if rgba[0] > 0.75 and rgba[1] > 0.55 and rgba[2] < 0.30:
+                        bsdf.inputs["Metallic"].default_value = 0.65
+                        bsdf.inputs["Roughness"].default_value = 0.30
                     bsdf.inputs["Alpha"].default_value = rgba[3]
-            if rgba[3] < 0.999:
-                for attr, val in (("surface_render_method", "DITHERED"), ("blend_method", "BLEND"),
-                                  ("show_transparent_back", False)):
-                    try:
-                        setattr(mat, attr, val)  # names differ across Blender versions
-                    except Exception:
-                        pass
-            mat_cache[rgba] = mat
-        is_semi = rgba[3] < 0.999
+                if is_semi:
+                    if hasattr(mat, "surface_render_method"):
+                        mat.surface_render_method = "BLENDED"
+                    else:
+                        mat.blend_method = "BLEND"
+                    if hasattr(mat, "show_transparent_back"):
+                        mat.show_transparent_back = False
+                mat_cache[mat_key] = mat
+        mat = mat_cache[mat_key]
 
         if obj.type == "MESH" and obj.data is not None:
             obj.data = obj.data.copy()
@@ -133,7 +153,7 @@ def apply_request_colors(req_path: Path, use_alpha: bool = True) -> tuple[int, i
             semi += is_semi
         elif obj.instance_collection is not None:
             ic = obj.instance_collection
-            key = (ic.name, rgba)
+            key = (ic.name, mat_key)
             col = col_cache.get(key)
             if col is None:
                 col = bpy.data.collections.new(f"QACol_{len(col_cache):02d}")
@@ -149,7 +169,7 @@ def apply_request_colors(req_path: Path, use_alpha: bool = True) -> tuple[int, i
             obj.instance_collection = col
             applied += 1
             semi += is_semi
-    return applied, semi
+    return applied, semi, native_applied
 
 
 def _owner_name(inst) -> str:
@@ -347,22 +367,183 @@ def compute_focus(mode: str, lo: Vector, hi: Vector, ground_override=None, focus
     return {"mode": mode, "ground_z": round(ground, 3), "core_h": round(core_h, 3), "focus_z": round(z_mid, 3)}
 
 
-def compute_scene_bbox():
+def compute_scene_bbox(exclude_backdrop: bool = False):
     deps = bpy.context.evaluated_depsgraph_get()
     xs, ys, zs = [], [], []
+    core_xs, core_ys, core_zs = [], [], []
     for inst in deps.object_instances:
         obj = inst.object
         if obj.type != "MESH" or obj.hide_viewport or obj.hide_render:
             continue
         mw = inst.matrix_world
+        is_bd = exclude_backdrop and _is_backdrop_name(_owner_name(inst))
         for corner in obj.bound_box:
             p = mw @ Vector(corner)
             xs.append(p.x)
             ys.append(p.y)
             zs.append(p.z)
+            if not is_bd:
+                core_xs.append(p.x)
+                core_ys.append(p.y)
+                core_zs.append(p.z)
+    if exclude_backdrop and core_xs:
+        return Vector((min(core_xs), min(core_ys), min(core_zs))), Vector((max(core_xs), max(core_ys), max(core_zs)))
     if not xs:
         return Vector((-5, -5, 0)), Vector((5, 5, 5))
     return Vector((min(xs), min(ys), min(zs))), Vector((max(xs), max(ys), max(zs)))
+
+
+def extract_qa_overlay_targets(report_data: dict) -> dict[str, set[str]]:
+    """Extract entity ID/name keys per diagnostic category from an audit_report.json payload."""
+    checks = report_data.get("checks", {}) if isinstance(report_data, dict) else {}
+    buckets: dict[str, set[str]] = {
+        "unexpected_float": set(),
+        "clipping": set(),
+        "coplanar": set(),
+    }
+    grounding = checks.get("grounding") or {}
+    for row in grounding.get("full_float_candidates") or []:
+        if isinstance(row, dict) and not row.get("expected", False):
+            for key in (row.get("entity_id"), row.get("key"), row.get("name")):
+                if key is not None and str(key).strip():
+                    buckets["unexpected_float"].add(str(key))
+    clipping = checks.get("clipping") or {}
+    for row in clipping.get("clipping_candidates") or []:
+        if isinstance(row, dict):
+            for side in ("a", "b"):
+                val = row.get(side)
+                if isinstance(val, (list, tuple)):
+                    for item in val:
+                        if item is not None and str(item).strip():
+                            buckets["clipping"].add(str(item))
+    coplanar = checks.get("coplanar") or {}
+    for row in coplanar.get("coplanar_candidates") or []:
+        if isinstance(row, dict):
+            for side in ("a", "b"):
+                val = row.get(side)
+                if isinstance(val, (list, tuple)):
+                    for item in val:
+                        if item is not None and str(item).strip():
+                            buckets["coplanar"].add(str(item))
+                elif val is not None and str(val).strip():
+                    buckets["coplanar"].add(str(val))
+    return buckets
+
+
+def compute_prop_pivot_check(lo_xyz: tuple[float, float, float], hi_xyz: tuple[float, float, float]) -> dict:
+    """Evaluate whether a single prop's bounding box is grounded near Z=0 and centered near XY=(0,0)."""
+    cx = (lo_xyz[0] + hi_xyz[0]) * 0.5
+    cy = (lo_xyz[1] + hi_xyz[1]) * 0.5
+    sx = hi_xyz[0] - lo_xyz[0]
+    sy = hi_xyz[1] - lo_xyz[1]
+    xy_off = math.hypot(cx, cy)
+    tol_xy = max(0.08, max(sx, sy) * 0.12)
+    return {
+        "bottom_z_m": round(lo_xyz[2], 3),
+        "origin_offset_xy_m": round(xy_off, 3),
+        "pivot_grounded": abs(lo_xyz[2]) <= 0.05,
+        "pivot_centered_xy": xy_off <= tol_xy,
+    }
+
+
+def _make_diagnostic_material(name: str, rgb: tuple[float, float, float], emit: float = 0.0, alpha: float = 1.0):
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    if bsdf:
+        lin = (srgb_to_linear(rgb[0]), srgb_to_linear(rgb[1]), srgb_to_linear(rgb[2]), 1.0)
+        bsdf.inputs["Base Color"].default_value = lin
+        if "Roughness" in bsdf.inputs:
+            bsdf.inputs["Roughness"].default_value = 0.75
+        if emit > 0.0 and "Emission Color" in bsdf.inputs:
+            bsdf.inputs["Emission Color"].default_value = lin
+            if "Emission Strength" in bsdf.inputs:
+                bsdf.inputs["Emission Strength"].default_value = emit
+        if alpha < 0.999 and "Alpha" in bsdf.inputs:
+            bsdf.inputs["Alpha"].default_value = alpha
+            if hasattr(mat, "surface_render_method"):
+                mat.surface_render_method = "DITHERED"
+    return mat
+
+
+def _spawn_scale_mannequin(scene, base_x: float, base_y: float, base_z: float):
+    """Create a temporary non-exported translucent 1.65m human-scale silhouette."""
+    mat = _make_diagnostic_material("QAScaleMannequinMat", (0.20, 0.75, 0.95), emit=0.35, alpha=0.55)
+    objs = []
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.20, depth=1.38, location=(base_x, base_y, base_z + 0.69))
+    body = bpy.context.active_object
+    body.name = "__QAScaleMannequin_Body"
+    body.data.materials.append(mat)
+    objs.append(body)
+
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=12, radius=0.135, location=(base_x, base_y, base_z + 1.515))
+    head = bpy.context.active_object
+    head.name = "__QAScaleMannequin_Head"
+    head.data.materials.append(mat)
+    objs.append(head)
+    return objs
+
+
+def _apply_qa_overlay_materials(scene, buckets: dict[str, set[str]]) -> dict[str, int]:
+    """In-memory material override for QA diagnostic overlay pass (never saved to .blend)."""
+    mat_grey = _make_diagnostic_material("QAOverlay_Grey", (0.38, 0.38, 0.40), emit=0.0)
+    palette = {
+        "unexpected_float": _make_diagnostic_material("QAOverlay_Float", (0.95, 0.12, 0.12), emit=1.6),
+        "clipping": _make_diagnostic_material("QAOverlay_Clip", (0.95, 0.10, 0.85), emit=1.5),
+        "coplanar": _make_diagnostic_material("QAOverlay_Coplanar", (0.08, 0.90, 0.95), emit=1.4),
+        "bbox_proxy": _make_diagnostic_material("QAOverlay_Proxy", (0.98, 0.85, 0.10), emit=1.2),
+    }
+    counts = {k: 0 for k in palette}
+
+    def classify_obj(obj) -> str | None:
+        keys = set()
+        cur = obj
+        is_proxy = False
+        while cur is not None:
+            if cur.get("miliastra_geometry_kind") == "bbox_proxy":
+                is_proxy = True
+            if "gil_entity_id" in cur:
+                keys.add(str(cur["gil_entity_id"]))
+            if cur.get("gil_entity_name"):
+                keys.add(str(cur["gil_entity_name"]))
+            keys.add(cur.name)
+            cur = cur.parent
+        for cat in ("unexpected_float", "clipping", "coplanar"):
+            if keys & buckets.get(cat, set()):
+                return cat
+        if is_proxy:
+            return "bbox_proxy"
+        return None
+
+    col_cache = {}
+    for obj in list(scene.objects):
+        if obj.name.startswith("__QAScaleMannequin"):
+            continue
+        cat = classify_obj(obj)
+        mat = palette[cat] if cat else mat_grey
+        if cat:
+            counts[cat] += 1
+        if obj.type == "MESH" and obj.data is not None:
+            obj.data = obj.data.copy()
+            obj.data.materials.clear()
+            obj.data.materials.append(mat)
+        elif obj.type == "EMPTY" and obj.instance_type == "COLLECTION" and obj.instance_collection is not None:
+            ic = obj.instance_collection
+            ckey = (ic.name, mat.name)
+            col = col_cache.get(ckey)
+            if col is None:
+                col = bpy.data.collections.new(f"QAOV_{ic.name[:24]}_{mat.name[:16]}")
+                for src in ic.objects:
+                    dup = src.copy()
+                    if src.data is not None:
+                        dup.data = src.data.copy()
+                        if hasattr(dup.data, "materials"):
+                            dup.data.materials.clear()
+                            dup.data.materials.append(mat)
+                    col.objects.link(dup)
+                col_cache[ckey] = col
+            obj.instance_collection = col
+    return counts
 
 
 def load_custom_vistas(args) -> list[dict]:
@@ -404,16 +585,16 @@ def main():
     bpy.ops.wm.open_mainfile(filepath=str(blend_p))
     scene = bpy.context.scene
 
-    colored, semi_applied = 0, 0
+    colored, semi_applied, native_colored = 0, 0, 0
     if args.request:
         req_p = Path(args.request).resolve()
         if not req_p.is_file():
             print(f"ERROR: .request not found: {req_p}", file=sys.stderr)
             sys.exit(2)
-        colored, semi_applied = apply_request_colors(req_p, use_alpha=not args.no_alpha)
+        colored, semi_applied, native_colored = apply_request_colors(req_p, use_alpha=not args.no_alpha)
 
     bpy.context.view_layer.update()
-    lo, hi = compute_scene_bbox()
+    lo, hi = compute_scene_bbox(exclude_backdrop=(args.preset != "prop"))
     center = (lo + hi) * 0.5
     size = hi - lo
     span = max(size.x, size.y, 4.0)
@@ -466,9 +647,22 @@ def main():
         eye_tgt_z = eye_base_z + min(max(v_span * 0.45, 1.8), max(v_span * 0.52, 2.8))
     top_h = hi.z + max(size.x * 1.15, size.y * 1.65, 6.0)
 
-    scene.render.engine = "BLENDER_EEVEE"
+    if args.engine == "cycles":
+        scene.render.engine = "CYCLES"
+        if hasattr(scene, "cycles"):
+            scene.cycles.device = "CPU" if args.device == "cpu" else "GPU"
+            scene.cycles.samples = 32
+            if hasattr(scene.cycles, "use_denoising"):
+                scene.cycles.use_denoising = True
+    else:
+        scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x = args.width
     scene.render.resolution_y = args.height
+    scene.render.resolution_percentage = 100
+    scene.render.use_border = False
+    scene.render.use_multiview = False
+    scene.render.use_file_extension = True
+    scene.render.image_settings.file_format = "PNG"
     interior_center = Vector((center.x, center.y, z_mid)) if (args.lighting == "interior" or bool(args.hide_cutaway)) else None
     setup_lighting(scene, args.lighting, lantern_centers, interior_center=interior_center, interior_span=span)
 
@@ -477,13 +671,32 @@ def main():
     scene.collection.objects.link(cam_obj)
     scene.camera = cam_obj
 
-    views = [
-        ("01_overview_34.png", Vector((center.x + fit_span * 0.80, center.y - fit_span * 0.90, z_floor + fit_span * 0.62)), Vector((center.x, center.y, z_mid)), 32.0),
-        ("02_front_eye_level.png", Vector((center.x, lo.y - eye_back, eye_base_z + args.eye_height)), Vector((center.x, center.y, eye_tgt_z)), 38.0),
-        ("03_rear_side_34.png", Vector((center.x - fit_span * 0.78, center.y + fit_span * 0.80, z_floor + fit_span * 0.52)), Vector((center.x, center.y, z_mid)), 34.0),
-        ("04_closeup_entry.png", Vector((center.x + fit_span * 0.32, lo.y - max(1.8, fit_span * 0.28), eye_base_z + args.eye_height + 0.75)), Vector((center.x, center.y - size.y * 0.05, eye_base_z + min(max(v_span * 0.42, 2.0), 3.6))), 38.0),
-        ("05_top_down.png", Vector((center.x, center.y - 0.05, top_h)), Vector((center.x, center.y, z_floor)), 35.0),
-    ]
+    pivot_check = None
+    if args.preset == "prop":
+        max_dim = max(size.x, size.y, size.z, 0.4)
+        dist = max_dim * 2.15
+        views = [
+            ("01_prop_34_hero.png", Vector((center.x + dist * 0.68, center.y - dist * 0.72, center.z + dist * 0.48)), center, 45.0),
+            ("02_prop_front.png", Vector((center.x, center.y - dist, center.z)), center, 45.0),
+            ("03_prop_side.png", Vector((center.x + dist, center.y, center.z)), center, 45.0),
+            ("04_prop_back.png", Vector((center.x, center.y + dist, center.z)), center, 45.0),
+            ("05_prop_bottom.png", Vector((center.x + dist * 0.35, center.y - dist * 0.45, lo.z - dist * 0.85)), center, 45.0),
+        ]
+        pivot_check = compute_prop_pivot_check((lo.x, lo.y, lo.z), (hi.x, hi.y, hi.z))
+    else:
+        views = [
+            ("01_overview_34.png", Vector((center.x + fit_span * 0.80, center.y - fit_span * 0.90, z_floor + fit_span * 0.62)), Vector((center.x, center.y, z_mid)), 32.0),
+            ("02_front_eye_level.png", Vector((center.x, lo.y - eye_back, eye_base_z + args.eye_height)), Vector((center.x, center.y, eye_tgt_z)), 38.0),
+            ("03_rear_side_34.png", Vector((center.x - fit_span * 0.78, center.y + fit_span * 0.80, z_floor + fit_span * 0.52)), Vector((center.x, center.y, z_mid)), 34.0),
+            ("04_closeup_entry.png", Vector((center.x + fit_span * 0.32, lo.y - max(1.8, fit_span * 0.28), eye_base_z + args.eye_height + 0.75)), Vector((center.x, center.y - size.y * 0.05, eye_base_z + min(max(v_span * 0.42, 2.0), 3.6))), 38.0),
+            ("05_top_down.png", Vector((center.x, center.y - 0.05, top_h)), Vector((center.x, center.y, z_floor)), 35.0),
+        ]
+
+    mannequin_objs = []
+    if args.scale_mannequin:
+        mx = center.x - min(max(size.x * 0.16, 0.9), 2.2)
+        my = lo.y - min(max(eye_back * 0.30, 0.8), 2.5)
+        mannequin_objs = _spawn_scale_mannequin(scene, mx, my, eye_base_z)
 
     cutaway_kws = [k.strip().lower() for k in (args.hide_cutaway or "").split(",") if k.strip()]
     cutaway_objs = []
@@ -493,14 +706,26 @@ def main():
             if any(k in lname for k in cutaway_kws):
                 cutaway_objs.append((obj, obj.hide_render))
 
+    backdrop_objs = []
+    if args.hide_backdrop:
+        for obj in bpy.context.scene.objects:
+            lname = str(obj.get("gil_entity_name") or "") + " " + obj.name
+            if _is_backdrop_name(lname):
+                backdrop_objs.append((obj, obj.hide_render))
+
     rendered = []
     sightline_adjustments = []
     for fname, loc, tgt, lens in views:
         hide_now = bool(cutaway_objs) and fname in ("01_overview_34.png", "05_top_down.png")
         for obj, orig_hide in cutaway_objs:
             obj.hide_render = True if hide_now else orig_hide
+        for obj, orig_hide in backdrop_objs:
+            obj.hide_render = True
+        show_mannequin = fname in ("02_front_eye_level.png", "04_closeup_entry.png", "02_prop_front.png")
+        for mobj in mannequin_objs:
+            mobj.hide_render = not show_mannequin
         final_loc = loc
-        if not args.no_sightline_adjust and fname != "05_top_down.png":
+        if not args.no_sightline_adjust and args.preset != "prop" and fname != "05_top_down.png":
             final_loc, adj = adjust_camera_sightline(bvh, face_names, loc, tgt, fit_span, fname)
             if adj:
                 sightline_adjustments.append(adj)
@@ -513,12 +738,23 @@ def main():
         rendered.append(str(out_p))
     for obj, orig_hide in cutaway_objs:
         obj.hide_render = orig_hide
+    for obj, orig_hide in backdrop_objs:
+        obj.hide_render = orig_hide
+    for mobj in mannequin_objs:
+        mobj.hide_render = True
 
     custom_rendered = []
+    used_vista_names = set()
     for idx, vista in enumerate(load_custom_vistas(args)):
         raw_name = str(vista.get("name", f"vista_{idx}"))
         safe = re.sub(r"[^0-9A-Za-z_\-\u4e00-\u9fff]+", "_", raw_name).strip("_") or f"vista_{idx}"
-        fname = f"vista_{safe}.png"
+        stem = f"vista_{safe}"
+        fname = f"{stem}.png"
+        suffix = 2
+        while fname.casefold() in used_vista_names:
+            fname = f"{stem}_{suffix}.png"
+            suffix += 1
+        used_vista_names.add(fname.casefold())
         loc = Vector([float(x) for x in vista["location"][:3]])
         tgt = Vector([float(x) for x in vista["target"][:3]])
         cam_data.lens = float(vista.get("lens", 35.0))
@@ -530,17 +766,55 @@ def main():
         rendered.append(str(out_p))
         custom_rendered.append(str(out_p))
 
-    print("RENDER_PREVIEW_SUMMARY=" + json.dumps({
+    qa_overlay_counts = None
+    qa_overlay_files = []
+    if args.qa_overlay:
+        ov_p = Path(args.qa_overlay).resolve()
+        if not ov_p.is_file():
+            print(f"ERROR: --qa-overlay report not found: {ov_p}", file=sys.stderr)
+            sys.exit(2)
+        buckets = extract_qa_overlay_targets(json.loads(ov_p.read_bytes()))
+        qa_overlay_counts = _apply_qa_overlay_materials(scene, buckets)
+        ov_views = [
+            ("qa_overlay_overview.png", Vector((center.x + fit_span * 0.80, center.y - fit_span * 0.90, z_floor + fit_span * 0.62)), Vector((center.x, center.y, z_mid)), 32.0),
+            ("qa_overlay_top.png", Vector((center.x, center.y - 0.05, top_h)), Vector((center.x, center.y, z_floor)), 35.0),
+        ]
+        for obj, orig_hide in cutaway_objs:
+            obj.hide_render = True
+        for fname, loc, tgt, lens in ov_views:
+            cam_data.lens = lens
+            cam_obj.location = loc
+            cam_obj.rotation_euler = (tgt - loc).to_track_quat("-Z", "Y").to_euler()
+            out_p = out_dir / fname
+            scene.render.filepath = str(out_p)
+            bpy.ops.render.render(write_still=True)
+            rendered.append(str(out_p))
+            qa_overlay_files.append(str(out_p))
+        for obj, orig_hide in cutaway_objs:
+            obj.hide_render = orig_hide
+
+    summary = {
         "out_dir": str(out_dir),
+        "preset": args.preset,
+        "engine": args.engine,
+        "device": args.device,
         "colored_applied": colored,
+        "native_color_applied": native_colored,
         "semi_transparent_applied": semi_applied,
         "focus": focus,
         "lighting": args.lighting,
+        "scale_mannequin": bool(args.scale_mannequin),
         "sightline_adjustments": sightline_adjustments,
         "custom_vistas_rendered": len(custom_rendered),
         "bbox_size_m": [round(size.x, 2), round(size.y, 2), round(size.z, 2)],
         "files": rendered,
-    }, ensure_ascii=False))
+    }
+    if pivot_check is not None:
+        summary["pivot_check"] = pivot_check
+    if qa_overlay_counts is not None:
+        summary["qa_overlay_counts"] = qa_overlay_counts
+        summary["qa_overlay_files"] = qa_overlay_files
+    print("RENDER_PREVIEW_SUMMARY=" + json.dumps(summary, ensure_ascii=False))
 
 
 if __name__ == "__main__":

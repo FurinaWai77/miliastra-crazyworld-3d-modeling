@@ -4,8 +4,8 @@
 Run Blender with --factory-startup --background --disable-autoexec and use
 --python-exit-code 1.  The saved scene text is only a snapshot: transforms,
 identity, and parent links are checked against the live Blender objects.
-Color and other typed add-on properties cannot be checked without the add-on;
-the caller must explicitly opt into accepting this unverified saved snapshot.
+Color and other typed add-on properties come from the saved snapshot. Display
+mesh edits and Outliner renames are Blender-only. Opt in to use the snapshot.
 """
 import argparse
 import json
@@ -32,6 +32,36 @@ def entity_local_matrix(entity):
 
 def matrix_error(a, b):
     return max(abs(a[i][j] - b[i][j]) for i in range(4) for j in range(4))
+
+
+SPECIAL_ROOT_FIELDS = {
+    'environment_root': 'environments',
+    'light_root': 'lights',
+    'terrain_root': 'terrains',
+}
+
+
+def objects_missing_export_roles(scene, ignored):
+    unmarked = []
+    untracked = []
+    for obj in scene.objects:
+        if obj.get('gil_roundtrip_role') in ('entity_root', *SPECIAL_ROOT_FIELDS):
+            continue
+        if obj.get('gil_entity_id') is not None:
+            unmarked.append(obj.name)
+        elif obj.type not in ('CAMERA', 'LIGHT') and obj.name not in ignored:
+            untracked.append(obj.name)
+    return unmarked, untracked
+
+
+def mismatched_special_roots(scene, document):
+    differences = []
+    for role, field in SPECIAL_ROOT_FIELDS.items():
+        expected = [str(entity['entity_id']) for entity in document.get(field, [])]
+        actual = [str(obj.get('gil_entity_id')) for obj in scene.objects if obj.get('gil_roundtrip_role') == role]
+        if len(expected) != len(set(expected)) or sorted(expected) != sorted(actual):
+            differences.append(field)
+    return differences
 
 
 def main():
@@ -68,21 +98,13 @@ def main():
         missing = sorted(set(by_id) - set(obj_by_id))[:8]
         added = sorted(set(obj_by_id) - set(by_id))[:8]
         raise ValueError(f'Embedded and Blender entity IDs differ: missing={missing}, added={added}')
-    special = {'environment_root': 'environments', 'light_root': 'lights', 'terrain_root': 'terrains'}
-    for role, field in special.items():
-        expected_ids = {str(e['entity_id']) for e in document.get(field, [])}
-        actual_ids = [str(o['gil_entity_id']) for o in scene.objects
-                      if o.get('gil_roundtrip_role') == role and o.get('gil_entity_id') is not None]
-        if len(actual_ids) != len(set(actual_ids)) or set(actual_ids) != expected_ids:
-            raise ValueError(f'{field} root IDs differ between Blender and the embedded scene')
-    unmarked = [o.name for o in scene.objects if o.get('gil_entity_id') is not None
-                and o.get('gil_roundtrip_role') not in ('entity_root', *special)]
+    mismatched_roots = mismatched_special_roots(scene, document)
+    if mismatched_roots:
+        raise ValueError(f"{', '.join(mismatched_roots)} root IDs differ between Blender and the embedded scene")
+    ignored = set(args.ignore_object)
+    unmarked, untracked = objects_missing_export_roles(scene, ignored)
     if unmarked:
         raise ValueError(f'Unsynchronized objects have entity IDs but lack root role: {unmarked[:8]}')
-    ignored = set(args.ignore_object)
-    untracked = [o.name for o in scene.objects
-                 if o.get('gil_roundtrip_role') not in ('entity_root', *special)
-                 and o.type not in ('CAMERA', 'LIGHT') and o.name not in ignored]
     if untracked:
         raise ValueError(f'Untracked scene objects would be omitted: {untracked[:8]}')
     if ignored - {o.name for o in scene.objects}:
@@ -133,8 +155,8 @@ def main():
     summary = {'entities': len(entities), 'maximum_matrix_error': maximum_error,
                'plugin_loaded': False, 'output': str(args.out), 'ignored_objects': sorted(ignored),
                'synchronized_transforms': synchronized,
-               'warning': 'Appearance and non-object fields come from the embedded snapshot; '
-                          'unsynchronized appearance edits cannot be detected.'}
+               'warning': 'Native appearance and environment use the embedded snapshot. '
+                          'Blender display-mesh edits and object renames in the Outliner do not export.'}
     print('OFFLINE_EXTRACT ' + json.dumps(summary, ensure_ascii=False))
 
 

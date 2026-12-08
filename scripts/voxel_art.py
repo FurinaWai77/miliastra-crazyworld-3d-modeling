@@ -2,7 +2,7 @@
 """Build a 3D Miliastra voxel sculpture/structure via 3D greedy cuboid merging.
 
 Run inside Blender with --factory-startup --background --disable-autoexec.
-Merges contiguous same-color voxels into minimal `10009001` cuboids and exports
+Greedily merges adjacent same-color voxels into `10009001` cuboids and exports
 independent static `.gia` entities (no hosts).
 """
 
@@ -18,7 +18,7 @@ from scene_builder import MiliastraSceneBuilder, build_and_save
 
 
 def parse_voxels(doc: dict) -> dict[tuple[int, int, int], tuple[int, int, int]]:
-    """Parse `{"voxels": [[x, y, z, [r, g, b]], ...]}` or `[{"x":..,"y":..,"z":..,"color":[r,g,b]}]`."""
+    """Parse arrays or objects in `voxels` with RGB or opaque RGBA colors."""
     raw = doc.get("voxels")
     if not isinstance(raw, list) or not raw:
         raise ValueError("Input JSON must contain a nonempty 'voxels' array")
@@ -34,6 +34,8 @@ def parse_voxels(doc: dict) -> dict[tuple[int, int, int], tuple[int, int, int]]:
             raise ValueError(f"Voxel {idx}: coordinates must be integers")
         if not isinstance(col, list) or len(col) not in (3, 4) or not all(isinstance(c, int) and 0 <= c <= 255 for c in col):
             raise ValueError(f"Voxel {idx}: color must be RGB/RGBA ints in 0..255")
+        if len(col) == 4 and col[3] != 255:
+            raise ValueError(f"Voxel {idx}: omit empty cells and use only opaque voxel colors (alpha 255)")
         grid[(x, y, z)] = (col[0], col[1], col[2])
     return grid
 

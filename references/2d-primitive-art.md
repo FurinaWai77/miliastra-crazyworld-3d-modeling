@@ -18,7 +18,7 @@ For a painting, inspect a real reference and crop away surrounding photograph/mu
 
 [Geometrize](https://github.com/Tw1ddle/geometrize-lib-example) can fit 2D ellipses and export their parameters as JSON. Its normal shapes may extend beyond the input canvas. If the picture must contain only the painting and no outer mask, use the supplied `scripts/geometrize-bounded.patch`: in the default shape creator it constrains each rotated ellipse's center and rotated AABB after both initial creation and each mutation, so the candidate's entire shape stays within the canvas before scoring. Custom shape creators and other shape types are not covered by this patch. This is different from trimming a finished fitting after optimization, which can change the image. Check the final JSON again before modeling.
 
-**Reproduce the implementation used in this workflow:** Geometrize's [C++ library](https://github.com/Tw1ddle/geometrize-lib) and [CLI example](https://github.com/Tw1ddle/geometrize-lib-example) are MIT-licensed; retain their LICENSE files and attribution when distributing them. The patches were tested against library commit `d0f652d299e58a9c68e8377c9202b89d474cf580` and example commit `d6231fc14304eb84248d6362443a2ee9d681a71e`. Obtain the example and its submodules according to upstream instructions, check out the tested commits, and apply `geometrize-bounded.patch` in the library root and `geometrize-example-alpha.patch` in the example root with `git apply --check` followed by `git apply`. Build using the example's upstream Qt/qmake setup or an equivalent C++17 compiler; keep upstream source/license and patches available for review. If upstream changes and a patch does not apply, inspect and adapt it rather than claiming the bound is active.
+**Reproduce the implementation used in this workflow:** Geometrize's [C++ library](https://github.com/Tw1ddle/geometrize-lib) and [CLI example](https://github.com/Tw1ddle/geometrize-lib-example) are MIT-licensed; retain their LICENSE files and attribution when distributing them. The patches were tested against library commit `d0f652d299e58a9c68e8377c9202b89d474cf580` and example commit `d6231fc14304eb84248d6362443a2ee9d681a71e`. Obtain the example and its submodules according to upstream instructions, check out the tested commits, and apply `geometrize-bounded.patch` in the library root and `geometrize-example-alpha.patch` in the example root with `git apply --check` followed by `git apply`. Build using the example's upstream Qt/qmake setup with C++17 enabled or an equivalent C++17 compiler; keep upstream source/license and patches available for review. If upstream changes and a patch does not apply, inspect and adapt it rather than claiming the bound is active.
 
 For example, from an isolated work directory with Git and Qt's `qmake` / C++17 build tools installed (set `SKILL_DIR` to this Skill's absolute path):
 
@@ -32,7 +32,7 @@ git -C lib/geometrize apply --check "$SKILL_DIR/scripts/geometrize-bounded.patch
 git -C lib/geometrize apply "$SKILL_DIR/scripts/geometrize-bounded.patch"
 git apply --check "$SKILL_DIR/scripts/geometrize-example-alpha.patch"
 git apply "$SKILL_DIR/scripts/geometrize-example-alpha.patch"
-qmake geometrize-lib-example.pro
+qmake geometrize-lib-example.pro -after "CONFIG-=c++11" "CONFIG+=c++17"
 make  # use the make tool matching the selected Qt compiler, e.g. mingw32-make on Windows
 ```
 

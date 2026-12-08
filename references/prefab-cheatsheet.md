@@ -8,15 +8,18 @@ The official catalog (2,950 prefabs) uses generic Chinese names rather than regi
 >
 > **Tinting (`custom_color_enabled`)**: In Blender's native prefab preview, replace (`6700`) at full ARGB blend strength gives affected base colors the same tint. Multiply (`6701`) or a lower blend strength retains more of the original color variation. Inspect detailed foliage and buildings after tinting. See [appearance fields](./backend-compatibility.md#2-prefab-identity--appearance-preservation) for game and preview differences.
 >
-> **Catalog name gotcha**: Official names do not always match mesh geometry (e.g., `20001368 木质三角墙2` is empirically a 5 × 5 m **rectangular** wall panel, not a triangular gable). Inspect the mesh with native preview or a contact sheet before relying on its shape.
+> **Catalog name & silhouette gotcha**: Official names and AABBs do not always reveal the actual mesh silhouette. In particular, all four triangular gable prefabs (`20001330 石质三角墙`, `20001331 石质三角墙2`, `20001332 石质三角墙3`, `20001368 木质三角墙2`) are empirically **right triangles** (`extruded_right_triangle`, vertical leg at local `+Y`, hypotenuse descending to `-Y`)—not isosceles gables. To build a symmetric Λ-shaped gable without piercing roof tiles, place **two mirrored pieces** whose vertical legs meet on the ridge centerline (`±half_w/2`, yaw `0°` and `180°`). Use `scripts/prefab_shape.py` to inspect silhouettes and curved roof envelopes before tight fits.
 
-## Measure and use prefab bounds
+## Measure prefab bounds and silhouettes
 
-Use `$skill` and `$blender` from the [small scene example](./getting-started.md#build-a-small-scene). Run measurement and build commands from the same scene working directory. If the catalog is in a custom location, set `MILIASTRA_ASSET_LIBRARY_ROOT` to its library directory before running both commands, so placement and preview resolve the same library.
+Use `$skill` and `$blender` from the [small scene example](./getting-started.md#build-a-small-scene). Run measurement and build commands from the same scene working directory. If the catalog is in a custom location, set `MILIASTRA_ASSET_LIBRARY_ROOT` to its library directory before running both commands, so placement and preview resolve the same library. Quote comma-separated `--ids` in PowerShell so commas are not parsed as an array:
 
 ```powershell
-& $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python "$skill/scripts/prefab_bounds.py" -- --ids 20001008 --refresh --out work/bounds_measured.json
+& $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python "$skill/scripts/prefab_bounds.py" -- --ids "20001008,20002144" --refresh --out work/bounds_measured.json
+& $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python "$skill/scripts/prefab_shape.py" -- --ids "20001332,20002144" --out work/shape.json
 ```
+
+`prefab_shape.py` classifies evaluated silhouettes (`box`, `extruded_right_triangle`, `extruded_isoceles`, `extruded_curve`, `freeform`) and emits `roof_envelope` (`t=0` ridge to `t=1` eave, normalized `[h_low, h_high]`) for curved roofs such as `20002144`. Keep gable walls, bargeboards, and soffits strictly below `h_low(t)` rather than a straight ridge-to-eave chord.
 
 The command records bounds, pivot and `measurement_backend` in the project file. Pass `--refresh` for a critical fit or when the library changes. Without it, IDs in the project file or bundled seed are reused. Missing display meshes are listed under `no_mesh` with a reason and a nonzero exit status. For add-on calibration, pass `--backend plugin --refresh` and use a separate output file when comparing both measurements.
 
@@ -45,7 +48,7 @@ All support official `appearance.custom_color_enabled` + `color_rgb` via `script
 
 | `prefab_id` | Name | Evaluated Size (`X×Y×Z m`) | Pivot & Orientation Notes (Verified in Blender) |
 |---|---|---|---|
-| `20002144` | 瓦片屋顶3 | `5.00 × 2.30 × 3.20` | Curved dark-slate tile slope. `Z=[0, 3.2]`, **HIGH ridge at `Y=-1.12`**, LOW eave at `Y=+1.18`. Use `yaw=0` for Back (`+Y`) slope, `yaw=180` for Front (`-Y`) slope. |
+| `20002144` | 瓦片屋顶3 | `5.00 × 2.30 × 3.20` | Stepped curved dark-slate tile slope (`extruded_curve`). `Z=[0, 3.2]`, **HIGH ridge at `Y=-1.12`**, LOW eave at `Y=+1.18`. Main tile slope bows **above** the straight chord by `+0.12–0.25` rise, with upturned eave tip in the final 10%—use `prefab_shape.py` `roof_envelope` when fitting gables underneath. Use `yaw=0` for Back (`+Y`) slope, `yaw=180` for Front (`-Y`) slope. |
 | `20002143` | 瓦片屋顶2 | `2.30 × 2.30 × 3.20` | Matching curved hip corner. **HIGH apex at `(0, 0, 3.2)`**, LOW eave in `(-X, +Y)` at `yaw=0`. GIL yaw rotates clockwise from top: `0°=(-X,+Y)`, `90°=(+X,+Y)`, `180°=(+X,-Y)`, `270°=(-X,-Y)`. Swap `sx`/`sy` on `90°`/`270°` when non-uniformly scaled! |
 | `20001832` | 木质门扉2 | `2.80 × 0.50 × 3.20` | Authentic Liyue carved double lattice door with gold hardware. `Z=[0, 3.2]` (base flush). |
 | `20001833` | 木质门扉3 | `1.20 × 0.23 × 2.90` | Single carved lattice door. `Z=[0, 2.9]` (base flush). |

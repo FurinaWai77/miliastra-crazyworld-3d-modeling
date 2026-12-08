@@ -61,6 +61,27 @@ class ExportIntegrationTests(unittest.TestCase):
         self.assertTrue(result['independent_static'])
         self.assertEqual(result['source_path'], 'generated\\static.gia')
 
+    def test_legacy_independent_entities_have_a_matching_verifier(self):
+        output = self.root / 'legacy-independent.gia'
+        export_request_to_gia(self.request, output, backend='legacy', pack_decorations=False)
+        comparison = self.compare_gia(output)
+        self.assertEqual(comparison.returncode, 0, comparison.stdout + comparison.stderr)
+        self.assertTrue(json.loads(comparison.stdout)['verification']['passed'])
+
+    def test_comparison_rejects_a_duplicate_in_place_of_a_distinct_entity(self):
+        first = self.request['entities'][0]
+        document = {'entities': [first, {**first, 'entity_id': 124, 'name': 'second part'}]}
+        for backend in ('static', 'grouped', 'legacy'):
+            with self.subTest(backend=backend):
+                output = self.root / f'{backend}.gia'
+                export_request_to_gia(document, output, backend=backend)
+                decoded = decode_gia_bytes(output.read_bytes())['entities']
+                decoded[-1] = decoded[-2]
+                self.req_path.write_text(json.dumps({'entities': decoded}), encoding='utf-8')
+                comparison = self.compare_gia(output)
+                self.assertEqual(comparison.returncode, 1, comparison.stdout + comparison.stderr)
+                self.assertIn('Duplicate entity_id', ' '.join(json.loads(comparison.stdout)['verification']['errors']))
+
     def test_offline_export_rejects_an_addon_mode_argument(self):
         output = self.root / 'offline.gia'
         result = subprocess.run([sys.executable, '-B', str(SCRIPTS / 'export_gia.py'),
@@ -85,6 +106,15 @@ class ExportIntegrationTests(unittest.TestCase):
                 export_request_to_gia(request, self.root / 'unsupported.gia')
         with self.assertRaisesRegex(ValueError, 'requires'):
             export_request_to_gia(self.request, self.root / 'packed.gia', pack_decorations=True)
+
+    def test_legacy_rejects_scene_records_instead_of_dropping_them(self):
+        for key in ('environments', 'lights', 'terrains'):
+            with self.subTest(key=key):
+                output = self.root / f'legacy-{key}.gia'
+                document = {**self.request, key: [{'id': 1}]}
+                with self.assertRaisesRegex(ValueError, key):
+                    export_request_to_gia(document, output, backend='legacy')
+                self.assertFalse(output.exists())
 
     def test_malformed_supplied_transforms_are_rejected(self):
         for field, value in [('scale', [2, 3]), ('rotation', '90'), ('position', None),
@@ -331,6 +361,89 @@ class ExportIntegrationTests(unittest.TestCase):
                         paired = next(e for e in entities_to_swap if e['position'] != old['position'])
                         self.assertEqual(new['position'], paired['position'])
                 self.assertTrue(output.read_bytes()[20:-4].endswith(unknown))
+                self.req_path.write_text(json.dumps(edited), encoding='utf-8')
+                compare_args = ('--source-gia', str(source), '--reference', str(reference),
+                                '--baseline-report', str(report))
+                comparison = self.compare_gia(output, *compare_args)
+                self.assertEqual(comparison.returncode, 0, comparison.stdout + comparison.stderr)
+                self.assertTrue(json.loads(comparison.stdout)['verification']['passed'])
+                for swapped in entities_to_swap:
+                    swapped['position']['x'] += 1
+                self.req_path.write_text(json.dumps(edited), encoding='utf-8')
+                self.assertEqual(self.compare_gia(output, *compare_args).returncode, 1)
+
+    def test_preserving_independent_entities_compare_after_reordering(self):
+        first = self.request['entities'][0]
+        document = {'entities': [first, {**first, 'entity_id': 124, 'name': 'second part'}]}
+        source = self.root / 'static.gia'
+        export_request_to_gia(document, source)
+        reference, report = self.write_preserving_reference(document, source, 'baseline')
+        edited = copy.deepcopy(document)
+        edited['entities'].reverse()
+        edited['entities'][0]['position']['x'] += 2
+        output = self.root / 'preserved.gia'
+        export_request_to_gia(edited, output, source_gia=source, env_reference=reference, baseline_report=report)
+        self.req_path.write_text(json.dumps(edited), encoding='utf-8')
+        comparison = self.compare_gia(output)
+        self.assertEqual(comparison.returncode, 0, comparison.stdout + comparison.stderr)
+
+    def test_preserving_requires_unique_identity_within_wire_tolerance(self):
+        first = self.request['entities'][0]
+        for gap, ambiguous in ((2, False), (0.00009, True)):
+            with self.subTest(gap=gap):
+                second = copy.deepcopy(first)
+                second['entity_id'] += 1
+                second['position']['x'] += gap
+                document = {'entities': [first, second]}
+                source = self.root / f'static-{gap}.gia'
+                export_request_to_gia(document, source)
+                reference_doc = copy.deepcopy(document)
+                for entity in reference_doc['entities']:
+                    entity['position']['x'] += 0.00002
+                    entity['position']['y'] += 0.00002
+                reference, report = self.write_preserving_reference(reference_doc, source, f'baseline-{gap}')
+                self.req_path.write_text(json.dumps(reference_doc), encoding='utf-8')
+                self.assertEqual(self.compare_gia(source).returncode, 0)
+
+                edited = copy.deepcopy(reference_doc)
+                edited['entities'].reverse()
+                edited['entities'][0]['position']['x'] += 1
+                options = {'source_gia': source, 'env_reference': reference, 'baseline_report': report}
+                output = self.root / f'preserved-{gap}.gia'
+                if ambiguous:
+                    with self.assertRaisesRegex(ValueError, 'Ambiguous baseline GIA identity'):
+                        export_request_to_gia(edited, output, **options)
+                    self.assertFalse(output.exists())
+                    continue
+
+                result = export_request_to_gia(edited, output, **options)
+                self.assertTrue(result['verification']['passed'])
+                original, updated = decode_gia_bytes(output.read_bytes())['entities']
+                self.assertEqual(original['position'], first['position'])
+                self.assertEqual(updated['position']['y'], second['position']['y'])
+                self.assertAlmostEqual(updated['position']['x'], edited['entities'][0]['position']['x'], places=6)
+                self.req_path.write_text(json.dumps(edited), encoding='utf-8')
+                comparison = self.compare_gia(output, '--source-gia', str(source), '--reference', str(reference),
+                                              '--baseline-report', str(report))
+                self.assertEqual(comparison.returncode, 0, comparison.stdout + comparison.stderr)
+
+    def test_preserving_rejects_invalid_scale_and_opacity_before_publishing(self):
+        source = self.root / 'source.gia'
+        export_request_to_gia(self.request, source)
+        reference, report = self.write_preserving_reference(self.request, source, 'baseline')
+        output = self.root / 'updated.gia'
+        for group, field, value, message in (
+            ('scale', 'x', 0, 'positive scale'),
+            ('scale', 'x', -1, 'positive scale'),
+            ('appearance', 'opacity', 110, 'Opacity'),
+        ):
+            with self.subTest(field=field, value=value):
+                edited = copy.deepcopy(self.request)
+                edited['entities'][0][group][field] = value
+                with self.assertRaisesRegex(ValueError, message):
+                    export_request_to_gia(edited, output, source_gia=source,
+                                          env_reference=reference, baseline_report=report)
+                self.assertFalse(output.exists())
 
     def test_preserving_ambiguous_duplicates_does_not_publish(self):
         original = self.request['entities'][0]
@@ -393,7 +506,9 @@ for label, content in {[(label, json.dumps(doc)) for label, doc in [('good', goo
                     self.assertFalse(output.exists())
                 else:
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                    self.assertTrue(json.loads(result.stdout)['verification']['passed'])
+                    payload = json.loads(result.stdout)
+                    self.assertTrue(payload['verification']['passed'])
+                    self.assertIn('Blender display-mesh edits', ' '.join(payload['warnings']))
                     self.assertEqual(output.read_bytes(), source.read_bytes())
                     refused = subprocess.run(command, capture_output=True, encoding='utf-8', timeout=120)
                     self.assertNotEqual(refused.returncode, 0)

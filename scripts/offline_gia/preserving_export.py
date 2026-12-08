@@ -41,10 +41,11 @@ def update_float(fields,key,value,default=0):
         w.set_fixed32(fields,key,val);return True
     return False
 
-def update_vec(transform,num,values):
+def update_vec(transform,num,values,original):
     vec=nested(transform,num);changed=False
     for i,axis in enumerate('xyz',1):
-        changed |= update_float(vec,i,values[axis])
+        if values[axis] != original[axis]:
+            changed |= update_float(vec,i,values[axis])
     if changed:w.set_bytes(transform,num,w.rebuild_message(vec))
     return changed
 
@@ -62,8 +63,11 @@ def update_asset(asset_field, entity, old, is_parent):
     saved_prefab=w.first_varint(nested(core,2),1) if is_parent else w.first_varint(core,2)
     if saved_prefab!=entity['prefab_id']:raise ValueError('Prefab mismatch for '+entity['name'])
     details=[]
+    if entity['scale'] != old['scale'] and min(entity['scale'].values()) <= 0:
+        raise ValueError(f"Preserving update requires positive scale: {entity['name']!r}")
     def transform(value):
-        changes=[update_vec(value,num,entity[key]) for num,key in ((1,'position'),(2,'rotation'),(3,'scale'))]
+        changes=[update_vec(value,num,entity[key],old[key]) for num,key in ((1,'position'),(2,'rotation'),(3,'scale'))
+                 if entity[key] != old[key]]
         if any(changes):details.append('transform')
         return any(changes)
     if any(entity[key] != old[key] for key in ('position', 'rotation', 'scale')):
@@ -76,6 +80,10 @@ def update_asset(asset_field, entity, old, is_parent):
     if entity['collision'] != old['collision']:
         update_slot(core,comp_num,5,15,collider)
     app=entity.get('appearance',{})
+    old_app=old['appearance']
+    if (app['custom_color_enabled'] and (not old_app['custom_color_enabled'] or app['opacity'] != old_app['opacity'])
+            and not 0 <= app['opacity'] <= 100):
+        raise ValueError(f"Opacity must be between 0 and 100: {entity['name']!r}")
     def appearance(value):
         change=False
         for field,key in ((1,'custom_color_enabled'),(2,'override_decor_color'),

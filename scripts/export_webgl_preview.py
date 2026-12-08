@@ -25,6 +25,7 @@ import bpy
 from mathutils import Vector
 
 DEFAULT_EMBED_LIMIT_MB = 25.0
+FILL_PREVIEW_RGB = {6710: 0x81BDD9, 6711: 0x818183}
 
 
 def parse_args():
@@ -64,19 +65,24 @@ def apply_request_appearance_colors(req_path: Path):
             if unsupported:
                 print(f"Native preview {obj.name}: unsupported {', '.join(unsupported)}")
     color_by_eid = {}
-    for e in entities:
-        app = e.get("appearance") or {}
-        if app.get("custom_color_enabled") and isinstance(app.get("color_rgb"), int):
-            rgb = int(app["color_rgb"])
-            r = ((rgb >> 16) & 0xFF) / 255.0
-            g = ((rgb >> 8) & 0xFF) / 255.0
-            b = (rgb & 0xFF) / 255.0
-            alpha = max(0.0, min(1.0, float(app.get("opacity", 100.0)) / 100.0))
-            color_by_eid[int(e["entity_id"])] = (round(r, 4), round(g, 4), round(b, 4), alpha)
+    fill_approximation_ids = set()
+    for eid, app in appearance_by_eid.items():
+        fill = int(app.get("fill_material", 0)) if app.get("custom_material_enabled") else 0
+        rgb = app.get("color_rgb")
+        colored = app.get("custom_color_enabled") and isinstance(rgb, int)
+        if not colored:
+            rgb = FILL_PREVIEW_RGB.get(fill)
+        if rgb is None:
+            continue
+        if fill in FILL_PREVIEW_RGB:
+            fill_approximation_ids.add(eid)
+        alpha = max(0.0, min(1.0, float(app.get("opacity", 100.0)) / 100.0)) if colored else 1.0
+        color_by_eid[eid] = tuple(round(((rgb >> shift) & 0xFF) / 255.0, 4) for shift in (16, 8, 0)) + (alpha,)
 
     mat_cache = {}
     col_cache = {}
     applied = 0
+    fills_approximated = 0
     for obj in bpy.data.objects:
         eid = obj.get("gil_entity_id")
         if eid is None:
@@ -85,9 +91,6 @@ def apply_request_appearance_colors(req_path: Path):
         if rgba is None:
             continue
         if obj.get("miliastra_geometry_kind") == "native_asset":
-            continue
-        app = appearance_by_eid.get(int(eid), {})
-        if app.get('custom_material_enabled') and int(app.get('fill_material', 0)) in (6710, 6711):
             continue
         mat = mat_cache.get(rgba)
         if mat is None:
@@ -118,7 +121,6 @@ def apply_request_appearance_colors(req_path: Path):
             obj.data = obj.data.copy()
             obj.data.materials.clear()
             obj.data.materials.append(mat)
-            applied += 1
         elif obj.instance_collection is not None:
             ic = obj.instance_collection
             key = (ic.name, rgba)
@@ -135,12 +137,16 @@ def apply_request_appearance_colors(req_path: Path):
                     col.objects.link(dup)
                 col_cache[key] = col
             obj.instance_collection = col
-            applied += 1
+        else:
+            continue
+        applied += 1
+        fills_approximated += int(eid) in fill_approximation_ids
 
     meta = {
         "entity_count": len(entities),
         "colored_applied": applied,
         "native_appearance_webgl_limited": native_appearance_count,
+        "fill_material_webgl_approximated": fills_approximated,
         "request_name": req_data.get("name") or "",
     }
     return meta
@@ -160,7 +166,7 @@ def compute_scene_bounds():
             ys.append(p.y)
             zs.append(p.z)
     if not xs:
-        return {"min": [-5.0, -5.0, 0.0], "max": [5.0, 5.0, 5.0], "size": [10.0, 10.0, 5.0]}
+        return {"min": [0.0, 0.0, 0.0], "max": [0.0, 0.0, 0.0], "size": [0.0, 0.0, 0.0]}
     lo = [round(min(xs), 3), round(min(ys), 3), round(min(zs), 3)]
     hi = [round(max(xs), 3), round(max(ys), 3), round(max(zs), 3)]
     sz = [round(hi[i] - lo[i], 3) for i in range(3)]
@@ -366,6 +372,11 @@ function onModelLoaded(gltf) {
   scene.add(root);
 
   const box = new THREE.Box3().setFromObject(root);
+  if (box.isEmpty()) {
+    setCamPreset('overview');
+    statusEl.textContent = '当前预览没有可见网格';
+    return;
+  }
   box.getCenter(boxCenter);
   box.getSize(boxSize);
   const sphere = new THREE.Sphere();
@@ -427,7 +438,10 @@ def main():
 
     bpy.ops.wm.open_mainfile(filepath=str(blend_p))
 
-    meta = {"entity_count": None, "colored_applied": 0, "native_appearance_webgl_limited": 0, "request_name": ""}
+    meta = {
+        "entity_count": None, "colored_applied": 0, "native_appearance_webgl_limited": 0,
+        "fill_material_webgl_approximated": 0, "request_name": "",
+    }
     if args.request:
         req_p = Path(args.request).resolve()
         if not req_p.is_file():
@@ -435,6 +449,12 @@ def main():
             sys.exit(2)
         meta = apply_request_appearance_colors(req_p)
 
+    # The exporter and bounds scan both evaluate the viewport dependency graph.
+    # Mirror render-only visibility there so disabled collection instances are excluded too.
+    for datablocks in (bpy.data.collections, bpy.data.objects):
+        for item in datablocks:
+            if item.hide_render:
+                item.hide_viewport = True
     bpy.context.view_layer.update()
     bounds = compute_scene_bounds()
 
@@ -449,6 +469,9 @@ def main():
             export_materials="EXPORT",
             export_texcoords=True,
             export_normals=True,
+            use_active_scene=True,
+            use_visible=True,
+            use_renderable=True,
             export_cameras=False,
             export_lights=False,
         )
@@ -479,6 +502,8 @@ def main():
         meta_lines.append(f"实体数：{meta['entity_count']} 件")
     if meta["native_appearance_webgl_limited"]:
         meta_lines.append("原生素材颜色与材质可能无法完整显示，请以 Blender 预览为准")
+    if meta["fill_material_webgl_approximated"]:
+        meta_lines.append("程序填充材质以纯色近似显示")
     meta_lines.append(f"模型体积：{glb_mb:.2f} MB（{'单文件内嵌' if embed else '外置 GLB'}）")
 
     runtime_dir = Path(__file__).parent / "vendor" / "three-preview"
@@ -502,6 +527,7 @@ def main():
         "entity_count": meta["entity_count"],
         "colored_applied": meta["colored_applied"],
         "native_appearance_webgl_limited": meta["native_appearance_webgl_limited"],
+        "fill_material_webgl_approximated": meta["fill_material_webgl_approximated"],
     }
     print("WEBGL_PREVIEW_SUMMARY=" + json.dumps(summary, ensure_ascii=False))
 

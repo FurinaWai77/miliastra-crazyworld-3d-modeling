@@ -386,13 +386,14 @@ class MiliastraSceneBuilder:
         rz: float = 0.0,
         color: list[float] | tuple[float, ...] | None = None,
         opacity: float | None = None,
+        blend_mode: int | str | None = None,
         float_ok: bool = False,
         collision: bool = True,
         climbable: bool = True,
     ) -> int:
         return self.add_entity(
             cat, prefab_id, name, bx, by, bz, sx, sy, sz, rx=rx, ry=yaw, rz=rz,
-            color=color, opacity=opacity, float_ok=float_ok,
+            color=color, opacity=opacity, blend_mode=blend_mode, float_ok=float_ok,
             collision=collision, climbable=climbable,
         )
 
@@ -442,6 +443,7 @@ class MiliastraSceneBuilder:
         yaw: float = 0.0,
         color=None,
         opacity: float | None = None,
+        blend_mode: int | str | None = None,
         sink: float = 0.0,
         float_ok: bool = False,
         collision: bool = True,
@@ -452,7 +454,7 @@ class MiliastraSceneBuilder:
         Fixes pivot differences (lantern origin at top, rail origin centered, ruin column root below 0).
         w/d/h rescale to a target X/Y/Z size; `uniform_w` scales all axes so X == uniform_w.
         `sink` embeds the part into the surface (down for bottom anchor, up for top anchor).
-        Only valid for rx=rz=0 (rotated parts: use `prefab` with explicit position).
+        Supports horizontal `yaw`; for tilted pitch/roll (`rx`/`rz` != 0), use `prefab()` with explicit position.
         """
         if anchor not in ("bottom", "center", "top"):
             raise ValueError(f"anchor must be bottom|center|top, got {anchor!r}")
@@ -474,7 +476,7 @@ class MiliastraSceneBuilder:
         ref_local = {"bottom": i["lo"][2], "top": i["hi"][2], "center": 0.5 * (i["lo"][2] + i["hi"][2])}[anchor]
         z = z_ref - ref_local * sz + (sink if anchor == "top" else -sink if anchor == "bottom" else 0.0)
         return self.prefab(cat, pid, name, x, y, z, sx=sx, sy=sy, sz=sz, yaw=yaw, color=color,
-                           opacity=opacity, float_ok=float_ok, collision=collision, climbable=climbable)
+                           opacity=opacity, blend_mode=blend_mode, float_ok=float_ok, collision=collision, climbable=climbable)
 
     # -- repetition helpers (yaw handled with the clockwise convention) -------------------
     def run_line(self, cat, name, pid, p0, p1, z_floor=0.0, *, local_axis_deg=LOCAL_X, yaw=0.0,
@@ -842,9 +844,10 @@ def _apply_preview_material(obj, appearance: dict[str, Any] | None, mat_cache: d
         from native_appearance import _fill_material
         argb = int(appearance.get("color_argb", 0xFFFFFFFF)) if appearance.get("custom_color_enabled") else 0xFFFFFFFF
         tint = tuple(((argb >> shift) & 255) / 255.0 for shift in (16, 8, 0))
-        key = ("fill", int(appearance["fill_material"]), tint)
+        alpha = float(appearance.get("opacity", 100.0)) / 100.0
+        key = ("fill", int(appearance["fill_material"]), tint, alpha)
         if key not in mat_cache:
-            mat_cache[key] = _fill_material(key[1], tint)
+            mat_cache[key] = _fill_material(key[1], tint, alpha)
         obj.data.materials.clear()
         obj.data.materials.append(mat_cache[key])
         return True

@@ -32,7 +32,7 @@ import tempfile
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 # ---------------------------------------------------------------------------
 # Binary container constants (Miliastra Wonderland .gia format)
@@ -44,6 +44,7 @@ HEAD_MAGIC = 0x00000326
 FILE_TYPE_GIA = 3
 TAIL_MAGIC = b"\x00\x00\x06\x79"
 DEFAULT_GIA_VERSION = "6.7.0"
+WIRE_TRANSFORM_TOLERANCE = 1e-4
 
 HOST_PREFAB_ID = 10005018
 DEFAULT_SHELL_ID = 1402
@@ -784,6 +785,7 @@ def decode_gia_bytes(data: bytes) -> dict[str, Any]:
     other_assets: list[dict[str, Any]] = []
     parent_dep_links: dict[int, list[int]] = {}
     parent_ref_links: dict[int, list[int]] = {}
+    has_static_template_fields = False
 
     for f in top:
         if f.number == 1 and f.wire_type == 2:
@@ -817,12 +819,18 @@ def decode_gia_bytes(data: bytes) -> dict[str, Any]:
                         np = parse_wire(_first_bytes(pm, 11) or b"")
                         is_static = bool(_first_varint(np, 2, 0))
                     elif pt == 40:
+                        has_static_template_fields = True
                         rp = parse_wire(_first_bytes(pm, 50) or b"")
                         packed = _first_bytes(rp, 501)
                         if packed:
                             ref_ids = _decode_packed_varints(packed)
 
-            comps = _decode_components([bytes(cf.value) for cf in core if cf.number == 6 and cf.wire_type == 2])
+            component_blobs = [bytes(cf.value) for cf in core if cf.number == 6 and cf.wire_type == 2]
+            if not has_static_template_fields:
+                has_static_template_fields = any(
+                    _first_varint(parse_wire(blob), 1) in (4, 12) for blob in component_blobs
+                )
+            comps = _decode_components(component_blobs)
             if dep_ids or ref_ids:
                 parent_dep_links[eid] = dep_ids
                 parent_ref_links[eid] = ref_ids
@@ -877,6 +885,7 @@ def decode_gia_bytes(data: bytes) -> dict[str, Any]:
         "other_assets": other_assets,
         "parent_dep_links": parent_dep_links,
         "parent_ref_links": parent_ref_links,
+        "has_static_template_fields": has_static_template_fields,
     }
 
 
@@ -892,6 +901,8 @@ def verify_gia_roundtrip(expected_entities: Sequence[dict[str, Any]], gia_bytes:
     actual_by_id = {int(e["entity_id"]): e for e in actual_list}
     if len(actual_by_id) != len(actual_list):
         errors.append("Duplicate entity_id found in decoded .gia")
+    if len({int(e["entity_id"]) for e in expected_entities}) != len(expected_entities):
+        errors.append("Duplicate entity_id found in comparison input")
 
     max_pos_err = 0.0
     max_rot_err = 0.0
@@ -928,7 +939,7 @@ def verify_gia_roundtrip(expected_entities: Sequence[dict[str, Any]], gia_bytes:
                 max_rot_err = max(max_rot_err, err)
             else:
                 max_scl_err = max(max_scl_err, err)
-            if err > 1e-4:
+            if err > WIRE_TRANSFORM_TOLERANCE:
                 errors.append(f"Entity {eid} {field} error {err}")
 
         e_app = exp.get("appearance") or {}
@@ -959,10 +970,11 @@ def verify_gia_roundtrip(expected_entities: Sequence[dict[str, Any]], gia_bytes:
     for act in actual_list:
         if act.get("gia_parent_id") is not None:
             actual_children.setdefault(int(act["gia_parent_id"]), set()).add(int(act["entity_id"]))
-    for pid, kids in actual_children.items():
+    for pid in actual_children.keys() | decoded["parent_dep_links"].keys() | decoded["parent_ref_links"].keys():
+        kids = actual_children.get(pid, set())
         deps = decoded["parent_dep_links"].get(pid, [])
         refs = decoded["parent_ref_links"].get(pid, [])
-        if deps != refs or set(deps) != kids:
+        if pid not in actual_by_id or deps != refs or len(deps) != len(kids) or set(deps) != kids:
             errors.append(f"Parent {pid} dependency/ref link mismatch (deps={len(deps)}, refs={len(refs)}, kids={len(kids)})")
 
     primaries = sum(1 for e in actual_list if e.get("gia_parent_id") is None)
@@ -988,18 +1000,28 @@ def verify_gia_against_input(
     *,
     max_per_parent: int = MAX_DECORATIONS_PER_PARENT,
     host_name_prefix: str = DEFAULT_HOST_NAME_PREFIX,
+    baseline_ids: Mapping[int, int] | None = None,
 ) -> dict[str, Any]:
     """Verify independent static entities or the existing grouped formats against input."""
     decoded = decode_gia_bytes(gia_bytes)
-    if _is_independent_static(decoded):
+    if len({e["entity_id"] for e in expected_entities}) != len(expected_entities):
+        return verify_gia_roundtrip(expected_entities, gia_bytes)
+    if baseline_ids is not None:
+        expected_entities = _remap_entity_ids(expected_entities, baseline_ids)
+    if _is_independent_static(decoded) and decoded["has_static_template_fields"]:
+        if baseline_ids is None:
+            actual_keys = [(e["name"], e["prefab_id"]) for e in decoded["entities"]]
+            by_name = {(e["name"], e["prefab_id"]): e for e in expected_entities}
+            if len(by_name) == len(expected_entities) == len(actual_keys) and set(by_name) == set(actual_keys):
+                expected_entities = [by_name[key] for key in actual_keys]
         offline_dir = str((Path(__file__).resolve().parent / "offline_gia").resolve())
         if offline_dir not in sys.path:
             sys.path.insert(0, offline_dir)
         import static_export
-        return static_export.check_static_gia(gia_bytes, list(expected_entities))
+        return static_export.check_static_gia(gia_bytes, list(expected_entities), match_ids=baseline_ids is not None)
 
     direct = verify_gia_roundtrip(expected_entities, gia_bytes)
-    if direct["passed"]:
+    if direct["passed"] or baseline_ids is not None:
         return direct
 
     dec_entities = decoded["entities"]
@@ -1038,6 +1060,13 @@ def verify_gia_against_input(
     return grouped_ver
 
 
+def _remap_entity_ids(entities: Sequence[dict[str, Any]], ids: Mapping[int, int]) -> list[dict[str, Any]]:
+    return [
+        {**ent, "entity_id": ids[ent["entity_id"]], "gia_parent_id": ids.get(ent.get("gia_parent_id"))}
+        for ent in entities
+    ]
+
+
 def _is_independent_static(decoded: dict[str, Any]) -> bool:
     entities = decoded["entities"]
     return bool(entities) and not decoded["other_assets"] and not decoded["parent_dep_links"] and not decoded["parent_ref_links"] and all(
@@ -1063,10 +1092,14 @@ def _baseline_id_map(
 
     candidates = defaultdict(list)
     by_transform = defaultdict(list)
+    source_transforms = {}
     for entity in source_entities:
+        entity_id = entity["entity_id"]
         key = (entity.get("gia_parent_id"), entity["name"], entity["prefab_id"])
-        candidates[key].append(entity["entity_id"])
-        by_transform[key, original_transform(entity)].append(entity["entity_id"])
+        transform = original_transform(entity)
+        candidates[key].append(entity_id)
+        by_transform[key, transform].append(entity_id)
+        source_transforms[entity_id] = transform
 
     # Match roots before decorations so repeated names under different hosts stay distinct.
     id_map: dict[int, int] = {}
@@ -1078,7 +1111,13 @@ def _baseline_id_map(
         key = (id_map.get(parent_id), entity["name"], entity["prefab_id"])
         matches = candidates.get(key, [])
         if len(matches) > 1:
-            matches = by_transform.get((key, original_transform(entity)), [])
+            transform = original_transform(entity)
+            exact = by_transform.get((key, transform), [])
+            matches = exact or [
+                entity_id for entity_id in matches
+                if all(abs(expected - actual) <= WIRE_TRANSFORM_TOLERANCE
+                       for expected, actual in zip(transform, source_transforms[entity_id]))
+            ]
         if not matches:
             raise ValueError(f"No matched baseline GIA asset: {entity['name']!r} (request ID {entity['entity_id']})")
         if len(matches) != 1 or matches[0] in matched:
@@ -1089,6 +1128,24 @@ def _baseline_id_map(
     if len(matched) != len(source_entities):
         raise ValueError("Baseline request and GIA have different sets of scene entities")
     return id_map
+
+
+def _load_preserving_baseline(source_gia: str | Path, reference: str | Path, report: str | Path, input_data: Any):
+    if not isinstance(input_data, dict) or not isinstance(input_data.get("entities"), list):
+        raise ValueError("--source-gia requires a full `.request` object with `entities`")
+    report_doc = json.loads(Path(report).read_bytes())
+    reference_bytes = Path(reference).read_bytes()
+    if hashlib.sha256(reference_bytes).hexdigest() != report_doc["request_sha256"]:
+        raise ValueError("Reference request hash differs from the original export report")
+    source_bytes = Path(source_gia).read_bytes()
+    if hashlib.sha256(source_bytes).hexdigest() != report_doc["gia_sha256"]:
+        raise ValueError("Source GIA hash differs from its reference report")
+    reference_doc = json.loads(reference_bytes)
+    _, preserving_export = _import_offline_gia()
+    preserving_export.validate_update(input_data, reference_doc)
+    reference_entities, _ = normalize_input_document(reference_doc)
+    id_map = _baseline_id_map(reference_entities, decode_gia_bytes(source_bytes)["entities"])
+    return source_bytes, reference_entities, id_map
 
 
 def _verify_comparison_environments(
@@ -1153,35 +1210,18 @@ def export_request_to_gia(
     entities, warnings = normalize_input_document(input_data)
 
     if source_gia is not None:
-        if not isinstance(input_data, dict) or not isinstance(input_data.get("entities"), list):
-            raise ValueError("Preserving --source-gia mode requires a full `.request` object with `entities`.")
         if not env_reference or not baseline_report:
             raise ValueError("Preserving --source-gia mode requires --reference and --baseline-report.")
         source_path = Path(source_gia).resolve()
         if out_p == source_path:
             raise ValueError("Output .gia must differ from the baseline GIA")
         _, preserving_export = _import_offline_gia()
-        report_doc = json.loads(Path(baseline_report).read_bytes())
-        ref_bytes = Path(env_reference).read_bytes()
-        if hashlib.sha256(ref_bytes).hexdigest() != report_doc["request_sha256"]:
-            raise ValueError("Reference request hash differs from the original export report")
-        source_bytes = source_path.read_bytes()
-        if hashlib.sha256(source_bytes).hexdigest() != report_doc["gia_sha256"]:
-            raise ValueError("Source GIA hash differs from its reference report")
-        ref_doc = json.loads(ref_bytes)
-        preserving_export.validate_update(input_data, ref_doc)
-        reference_entities, _ = normalize_input_document(ref_doc)
-        src_decoded = decode_gia_bytes(source_bytes)
-        id_map = _baseline_id_map(reference_entities, src_decoded["entities"])
+        source_bytes, reference_entities, id_map = _load_preserving_baseline(
+            source_path, env_reference, baseline_report, input_data,
+        )
         gia_bytes, pres_res = preserving_export.build(source_bytes, entities, reference_entities, id_map)
         pres_res["environment_count"] = len(input_data.get("environments", []))
-        mapped_entities = []
-        for ent in entities:
-            mapped_entities.append({
-                **ent,
-                "entity_id": id_map[ent["entity_id"]],
-                "gia_parent_id": id_map.get(ent.get("gia_parent_id")),
-            })
+        mapped_entities = _remap_entity_ids(entities, id_map)
         fd, tmp_name = tempfile.mkstemp(prefix=".gia_tmp_", suffix=".gia", dir=str(out_p.parent))
         tmp_p = Path(tmp_name)
         try:
@@ -1306,6 +1346,17 @@ def export_request_to_gia(
 
     if backend != "legacy":
         raise ValueError(f"Unknown GIA export backend: {backend!r} (expected 'static', 'grouped' or 'legacy')")
+    if isinstance(input_data, dict):
+        for extra in ("environments", "lights", "terrains"):
+            if input_data.get(extra):
+                raise ValueError(f"Legacy export does not support `{extra}`; use a compatible preserving/grouped route")
+    if any(value is not None for value in (env_source, env_reference, baseline_report)):
+        raise ValueError("Environment/baseline inputs require the grouped or source-GIA preserving route")
+    for entity in entities:
+        if min(entity["scale"].values()) <= 0:
+            raise ValueError(f"Legacy export requires positive scale: {entity['name']!r}")
+        if not 0 <= entity["appearance"]["opacity"] <= 100:
+            raise ValueError(f"Opacity must be between 0 and 100: {entity['name']!r}")
 
     if pack_decorations is None:
         pack_decorations = True
@@ -1441,10 +1492,12 @@ def main(argv: Sequence[str] | None = None) -> None:
                     help="Name prefix for auto-created 10005018 hosts; repeat nondefault values with --verify --compare")
     ap.add_argument("--no-overwrite", action="store_true", help="Fail if output .gia already exists")
     ap.add_argument("--blender", help="Explicit Blender path (only for --blend)")
-    ap.add_argument("--allow-unverified-appearance", action="store_true", help="Opt in to embedded snapshot appearance for plugin-free --blend extraction")
+    ap.add_argument("--allow-unverified-appearance", action="store_true",
+                    help="Use saved native data for plugin-free --blend extraction; display-mesh edits are omitted")
     ap.add_argument("--sync-transforms", action="store_true", help="Sync supported Blender object transforms into extracted snapshot")
     ap.add_argument("--ignore-object", action="append", default=[], help="Ignore named Blender-only reference object during plugin-free --blend extraction")
-    ap.add_argument("--source-gia", type=Path, help="Baseline `.gia` for lossless preserving update (with --reference and --baseline-report)")
+    ap.add_argument("--source-gia", type=Path,
+                    help="Baseline `.gia` for preserving update or identity comparison (with --reference and --baseline-report)")
     ap.add_argument("--reference", type=Path, help="Matching baseline `.request` for --source-gia preserving update")
     ap.add_argument("--environment-source", type=Path, help="Matching source `.gia` for environment export or comparison")
     ap.add_argument("--environment-reference", type=Path, help="Matching `.request` for --environment-source")
@@ -1458,6 +1511,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = ap.parse_args(argv)
     if args.export_mode and not (args.blend and args.plugin_extract):
         ap.error("--export-mode requires --blend --plugin-extract")
+    if args.verify and args.source_gia and not (args.compare and args.reference and args.baseline_report):
+        ap.error("--verify with --source-gia requires --compare, --reference and --baseline-report")
 
     if args.verify:
         raw = args.verify.read_bytes()
@@ -1465,15 +1520,21 @@ def main(argv: Sequence[str] | None = None) -> None:
         if args.compare:
             comp_data = json.loads(args.compare.read_bytes())
             expected, warnings = normalize_input_document(comp_data)
+            baseline_ids = None
             try:
+                if args.source_gia:
+                    _, _, baseline_ids = _load_preserving_baseline(
+                        args.source_gia, args.reference, args.baseline_report, comp_data,
+                    )
                 environment_count = _verify_comparison_environments(
-                    comp_data, raw, decoded, env_source=args.environment_source,
+                    comp_data, raw, decoded, env_source=args.environment_source or args.source_gia,
                     env_reference=args.reference or args.environment_reference, baseline_report=args.baseline_report,
                 )
             except ValueError as exc:
                 sys.exit(str(exc))
             verification = verify_gia_against_input(
                 expected, raw, max_per_parent=args.max_per_parent, host_name_prefix=args.host_prefix,
+                baseline_ids=baseline_ids,
             )
             verification["environment_count"] = environment_count
             res = {"file": str(args.verify.resolve()), "warnings": warnings, "verification": verification}
@@ -1529,7 +1590,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         source_gia=args.source_gia,
     )
     if args.blend and not args.plugin_extract:
-        result["warnings"].append("Appearance and environment use the embedded snapshot; live edits in those fields were not checked.")
+        result["warnings"].append(
+            "Native appearance and environment use the embedded snapshot. Blender display-mesh edits and object "
+            "renames in the Outliner do not export."
+        )
         if args.ignore_object:
             result["warnings"].append(f"Ignored Blender-only objects: {', '.join(args.ignore_object)}")
     if args.json:

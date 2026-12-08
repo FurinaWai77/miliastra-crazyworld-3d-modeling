@@ -17,7 +17,7 @@ Choose the requested operation and artifact first, then choose the modeling appr
 
 Use official prefabs for primary structures and dressing. Add primitives for custom trim, floors, water, and transitions. Primitive-heavy builds suit pixel scenes, mosaics, voxel sculpture, and blockout. Use the [prefab cheatsheet](./prefab-cheatsheet.md) to find models and check their pivots.
 
-In headless Blender, use `MiliastraSceneBuilder` and `build_and_save(...)` from `scripts/scene_builder.py`. The default `use_plugin=False, native_preview=True` uses the locally installed library. If discovery needs a custom path, set `MILIASTRA_ASSET_LIBRARY_ROOT` before measuring and building. The `build_and_save(library_dir=...)` override applies at build time, after the builder has placed its prefabs. Pass the [measured bounds](./prefab-cheatsheet.md#measure-and-use-prefab-bounds) to the builder for placement. Report `native_asset_entities`, `bbox_proxy_entities` and any warnings where visual fidelity matters. A proxy is a bounding box, so use evaluated native geometry for precise tight fits and grounding. The add-on is an optional alternative for measuring prefabs and making contact sheets. Keep the asset library local to the licensed installation.
+In headless Blender, use `MiliastraSceneBuilder` and `build_and_save(...)` from `scripts/scene_builder.py`. The default `use_plugin=False, native_preview=True` uses the locally installed library. If discovery needs a custom path, set `MILIASTRA_ASSET_LIBRARY_ROOT` before measuring and building. The `build_and_save(library_dir=...)` override applies at build time, after the builder has placed its prefabs. Pass the [measured bounds](./prefab-cheatsheet.md#measure-prefab-bounds-and-silhouettes) to the builder for placement. Report `native_asset_entities`, `bbox_proxy_entities` and any warnings where visual fidelity matters. A proxy is a bounding box, so use evaluated native geometry for precise tight fits and grounding. The add-on is an optional alternative for measuring prefabs and making contact sheets. Keep the asset library local to the licensed installation.
 
 For appearance, see [identity and field semantics](./backend-compatibility.md#2-prefab-identity--appearance-preservation). Native preview uses the `color_argb` high byte for blend strength with `6700` replace and `6701` multiply, and supports procedural previews for `6710` ice and `6711` petrified. Per-appearance collections share meshes while holding their own materials. WebGL and Blender can differ for custom native tint, fills and opacity. See the [geometry and visual QA guide](./geometry-and-visual-qa.md) for previews.
 
@@ -25,7 +25,7 @@ Keep embedded scene snapshots line-broken between entities. Very long single-lin
 
 ## Budget and export mode
 
-Use the user or project's cap as a ceiling. When no cap is given, scale the default entity budget generously to match the scene's ambition rather than under-building. **If the target scene scope or entity budget is uncertain, ask the user to confirm before starting full construction.** These ranges support planning when the brief leaves room for estimation:
+Use the user or project's cap as a ceiling. When no cap is given, scale the default entity budget generously to match the scene's ambition rather than under-building. Use the ranges below to make a reasonable estimate. Confirm scope or a hard cap when different choices would materially change what you can deliver.
 
 | Scene | Typical entities |
 |---|---:|

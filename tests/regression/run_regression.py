@@ -11,11 +11,13 @@ import argparse
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 HERE = Path(__file__).resolve().parent
 SKILL = HERE.parents[1]
@@ -35,7 +37,7 @@ def rec(rid: str, desc: str, ok: bool, detail="") -> bool:
 
 
 def run_blender(*args: str, timeout=900) -> tuple[int, str]:
-    cmd = [BLENDER, "--background", "--factory-startup", "--python-exit-code", "1",
+    cmd = [BLENDER, "--background", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1",
            "--python-expr", "import sys; sys.dont_write_bytecode = True", *args]
     p = subprocess.run(cmd, capture_output=True, timeout=timeout, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     return p.returncode, p.stdout.decode("utf-8", "replace") + p.stderr.decode("utf-8", "replace")
@@ -207,7 +209,11 @@ def r5(out: Path):
         rec("R5.a", "build_and_save rejects blockout entities in a final build", bool(gate) and gate[0]["ok"])
         rcb, tb = run_blender_script(SCRIPTS / "render_preview.py", "--blend", str(bo_dir / "scene.blend"), "--request", str(bo_dir / "scene.request"),
                                      "--out-dir", str(bo_dir / "blockout_renders"), "--width", "640", "--height", "400")
-        rec("R5.c", "blockout evidence: 5 PNGs at 640x400", rcb == 0 and len(list((bo_dir / "blockout_renders").glob("*.png"))) == 5, tail(tb))
+        previews = list((bo_dir / "blockout_renders").glob("*.png"))
+        dimensions = [struct.unpack(">II", data[16:24]) for file in previews
+                      if (data := file.read_bytes()).startswith(b"\x89PNG\r\n\x1a\n")]
+        rec("R5.c", "blockout renders five 640x400 PNGs despite source render settings",
+            rcb == 0 and dimensions == [(640, 400)] * 5, tail(tb))
     fi_dir, txt = stage("final")
     if txt:
         sc = tags(txt, "SCENE")[0]
@@ -294,8 +300,12 @@ def r6(out: Path):
     ccodes = {w["code"] for w in checks_d.get("composition", {}).get("warnings", [])}
     rec("R6.b", "identical orthogonal shop boxes STILL trigger clone_army_grid (positive control)",
         "clone_army_grid" in ccodes, sorted(ccodes))
-    rec("R6.c", "bulk float_ok triggers excessive_expected_float and structural_expected_float",
-        {"excessive_expected_float", "structural_expected_float"} <= gcodes, sorted(gcodes))
+    rec("R6.c.town", "town scale reports unsupported structures at 24% exempted",
+        gcodes == {"structural_expected_float"}, sorted(gcodes))
+    rc, cottage, _ = audit(bad_dir, "--no-plugin", "--scene-scale", "cottage", "--checks", "grounding")
+    cottage_warnings = {w["code"] for w in (cottage or {}).get("checks", {}).get("grounding", {}).get("warnings", [])}
+    rec("R6.c.cottage", "the same exemptions trigger the lower cottage threshold",
+        rc == 0 and cottage_warnings == {"excessive_expected_float", "structural_expected_float"}, sorted(cottage_warnings))
     integrity = checks_d.get("integrity", {})
     rec("R6.d", "a generous cap allows a low item count; primitive audit remains active",
         icodes == {"excessive_primitives"} and "excessive_primitives" in ccodes
@@ -383,13 +393,38 @@ def d(out: Path):
                        ("primitive_ratio", refs), ("Six-Point Visual QA Checklist", refs),
                        ("vista_ref_match", txt + refs), ("excessive_expected_float", txt + refs)):
         rec(f"D.{key}", f"docs mention {key}", key in where)
+    docs = (SKILL / "SKILL.md", SKILL / "README.md", *ref_paths, HERE / "README.md",
+            SCRIPTS / "offline_gia" / "使用说明.md")
     missing = []
-    for path in (SKILL / "SKILL.md", *ref_paths, HERE / "README.md",
-                 SCRIPTS / "offline_gia" / "使用说明.md"):
-        for target in re.findall(r"\]\((\.{1,2}/[^)\s#]+)(?:#[^)\s]+)?\)", path.read_text(encoding="utf-8")):
-            if not (path.parent / target).exists():
+    for path in docs:
+        source = path.read_text(encoding="utf-8")
+        for markdown, html in re.findall(r'\]\(([^)\s]+)\)|(?:href|src)="([^"]+)"', source):
+            target = markdown or html
+            uri = urlsplit(target)
+            if uri.scheme or uri.netloc:
+                continue
+            dest = (path.parent / unquote(uri.path)).resolve() if uri.path else path
+            if not dest.exists() or (
+                uri.fragment and dest.suffix == ".md"
+                and unquote(uri.fragment) not in markdown_anchors(dest.read_text(encoding="utf-8"))
+            ):
                 missing.append(f"{path.relative_to(SKILL)} -> {target}")
-    rec("D.links", "relative documentation links resolve", not missing, missing)
+    rec("D.links", "relative documentation links and Markdown anchors resolve", not missing, missing)
+
+
+def markdown_anchors(text: str) -> set[str]:
+    anchors = set(re.findall(r'<a\s+(?:id|name)="([^"]+)"', text))
+    headings = re.findall(r"^#{1,6} +(.+?) *#* *$", text, re.M)
+    for heading in headings:
+        heading = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", heading).lower()
+        base = re.sub(r"[^\w -]", "", heading).replace(" ", "-")
+        slug = base
+        index = 1
+        while slug in anchors:
+            slug = f"{base}-{index}"
+            index += 1
+        anchors.add(slug)
+    return anchors
 
 
 def main():

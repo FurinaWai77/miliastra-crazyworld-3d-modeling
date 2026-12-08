@@ -117,8 +117,9 @@ def main():
             continue
         if args.max_height is not None and (height is None or height > args.max_height):
             continue
-        blend_rel = (p.get("display") or {}).get("blend_file") or p.get("blend_file")
-        has_mesh_file = bool(blend_rel and (cat_path.parent / blend_rel).exists()) if blend_rel else None
+        display = p.get("display") or {}
+        blend_rel = display.get("file") or display.get("blend_file") or p.get("blend_file")
+        has_mesh_file = bool(blend_rel and (cat_path.parent / blend_rel).is_file()) if blend_rel else None
         results.append({
             "prefab_id": pid,
             "name": name,

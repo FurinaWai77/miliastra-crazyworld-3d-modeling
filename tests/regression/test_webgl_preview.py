@@ -31,6 +31,7 @@ class WebGLPreviewTests(unittest.TestCase):
              "color_rgb": 0x8899FF, "opacity": opacity}}
             for i, opacity in enumerate([55, 82, 100], start=1)
         ]
+        entities[1]["appearance"].update(custom_material_enabled=True, fill_material=6710)
         request.write_text(json.dumps({"entities": entities}), encoding="utf-8")
         setup = (
             "import bpy\n"
@@ -39,6 +40,27 @@ class WebGLPreviewTests(unittest.TestCase):
             "for i in range(1, 4):\n"
             "    bpy.ops.mesh.primitive_cube_add(location=(i * 3, 0, 100))\n"
             "    bpy.context.object['gil_entity_id'] = i\n"
+            "    bpy.context.object.name = f'Visible {i}'\n"
+            "bpy.ops.mesh.primitive_cube_add(location=(60, 0, 0))\n"
+            "bpy.context.object.name = 'Viewport-only helper'\n"
+            "bpy.context.object.hide_render = True\n"
+            "bpy.ops.mesh.primitive_cube_add(location=(-60, 0, 0))\n"
+            "bpy.context.object.name = 'Viewport-hidden helper'\n"
+            "bpy.context.object.hide_viewport = True\n"
+            "source = bpy.data.collections.new('Instance source')\n"
+            "bpy.ops.mesh.primitive_cube_add()\n"
+            "obj = bpy.context.object\n"
+            "obj.name = 'Instanced geometry'\n"
+            "for coll in obj.users_collection:\n"
+            "    coll.objects.unlink(obj)\n"
+            "source.objects.link(obj)\n"
+            "for name, x, hidden in [('Visible instance', 6, False), ('Hidden instance', 120, True)]:\n"
+            "    instance = bpy.data.objects.new(name, None)\n"
+            "    instance.instance_type = 'COLLECTION'\n"
+            "    instance.instance_collection = source\n"
+            "    instance.location = (x, 0, 100)\n"
+            "    instance.hide_render = hidden\n"
+            "    bpy.context.scene.collection.objects.link(instance)\n"
             f"bpy.ops.wm.save_as_mainfile(filepath={str(cls.blend)!r})"
         )
         cli = [blender, "--factory-startup", "--background", "--disable-autoexec",
@@ -55,7 +77,12 @@ class WebGLPreviewTests(unittest.TestCase):
         html = self.embedded.read_text(encoding="utf-8")
         glb = base64.b64decode(re.search(r'const GLB_BASE64 = "([^"]+)"', html)[1])
         length = struct.unpack_from("<I", glb, 12)[0]
-        materials = json.loads(glb[20:20 + length])["materials"]
+        document = json.loads(glb[20:20 + length])
+        self.assertCountEqual([n["name"] for n in document["nodes"] if "mesh" in n],
+                              ["Visible 1", "Visible 2", "Visible 3", "Instanced geometry"])
+        materials = document["materials"]
+        self.assertIn("尺寸：8.0 × 2.0 × 2.0 m", html)
+        self.assertIn("程序填充材质以纯色近似显示", html)
         alpha_modes = sorted((round(m["pbrMetallicRoughness"]["baseColorFactor"][3], 2),
                               m.get("alphaMode", "OPAQUE")) for m in materials)
         self.assertEqual(alpha_modes, [(0.55, "BLEND"), (0.82, "BLEND"), (1, "OPAQUE")])
