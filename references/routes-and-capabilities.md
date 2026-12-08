@@ -23,6 +23,12 @@ For appearance, see [identity and field semantics](./backend-compatibility.md#2-
 
 Keep embedded scene snapshots line-broken between entities. Very long single-line Blender text blocks slow down large scenes. The serializer keeps parsed data equivalent.
 
+### Use prefabs from dynamic-unit categories
+
+Search the whole catalog for buildable geometry, including gameplay devices (`玩法机关`), flow objects (`流程物件`), and other models (`其他`) such as whitebox solids. The editor lists these under dynamic units. For a fixed build, use any suitable placeable prefab with a standalone static representation. For example, use the shape of a wooden windmill as part of a structure. [Official prefab library guide](https://act.mihoyo.com/ys/ugc/tutorial/detail/mhwp5h9d4h3e)
+
+Place the actual prefab ID with `builder.prefab(...)` or `builder.fit(...)` and use the default plugin-free static export. For a Python-only build, supply the IDs in `components.json` with `static: true`. When basing the build on a placed dynamic instance, carry over its prefab ID, world transform, and supported appearance and collision fields to the new static instance. This builds fixed visual geometry. Movement, gameplay components, and node-graph attachments depend on dynamic instances.
+
 ## Budget and export mode
 
 Use the user or project's cap as a ceiling. When no cap is given, scale the default entity budget generously to match the scene's ambition rather than under-building. Use the ranges below to make a reasonable estimate. Confirm scope or a hard cap when different choices would materially change what you can deliver.
