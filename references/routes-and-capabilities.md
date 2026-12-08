@@ -1,0 +1,41 @@
+# Routes & Capabilities
+
+Choose the requested operation and artifact first, then choose the modeling approach and export backend.
+
+## Choose an operation
+
+| Operation | Required capabilities | Optional evidence or outputs |
+|---|---|---|
+| Search the local Miliastra prefab catalog | Python and `official_prefab_blender_library.json` | Blender plus native display meshes for measured bounds or previews |
+| Export or compare a `.gia` using `.request` or native components | Python and [the matching input for the selected backend](../scripts/offline_gia/使用说明.md) | Blender if the source is `.blend` or the user wants previews |
+| Make pixel art, a geometric mosaic, or voxels | [Native component mapping](./2d-primitive-art.md) or `scripts/voxel_art.py` | Blender for editable scenes or rendered previews. Python alone can export a prepared component list. |
+| Build a prop, interior, level, or town | Blender and `scene_builder.py`. Add the official catalog and native display meshes when using prefabs. | Choose a GIA backend when the result needs export. Choose views and audit checks that answer the brief. |
+| Refine a compatible `.blend` | Blender, a working copy and the companion request or embedded snapshot if applicable | Compare the affected values and untouched entities with the baseline. For `.gia` export, use the backend that supports the resulting structure. |
+| Update an existing `.gia` while preserving its structure | Matched baseline GIA, reference request, and readback report. Use Blender when extracting edits from `.blend`. | Verify the scope of supported edits in the [offline GIA guide](../scripts/offline_gia/使用说明.md). |
+
+## Build with native geometry
+
+Use official prefabs for primary structures and dressing. Add primitives for custom trim, floors, water, and transitions. Primitive-heavy builds suit pixel scenes, mosaics, voxel sculpture, and blockout. Use the [prefab cheatsheet](./prefab-cheatsheet.md) to find models and check their pivots.
+
+In headless Blender, use `MiliastraSceneBuilder` and `build_and_save(...)` from `scripts/scene_builder.py`. The default `use_plugin=False, native_preview=True` uses the locally installed library. If discovery needs a custom path, set `MILIASTRA_ASSET_LIBRARY_ROOT` before measuring and building. The `build_and_save(library_dir=...)` override applies at build time, after the builder has placed its prefabs. Pass the [measured bounds](./prefab-cheatsheet.md#measure-and-use-prefab-bounds) to the builder for placement. Report `native_asset_entities`, `bbox_proxy_entities` and any warnings where visual fidelity matters. A proxy is a bounding box, so use evaluated native geometry for precise tight fits and grounding. The add-on is an optional alternative for measuring prefabs and making contact sheets. Keep the asset library local to the licensed installation.
+
+For appearance, see [identity and field semantics](./backend-compatibility.md#2-prefab-identity--appearance-preservation). Native preview uses the `color_argb` high byte for blend strength with `6700` replace and `6701` multiply, and supports procedural previews for `6710` ice and `6711` petrified. Per-appearance collections share meshes while holding their own materials. WebGL and Blender can differ for custom native tint, fills and opacity. See the [geometry and visual QA guide](./geometry-and-visual-qa.md) for previews.
+
+Keep embedded scene snapshots line-broken between entities. Very long single-line Blender text blocks slow down large scenes. The serializer keeps parsed data equivalent.
+
+## Budget and export mode
+
+Use the user or project's cap as a ceiling. These ranges support planning when the brief leaves room for estimation.
+
+| Scene | Typical entities |
+|---|---:|
+| Standalone prop | 10–60 |
+| Courtyard or cottage | 120–190 |
+| Block or small town | 300–900 |
+| Landmark district | 1,000–2,000 |
+| Large landscape or island | 2,000+ |
+
+- `classic` and `unlimited` are add-on payload modes. Default to `unlimited` and treat 200 items as the `classic` planning ceiling. `build_and_save` warns about `classic` overages and records the requested mode, actual mode, and any add-on fallback. Check the actual mode against the request before delivery.
+- The plugin-free builder records `export_mode` in the snapshot. Offline GIA structure follows the selected `static` or `grouped` backend. The export CLI accepts `--export-mode` only with `--blend --plugin-extract`. A `classic` label alone does not enforce a count or verify client compatibility.
+- Set `build_and_save(..., budget=N)` to enforce an explicit source scene entity cap. `audit_scene.py --budget N` reports utilization and flags overages. Compare actual wire counts against any GIA cap, including generated hosts when grouping. Client performance and upload requirements still apply.
+- The default for a new fixed scene is independent static prefab entities. Use groups when the target needs host and decoration hierarchy. Use a matched-baseline update for existing data that must stay structurally intact. Turn to the [offline GIA guide](../scripts/offline_gia/使用说明.md) for commands and supported fields.

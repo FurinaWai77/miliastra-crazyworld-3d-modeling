@@ -1,0 +1,4 @@
+interface:
+  display_name: "千星奇域 · 疯狂世界 3D 建模"
+  short_description: "3D modeling, prefab workflow, and QA for Miliastra Wonderland"
+  default_prompt: "Use $miliastra-crazyworld-3d-modeling to build, refine, audit, or export a Miliastra Wonderland (千星奇域) scene or native geometry asset."

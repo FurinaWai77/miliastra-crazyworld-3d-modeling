@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+.env
+.env.*
+.DS_Store
+Thumbs.db
+
+work/
+outputs/
+deliverables/
+*.blend
+*.blend[0-9]*
+*.gia
+*.request
+*.request.*.json
+
+# The encoder loads these format templates and provides this grouped input example.
+!/scripts/offline_gia/vendor_sources/vendor/format_support/Template/*.gia
+!/scripts/offline_gia/示例场景.request

@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Search the official Miliastra prefab catalog by name, ID, category, or bounds.
+
+Clearly labels bounds_source as catalog metadata (not evaluated mesh geometry).
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from doctor import find_miliastra_assets
+
+
+def positive_int(value: str) -> int:
+    n = int(value)
+    if n <= 0:
+        raise argparse.ArgumentTypeError("--limit must be a positive integer (>= 1).")
+    return n
+
+
+def parse_bounds(entry: dict):
+    disp = entry.get("display") or {}
+    b = disp.get("bounds")
+    if not isinstance(b, dict) or "min" not in b or "max" not in b:
+        return None, "unknown"
+    lo, hi = b["min"], b["max"]
+    if len(lo) != 3 or len(hi) != 3:
+        return None, "unknown"
+    size = [round(float(hi[i]) - float(lo[i]), 3) for i in range(3)]
+    return {"min": [round(float(x), 3) for x in lo], "max": [round(float(x), 3) for x in hi], "size": size}, "catalog_display_bounds"
+
+
+ROLE_KEYWORDS = {
+    "wall": ("墙", "壁", "围栏", "护栏", "wall", "fence"),
+    "floor": ("地", "台", "板", "砖", "路", "floor", "slab", "platform"),
+    "roof": ("屋顶", "瓦", "棚", "檐", "roof", "awning"),
+    "pillar": ("柱", "梁", "立柱", "pillar", "column", "beam"),
+    "stair": ("梯", "阶", "坡", "stair", "step", "ramp"),
+    "door": ("门", "拱", "牌坊", "door", "gate", "arch"),
+    "window": ("窗", "格栅", "window"),
+    "tree": ("树", "松", "竹", "柳", "灌木", "花", "草", "tree", "bush"),
+    "rock": ("石", "岩", "山", "崖", "rock", "cliff", "stone"),
+    "water": ("水", "泉", "瀑", "池", "water", "fountain"),
+    "light": ("灯", "烛", "火", "炬", "lantern", "lamp", "torch"),
+    "furniture": ("桌", "椅", "凳", "床", "柜", "架", "屏风", "箱", "桶", "摊", "table", "chair", "shelf"),
+}
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Search official Miliastra prefab catalog.")
+    ap.add_argument("--catalog", help="Direct path to official_prefab_blender_library.json")
+    ap.add_argument("--library", help="Path to library root containing official_prefab_blender_library.json")
+    ap.add_argument("--query", "-q", default="", help="Case-insensitive keyword matched against name, category, tags, or ID")
+    ap.add_argument("--role", choices=sorted(ROLE_KEYWORDS), help="Functional role preset (wall|floor|roof|pillar|stair|door|window|tree|rock|water|light|furniture)")
+    ap.add_argument("--id", type=int, help="Exact prefab_id lookup")
+    ap.add_argument("--category", default="", help="Optional substring filter on category")
+    ap.add_argument("--min-width", type=float, help="Filter catalog horizontal span max(X,Y) >= value")
+    ap.add_argument("--max-width", type=float, help="Filter catalog horizontal span max(X,Y) <= value")
+    ap.add_argument("--min-height", type=float, help="Filter catalog bounds Z-height >= value")
+    ap.add_argument("--max-height", type=float, help="Filter catalog bounds Z-height <= value")
+    ap.add_argument("--limit", type=positive_int, default=20, help="Maximum matches to print (positive integer, default: 20)")
+    ap.add_argument("--json", action="store_true", help="Emit JSON output")
+    args = ap.parse_args()
+
+    cat_path = Path(args.catalog) if args.catalog else None
+    if not cat_path:
+        lib_root, _ = find_miliastra_assets(args.library, None)
+        if lib_root:
+            cat_path = Path(lib_root) / "official_prefab_blender_library.json"
+
+    if not cat_path or not cat_path.is_file():
+        print(
+            "ERROR: official_prefab_blender_library.json not found. "
+            "Pass --catalog/--library or set MILIASTRA_ASSET_LIBRARY_ROOT.",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+
+    try:
+        raw = json.loads(cat_path.read_bytes())
+        if not isinstance(raw, dict) or not isinstance(raw.get("prefabs"), list):
+            raise ValueError("Expected top-level JSON object containing a 'prefabs' list.")
+    except Exception as exc:
+        print(f"ERROR: Failed to parse prefab catalog '{cat_path}': {exc}", file=sys.stderr)
+        sys.exit(2)
+
+    prefabs = raw["prefabs"]
+    q = args.query.strip().lower()
+    cat_q = args.category.strip().lower()
+
+    results = []
+    for p in prefabs:
+        if not isinstance(p, dict):
+            continue
+        pid = int(p.get("prefab_id", 0))
+        name = str(p.get("name") or p.get("display_name") or "")
+        category = str(p.get("category") or p.get("group") or "")
+        tags = " ".join(str(t) for t in (p.get("tags") or []))
+        if args.id is not None and pid != args.id:
+            continue
+        haystack = f"{pid} {name} {category} {tags}".lower()
+        if q and q not in haystack:
+            continue
+        if args.role and not any(kw in haystack for kw in ROLE_KEYWORDS[args.role]):
+            continue
+        if cat_q and cat_q not in category.lower():
+            continue
+        bounds, bsrc = parse_bounds(p)
+        width = max(bounds["size"][0], bounds["size"][1]) if bounds else None
+        height = bounds["size"][2] if bounds else None
+        if args.min_width is not None and (width is None or width < args.min_width):
+            continue
+        if args.max_width is not None and (width is None or width > args.max_width):
+            continue
+        if args.min_height is not None and (height is None or height < args.min_height):
+            continue
+        if args.max_height is not None and (height is None or height > args.max_height):
+            continue
+        blend_rel = (p.get("display") or {}).get("blend_file") or p.get("blend_file")
+        has_mesh_file = bool(blend_rel and (cat_path.parent / blend_rel).exists()) if blend_rel else None
+        results.append({
+            "prefab_id": pid,
+            "name": name,
+            "category": category,
+            "size_xyz": bounds["size"] if bounds else None,
+            "bounds_source": bsrc,
+            "mesh_file_present": has_mesh_file,
+            "catalog_path": str(cat_path),
+        })
+
+    shown = results[: args.limit]
+    if args.json:
+        print(json.dumps({"total_matches": len(results), "shown": len(shown), "results": shown}, ensure_ascii=False, indent=2))
+        return
+
+    print(f"Catalog: {cat_path} | Matches: {len(results)} (showing {len(shown)})")
+    print("Note: size_xyz comes from catalog display metadata; inspect evaluated mesh in Blender before tight fits or stairs.")
+    for r in shown:
+        sz = f"{r['size_xyz'][0]}x{r['size_xyz'][1]}x{r['size_xyz'][2]}m" if r["size_xyz"] else "size=unknown"
+        cat_txt = f" [{r['category']}]" if r["category"] else ""
+        print(f"  {r['prefab_id']} | {r['name']}{cat_txt} | {sz} ({r['bounds_source']})")
+
+
+if __name__ == "__main__":
+    main()

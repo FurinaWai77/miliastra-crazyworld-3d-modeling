@@ -1,0 +1,140 @@
+<p align="center">
+  <img src="assets/crazyworld-header.gif" width="300" alt="蓝色小猫动画">
+</p>
+
+<h1 align="center">千星奇域 · 疯狂世界 3D 建模 Skill</h1>
+
+<p align="center">
+  用一句话描述你想要的道具、建筑、场景或图案，<br>
+  让任意 AI 助手为《原神》千星奇域（Miliastra Wonderland）搭出<b>布局合理、细节耐看</b>的 3D 或 2D 模型。
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/Blender-4.x%20%7C%205.x-F5792A?logo=blender&logoColor=white" alt="Blender 4.x / 5.x">
+  <img src="https://img.shields.io/badge/Agent%20Skill-%E4%BB%BB%E6%84%8F%20AI%20%E5%8A%A9%E6%89%8B-555" alt="Agent Skill：任意 AI 助手">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue" alt="GPL-3.0"></a>
+</p>
+
+<p align="center">
+  <a href="#为什么用它">为什么用它</a> ·
+  <a href="#功能">功能</a> ·
+  <a href="#环境要求">环境要求</a> ·
+  <a href="#安装">安装</a> ·
+  <a href="#快速上手">快速上手</a> ·
+  <a href="#目录结构">目录结构</a> ·
+  <a href="#许可">许可</a>
+</p>
+
+---
+
+这是一个通用的 Agent Skill，不绑定任何特定 AI 产品。只要 AI 助手能读取本地文件、运行命令，读完 [SKILL.md](SKILL.md) 后就会根据你的需求选择建模路线，调用 `scripts/` 里的工具完成搭建和检查，最后交付以下文件：
+
+| 文件 | 说明 |
+|---|---|
+| `.blend` | Blender 工程，可以继续手动修改 |
+| `.request` | 场景数据，用于重新导出 |
+| `.gia` | 可导入千星奇域的模型文件，交付前已在本机回读校验 |
+
+## 为什么用它
+
+直接让 AI 搭场景，常见结果是：一排排一模一样的房子、平铺在同一高度的屋顶、悬空或穿模的物件、走不通的道路。这个 Skill 把千星场景的制作经验写成规则和检查工具，让 AI 在交付前自己发现并修正这些问题。
+
+- **降低素材重复度，尤其是建筑。** 先挑选多种建筑预制件或拼装变体，同一建筑预制件默认最多使用两次，且不相邻、不同框。素材不够时改造成不同变体（加侧翼、门廊、换屋顶或立面），而不是简单旋转复制。审查脚本会自动标出重复使用的建筑。
+- **整体布局有层次。** 先规划地形轮廓、高低台地、主干道和视线焦点，再放建筑。用地标建筑拉开天际线，用连续的山体和崖壁收住背景，把细节预算集中在主视角和街巷。
+- **尺度和细节贴近玩家视角。** 以角色身高为基准控制门洞、街宽和台阶尺寸，在屋檐、街巷和码头补上灯笼、摊位、植被等生活细节。
+- **几何问题排查。** 审查脚本自动找出悬空、穿模和共面闪烁；规范还要求核对碰撞与攀爬设置，并确认台阶、坡道和通道真的能走通。
+- **多角度渲染复核。** 生成俯视、平视和指定机位的预览图，也可导出离线 WebGL 预览，方便你在交付前亲眼确认。
+
+具体规则见 [大场景布局指南](references/macro-worldbuilding-guide.md)、[场景制作规范](references/scene-craftsmanship.md) 和 [几何与视觉检查](references/geometry-and-visual-qa.md)。
+
+## 功能
+
+- **预制件拼装**：从本机的千星素材库挑选官方预制件，按实测尺寸和支点拼出道具、建筑、地形和关卡。参见 [预制件查找与测量](references/prefab-cheatsheet.md)。
+- **基础图元建模**：用长方体、球体、圆柱等千星原生图元组合出自定义造型，也能与预制件混用。参见 [Blender 建模示例](references/getting-started.md#build-a-small-scene)。
+- **像素画**：根据文字描述或像素图，用原生图元逐格拼出平面图案，适合做图标、招牌和墙画。参见 [像素画流程](references/2d-primitive-art.md)。
+- **几何拟合**：根据一张参考图，用矩形、圆、椭圆等形状逐层逼近轮廓和色块，再转换成原生图元。参见 [几何拟合流程](references/2d-primitive-art.md#reproducible-bounded-geometric-fitting)。
+- **检查与导出**：回读 `.gia` 中的物件、变换和外观字段，确认与场景数据一致。修改已有场景时，可在支持范围内保留原文件结构。参见 [GIA 导出说明](scripts/offline_gia/使用说明.md)。
+
+## 环境要求
+
+| 依赖 | 何时需要 | 用途 |
+|---|---|---|
+| 能读写文件、运行命令的 AI 助手 | 始终需要 | 阅读 Skill 并执行建模流程 |
+| Python 3.10+ | 始终需要 | 导出和回读 `.gia`、搜索预制件 |
+| Blender 4.x / 5.x | 编辑 `.blend` 时 | 建模、测量预制件、渲染预览、几何检查 |
+| 千星素材目录与显示网格 | 使用官方预制件时 | 查找预制件、预览真实外形（使用本机已有文件） |
+
+本仓库不含任何游戏模型、贴图、插件或账号数据。
+
+不确定本机环境能走哪些路线？运行诊断：
+
+```sh
+python -B scripts/doctor.py --json
+```
+
+## 安装
+
+**通用方式**：在 GitHub 页面点击 **Code → Download ZIP** 并解压，或直接 `git clone`。在你使用的 AI 助手中打开该目录，先让它阅读 [SKILL.md](SKILL.md)，再描述需求。适用于 Claude Code、Codex、Cursor、Gemini CLI 等任何能访问本地文件和终端的工具。
+
+**作为常驻 Skill**：如果你的助手支持 Agent Skills 目录，将整个文件夹命名为 `miliastra-crazyworld-3d-modeling` 放进去，之后无需每次手动指定。常见位置举例：
+
+| 助手 | Skill 目录 | 调用方式 |
+|---|---|---|
+| Claude Code | `~/.claude/skills/`<br>Windows：`%USERPROFILE%\.claude\skills\` | `/miliastra-crazyworld-3d-modeling`，或直接描述需求 |
+| Codex | `~/.agents/skills/`<br>Windows：`%USERPROFILE%\.agents\skills\` | `$miliastra-crazyworld-3d-modeling` |
+| 其他助手 | 参考其文档中的 Skill、规则或上下文文件设置 | 让它在任务开始时读取 `SKILL.md` |
+
+提示词示例：
+
+```text
+请先读 SKILL.md。用千星素材库做一座依山而建的原创小镇：至少三层台地，一座高出周围的钟楼作为地标，民居不要重复，街道要能从码头一路走到山顶。交付 .blend、.request 和 .gia。
+```
+
+## 快速上手
+
+先在仓库根目录运行一次纯 Python 的导出测试：
+
+```sh
+python -B scripts/smoke_test.py --mode primitive-json
+```
+
+输出 `=== Smoke Test (primitive-json) : PASS ===` 即表示离线导出和回读工作正常。如果已安装 Blender，可以换成 `--mode blender-basic` 测试 Blender 编辑流程。
+
+然后跟着 [Blender 快速入门](references/getting-started.md#build-a-small-scene) 做一个方块，得到你的第一组 `.blend`、`.request` 和 `.gia`。
+
+> [!NOTE]
+> 回读 `.gia` 只能证明文件内容与请求数据一致。模型在游戏中的实际显示和交互效果，仍需进入游戏确认。
+
+## 目录结构
+
+```text
+SKILL.md           AI 助手入口：路线选择、建模与验证规范
+references/        分专题指南：预制件、布局、2D 图元、场景制作、质量检查、兼容性等
+scripts/           建模、搜索、审查、渲染和导出工具
+  offline_gia/     离线 GIA 导出与回读
+  vendor/          离线 WebGL 预览所需的 Three.js 运行时
+agents/            部分助手使用的显示名称与默认提示（可选）
+data/              预制件包围盒实测数据
+tests/regression/  回归测试
+assets/            README 用图
+licenses/          第三方许可证
+```
+
+参与开发或修改代码前，请先阅读 [回归测试说明](tests/regression/README.md)。
+
+## 第三方组件
+
+| 组件 | 许可 | 说明 |
+|---|---|---|
+| 离线 GIA 工具，基于 [XingGou](https://github.com/Crazyfourrrrrrrrrrr/XingGou) 所用的 Miliastra-Tools wire 代码与 GPT2Gia 模板 | [GPL-3.0](scripts/offline_gia/LICENSE-GPL-3.0.txt) | [来源与改动](scripts/offline_gia/使用说明.md) |
+| 离线 WebGL 预览：Three.js 0.170.0、OrbitControls、GLTFLoader | [MIT](scripts/vendor/three-preview/LICENSE) | [版本与构建](scripts/vendor/three-preview/README.md) |
+| Geometrize 补丁（C++ 库与示例程序各一份） | MIT（[库](licenses/geometrize-lib-MIT.txt)、[示例程序](licenses/geometrize-lib-example-MIT.txt)） | [适用的上游提交与用法](references/2d-primitive-art.md#reproducible-bounded-geometric-fitting) |
+
+## 许可
+
+本项目以 [GNU 通用公共许可证 第 3 版（GPL-3.0）](LICENSE) 发布。第三方组件保留各自的许可，详见上表。
+
+## 声明
+
+本项目为玩家自制的非官方工具，与 HoYoverse / 米哈游无关，亦未获其认可。《原神》、千星奇域及相关名称和素材归各自权利人所有。

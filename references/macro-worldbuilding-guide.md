@@ -1,0 +1,146 @@
+# Macro Worldbuilding & Composition Guide
+
+Use the three passes at the end of this guide for multi-building scenes. The worked example below is a terraced harbor with a mountain backdrop and a prominent landmark. Apply its numerical targets, coastal features and palette only where they match the brief or reference. For a plains village, lay out paths, fields, buildings and the open horizon.
+
+## Worked example: terraced harbor
+
+## Why Drafts Look Like "Plastic Clone Grids"
+
+For this harbor brief, inspect these five issues in overview and eye-level views:
+
+1. **Rectangular World Slab + Rectangular Sea Plane**: Placing a giant flat grey rectangle next to a giant flat teal rectangle breaks immersion at the horizon and leaves a barren shoreline seam.
+2. **Clone-Army Building Loops**: Writing `for row in rows: for col in cols: place_identical_box(...)` produces 30–50 indistinguishable houses facing the same angle.
+3. **Flat Skyline (`skyline_ratio < 1.8`)**: Every roof sits at nearly the same elevation, with no hero pagoda, palace hall, clocktower, or gate commanding the composition.
+4. **Cardboard Backdrop**: Dropping 4–5 isolated rock lumps behind the town with empty gaps between them reads like stage flats instead of a mountain range.
+5. **Evenly Diluted Detail Budget**: Spreading a 300-entity cap thin across 40 empty blocks leaves zero life on streets, piers, roofs, and courtyards.
+
+---
+
+## Step 0 — Mandatory Spatial Composition Blueprint (Before Writing Entity Code)
+
+The following four-part blueprint describes the harbor example:
+
+1. **Shoreline / Terrain Footprint Curve**: Define a curve—never a naked axis-aligned box.
+   - Example (C-shaped harbor): seawall traces `x(t) = t`, `y(t) = 6.0 * math.sin(t * 0.08)` with a projecting wharf peninsula and recessed cove bay.
+2. **At Least 2–3 Distinct Ground Elevation Tiers (`>= 1.5 m` separation)**:
+   - `Tier 0` (`Z = 0.0 – 0.4 m`): Water surface + staggered timber piers + moored boats.
+   - `Tier 1` (`Z = 0.8 – 2.2 m`): Waterfront quay promenade, arched entrance Paifang, busy market stalls.
+   - `Tier 2` (`Z = 4.2 – 7.5 m`): Terraced upper street, teahouse deck, or stone stairway landing.
+   - Connect every tier transition with walkable stone steps (`riser <= 0.35 m`, tread `>= 0.35 m`) or gentle ramps (`<= 25°`).
+3. **Hero Sightline & `add_vista(...)` Framing**:
+   - Place **1 Hero Landmark** rising **`>= 1.8x–2.5x` above median building eaves** along the primary visual axis (e.g., Harbor Paifang → Main Stepped Avenue → Multi-Tier Teahouse / Temple Roof).
+   - Register at least 1–2 human-eye **Signature Vistas** pointing down that avenue with `b.add_vista("hero_avenue", (x, y, z), (tx, ty, tz), lens=32.0)`.
+4. **80/20 Entity Budget Plan**:
+   - Allocate **50–60%** of budget to Hero Landmark + 2 Secondary Hero Pockets (harbor gate plaza + stepped market junction).
+   - Allocate **20–25%** to mid-ground diverse houses (background massing only needs eaves, walls, windows, chimneys—skip interior furniture).
+   - Allocate **15–20%** to continuous overlapping mountain/cliff backdrop, framing trees, boats, awnings, and warm lanterns.
+
+---
+
+## Architectural Diversity Pattern: 4–6 Archetypes, NEVER 1 Loop
+
+**BAD (Produces Clone-Army Grid)**:
+```python
+# DO NOT DO THIS: 24 identical orthogonal boxes on a uniform grid
+for r in range(3):
+    for c in range(8):
+        build_house(b, x=c * 8.0, y=r * 10.0, w=6.0, d=5.0, h=4.0, yaw=0.0)
+```
+
+**GOOD (Kitbashed Archetype Catalog + Jitter Along Street Tangent)**:
+Define **4–6 distinct architectural archetypes** differing in floor count, footprint shape (L-shape, wing, colonnade, corner tower), roof tiering, and accent palette:
+
+```python
+ARCHETYPES = {
+    "narrow_shop":    {"w": 4.4, "d": 6.2, "h": 4.2, "floors": 2, "wing": None,    "awning": True,  "roof_tiers": 1},
+    "courtyard_hall": {"w": 8.6, "d": 6.4, "h": 5.4, "floors": 2, "wing": "side",  "awning": False, "roof_tiers": 2},
+    "stilt_teahouse": {"w": 6.8, "d": 6.8, "h": 7.6, "floors": 3, "wing": "deck",  "awning": True,  "roof_tiers": 2},
+    "corner_inn":     {"w": 6.0, "d": 5.2, "h": 6.2, "floors": 2, "wing": "porch", "awning": True,  "roof_tiers": 2},
+    "storage_shed":   {"w": 3.8, "d": 4.2, "h": 2.9, "floors": 1, "wing": None,    "awning": False, "roof_tiers": 1},
+}
+
+# Place along a gently curving street tangent with subtle yaw variation and alternating types
+street_slots = [
+    (-24.0, 2.0,  -8.0, "narrow_shop"),
+    (-17.5, 3.4,  -4.0, "corner_inn"),
+    (-9.0,  4.1,   2.0, "courtyard_hall"),
+    (1.5,   3.6,  11.0, "stilt_teahouse"),
+    (11.0,  1.8,   6.0, "narrow_shop"),
+    (17.5,  0.4,  -9.0, "storage_shed"),
+]
+```
+
+**Rules for Building Silhouettes**:
+- **Never** leave bare flush walls taller than `3 m` without breakups: add timber pilasters, overhanging eaves (`>= 0.5–0.8 m` past the wall line), belt courses between floors, recessed windows/frames, or cloth awnings.
+- **Vary yaw naturally**: follow terrain contour or plaza curves (`±5° to ±25°`) rather than locking all structures to `0° / 90°`.
+- **Break boxiness**: attach at least 1 asymmetric side wing, front verandah, external stair landing, or 2nd-story cantilevered balcony to primary/secondary buildings.
+
+---
+
+## Reduce Asset Repetition (降低素材重复度)
+
+Visible repetition is the fastest way for a scene to look machine-made. A player recognizes a repeated house long before a repeated crate, so buildings carry the strictest budget. Plan variety before placing anything, not as a cleanup pass.
+
+### Buildings: the strictest budget
+- **Shortlist before placing.** Run `search_prefabs.py` with several queries per style (e.g. `民居`, `商铺`, `塔`, `house`, `shop`, `tower`) and pick at least 4–6 building prefabs or kitbashed archetypes for a town, 2–3 for a cottage-scale cluster. Measure each with `prefab_bounds.py`.
+- **Default cap: one building prefab ID at most twice per scene**, and never as direct neighbors or in the same hero view. More instances are acceptable only when the brief or reference explicitly calls for uniform rows (barracks, a planned terrace street), and the handoff must say so.
+- **When the catalog runs short, make variants instead of copies.** Give each reuse a different combination of:
+  - an attached annex, side wing, porch, external stair or balcony;
+  - a different roof, rooftop element (chimney, banner, water tank, lantern) or eave treatment;
+  - a facade change: awning, signboard, shutters, vines or a ground-floor stall;
+  - a different base: stepped plinth, raised platform or retaining wall that changes its elevation;
+  - a 90°/180° rotation that shows a different face, plus a tint within the scene palette (multiply blend keeps material detail).
+  Position and yaw jitter alone do **not** count as a variant: a rotated copy still reads as the same house.
+- **Break up sightlines.** When a building must repeat, separate the copies with different buildings, foliage, height changes or street bends so no single camera frames two of them side by side.
+
+### Props, foliage and rocks
+- Modular structure (fence runs, wall panels, stair treads, roof tiles, lantern strings) may repeat; that is how it is designed to read.
+- For freestanding props, trees and rocks, alternate 2–3 prefab IDs per role, vary yaw freely, vary uniform scale within about ±15%, and cluster them in uneven groups instead of evenly spaced rows.
+
+### Verify
+- Run `audit_scene.py --checks composition`. Treat `repeated_building_prefab` and `clone_army_grid` as defects to fix, not notes to report, unless the brief asks for the repetition. The report lists `building_prefab_variety` (distinct building prefabs ÷ building instances) and the offending IDs in `repeated_building_prefabs`.
+- Inspect the overview and every vista for copies a viewer would notice. The audit only sees prefab IDs, so also check kitbashed or primitive-built houses by eye.
+- In the handoff, state how many distinct building prefabs and variants were used.
+
+---
+
+## Coastline, Terraces & Continuous Mountain Backdrop Recipes
+
+### 1. Curved Cove / Harbor Quay & Solid Water-Volume Shell (Instead of Flat Box Slab)
+- Carve a **C-shaped cove** or **stepped embankment** using `6–12` rotated sandstone/stone retaining blocks (`overlap >= 1.0 m` at every joint so no seams leak).
+- **Never use thin floating water sheets with hollow air underneath**: any elevated river, upper basin, or harbor water plane must sit on a solid opaque riverbed/cliff-face skirt extending cleanly down into the lower terrain or water level so low-angle and eye-level views never see light/void under the water edge. Waterfalls must connect continuously from the upper basin lip down into a grounded splash pool/mist bed.
+- Vary wooden piers: project piers at `2–3` different lengths (`6 m`, `9 m`, `13 m`), add mooring bollards (`P_CYL`), rope planks, crates/barrels on the deck, and angle docked boats slightly (`±6°–18°` off pier axis).
+- Water plane sits cleanly inside the seawall pocket (`Z = 0.0`), extending **past camera view limits** on the open-water side (or tucked behind distant misty rocky headlands) so no sharp "floating rug" square edge shows in hero views.
+
+### 2. Continuous Overlapping Mountain / Cliff Backdrop (No Rectangular Box Backs)
+**Never drop `4–5` isolated rock blocks along the back edge or extrude a flat straight grey box as a cliff wall.** Build a layered 3-ring geological ridge using official rock/cliff prefabs (`20001035`, `20001036`, `20002634`, `20003307`, etc.) rather than flat colored cubes:
+1. **Ring 1 — Distant Towering Peaks** (`Z = 18–38 m`, cool desaturated slate/sandstone tints): overlap horizontally by `>= 30%`, staggered slightly deeper in `Y`.
+2. **Ring 2 — Mid-Ground Foothills & Retaining Cliffs** (`Z = 6–16 m`): bridge every gap between Ring 1 peaks (`nearest_gap <= 2.5 m`) so silhouettes flow continuously left-to-right into curved side headlands.
+3. **Ring 3 — Foreground Rock Outcrops & Slope Pines** (`Z = 1.5–6 m`): tilt slightly (`rx/ry/rz ±8°–18°`), embed trees/bamboo directly on stone ledges behind roofs.
+
+### 3. Human-Scale Anchors & Street Life (`living_detail_ratio >= 0.15`)
+Keep proportions grounded to a `1.65 m` character:
+- Doors: `2.2–2.6 m` tall × `1.1–1.5 m` wide (double doors `2.0 m`).
+- Alleyway / street width: `3.2–5.5 m` (`2–3` carts wide—never a barren `20 m` concrete desert).
+- Market canopies / awnings: `Z_bottom = 2.2–2.6 m`, projecting `1.2–1.8 m` into streets.
+- **Living detail checklist** (target `>= 15–25%` of total entity count): warm lanterns hung under eaves (`--lighting dusk|night`), docked vessels, stacked crates/barrels, wooden carts, signboards, arched footbridges, potted shrubs, coastal pines & bamboo clusters.
+
+---
+
+## Mandatory 3-Pass Progressive Gate (Multi-Building Scenes)
+
+For a macro scene, verify the layout, fitted architecture and detail in three passes.
+
+### Pass 1 — Layout and sightlines
+- Block out the terrain, circulation and key buildings shown in the brief. Inspect the overview and eye-level approaches. For a layout based on a user-authored design or a real-world site, register `b.add_vista("ref_match", ...)` and compare its framing and proportions to the reference.
+- In a stepped harbor, check quay and terrace connections. In a plains village, check level routes, spacing between dwellings and the open horizon. Carry forward the terrain features that fit the scene.
+
+### Pass 2 — Architecture and fit
+- Fit the selected prefabs and check pivots, junctions and traversable routes. Apply the [repetition budget](#reduce-asset-repetition-降低素材重复度): no building prefab more than twice unless the brief or reference calls for uniform rows.
+- Run `audit_scene.py --checks integrity,grounding,coplanar,composition`. Pass `--composition-goal landmark`, `--composition-goal terraces` or `--composition-goal ridge` for each intended feature. Review the measurements alongside the renders.
+
+### Pass 3 — Detail and lighting
+- Place detail where it supports scale, navigation or the main views. Report the final count against the user's cap.
+- Run final full check:
+  - `audit_scene.py --checks integrity,grounding,coplanar,clipping,composition` (resolve unexpected grounding and review composition warnings against the brief).
+  - `render_preview.py --lighting dusk` (or scene-appropriate mood) + inspect all standard PNGs + `vista_*.png` + `export_webgl_preview.py`.

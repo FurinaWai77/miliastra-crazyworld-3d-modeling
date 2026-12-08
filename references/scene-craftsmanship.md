@@ -1,0 +1,71 @@
+# 3D Scene Craftsmanship & Structural Standards
+
+Apply these engineering and visual principles when constructing or refining 3D worlds, cities, interiors, or hero props for Miliastra Wonderland (`千星奇域`).
+
+## 1. Human-Scale Reference Benchmarks
+
+Use configurable player-scale checks early so alleys, steps, doors, and plazas feel right on foot (not only from high aerial cameras):
+
+- **Reference eye height**: `~1.55 m` above walkable surface (adjust if the project uses a taller/shorter character rig).
+- **Reference camera FOV**: `~45°` for grounded street inspection (pair with wider overviews for layout checks).
+- **Walkable step riser**: target `≤ 0.25–0.30 m` per step (flag abrupt vertical lips `> 0.35 m` along walking corridors).
+- **Walkable slope**: target `≤ 35°–42°` for smooth ramps; switch to stepped stairs for steeper ascents.
+- **Corridor clearance**: keep at least `1.8 m` vertical headroom and `1.5–2.0 m` unobstructed width along main paths.
+
+> Treat these numbers as configurable design and inspection baselines; adjust them to match the target project's character rig and traversal settings.
+
+## 2. Blockout → Fit → Verify & Macro → Meso → Micro Build Order
+
+Use **Blockout → Fit → Verify** for spaces whose layout, connections or clearances need checking before detail work.
+
+1. **Blockout**. Use `b.mass(...)` and `build_and_save(..., allow_blockout=True)`. Check silhouette, routes, elevation changes, and sightlines from useful angles. A `640×400` render is usually enough for this pass.
+2. **Fit**. Measure unfamiliar or tightly fitted prefabs with `scripts/prefab_bounds.py`. Replace the blockout masses using `b.fit(...)`, `b.arc_line(...)`, or `b.run_line(...)`. For example, use `anchor="top"` and `float_ok=True` for a lantern hanging from a beam. `build_and_save` rejects blockout entities in a final build.
+3. **Verify**. Select audit checks and views from the [geometry and visual QA guide](./geometry-and-visual-qa.md). Keep intermediate renders in the working folder.
+
+Within the layout itself, build **Macro → Meso → Micro**:
+
+1. **Macro (Terrain, Water & Horizon Shell)**:
+   - Seal all terrain foundations underneath walkable areas so overhead and street views never expose sky or water holes through ground seams.
+   - Extend island/cliff skirts cleanly below the waterline or cliff floor so camera angles near water never reveal hollow undersides.
+   - Keep boundary/foundation fill blocks tucked inside perimeter walls and cliffs so flat geometric edges do not poke out into open water or valleys.
+2. **Meso (Road Network, Ramps, Stairs & Structural Supports)**:
+   - Design roads as continuous elevation paths rather than disconnected flat rectangles.
+   - **Gentle elevation changes**: use smooth pitched road slabs aligned continuously along the climb direction, avoiding staircase-like jagged steps on mild hills.
+   - **Steep elevation changes**: use verified **stepped** official stair prefabs. Inspect actual mesh profiles before committing—a prefab named "stair" or "steps" may actually be a flat-top dais or platform.
+   - **Bends & corners**: tuck corner transitions cleanly into adjacent road edges with matching prefab material/color; eliminate protruding 45° diamond corners, cantilevered triangles, or mismatched bright filler patches.
+   - **Bridges, viaducts & piers**:
+     - Merge shared joints between consecutive arches into a single centered pier (avoid placing duplicate overlapping piers at arch junctions).
+     - Never leave flat-bottomed truncated arches hovering above streets or roofs.
+     - Extend ground/rock piers at least `0.5 m` into solid terrain; extend water piers solidly below the water surface into the lakebed/foundation.
+     - When an elevated span crosses a building or narrow street, either offset slender piers cleanly to sidewalk/alley clearances or seat structural supports cleanly onto a roof/terrace surface without slicing through building interiors or windows.
+3. **Micro (Architecture Details, Roofs, Stalls, Foliage & Props)**:
+   - **Layered roof overlays**: when layering decorative roof shells onto base building prefabs, seat eaves cleanly onto the base structure with zero midair gap, while checking that dormer windows, doors, and balconies remain unobstructed.
+   - **Street props & stalls**: seat all legs/bases (tables, racks, crates, baskets, signs, lamp posts) firmly on the local floor surface (`gap ≤ 0.02 m`) with clean horizontal spacing between neighboring props and retaining walls.
+   - **Foliage & rocks**: keep rock outcrops, tree trunks, bushes, and cliff layers clear of walkable stair treads, road centers, railways, and shop awnings.
+
+### Reference-driven layouts
+
+Match scene layout and proportions to a user-authored design or a real-world reference site when requested. For an original scene inspired by an existing game, use its palette, materials and architectural motifs as style references and design a new layout. Record which reference views you inspected and which features they establish.
+
+For large or reference-sensitive builds, keep source links, verified proportions and inferred areas in `work/reference_checklist.md`. A single distant vista can establish framing, horizon, landmark dominance, and some terrain or water relationships. Treat unseen street layouts and façades as design choices. Set `b.add_vista("ref_match", ...)` during blockout and compare `vista_ref_match.png` at the blockout and final stages. Judge proportions and composition alongside binary export checks.
+
+## 3. Preventing Visual Artifacts
+
+- **Z-Fighting / Coplanar Flicker**: When two upward-facing slabs overlap horizontally by more than a small seam, either trim the overlap edge cleanly or separate their top surfaces by `~10 mm` (`0.01 m`) so depth-buffer fighting cannot occur.
+- **Material & Color Harmony**: When cloning slabs or rocks to patch gaps or build transition wedges, clone from an adjacent visible asset with matching material and color tint—never patch dark stone roads with raw bright white blocks, or warm sandstone cliffs with flat cool-grey boxes.
+- **Intentional Art Direction**: Preserve deliberate stylized elements (such as floating mystical rock strata or multi-tier eaves) when they belong to the design intent; distinguish structural bugs from intentional fantasy geometry before editing.
+
+## 4. Common Modeling Anti-Patterns & Composition Guardrails
+
+Avoid the recurring failure modes observed in automated multi-scene builds:
+
+- **No bare rectangular "cake-cut" bases or water tanks**: Never leave a single large box exposed as natural terrain, cliff plinth, or water body—break straight silhouettes with overlapping offset discs, stepped rock skirts, or perimeter reefs.
+- **No "wedding-cake" stacked towers or thick-block walls**: Avoid uniform outward-flaring ledges on every tier of a tower/cylinder; express structure through taper, vertical seams, or slender spaced rings.
+- **Seal underground shafts & cliffs with a solid outer shell**: Wrap deep pits or vertical cliff faces with an exterior fill volume so orbiting never reveals a hollow thin cylinder.
+- **Enforce 3-tier scale & value hierarchy in blockout**: Separate Hero / Secondary / Filler masses (hero landmark `≥ 1.4×` secondary), establish a clear lightness ladder (`≥ 0.30` sRGB spread from hero stone to base rock/shadow), and limit high-saturation focal accents to 1–2 colors.
+- **Prefab-first over primitive stacking**: Check `primitive_ratio` in `audit_scene.py`; if basic primitives (`10009001–10009009`) exceed `60%` on an architectural or landscape scene, search the official catalog before stacking more boxes.
+- **No stepped-cube gables, mansards, or arches**: Clip gable/side walls strictly below the exact roof slope plane (`z <= roof_z(y) - margin`), and keep bridge stair treads strictly above the arch intrados.
+- **Region-authentic roof curvature**: Liyue/Inazuma eaves curve **concavely** upward at corners (`飞檐翘角`); never approximate Chinese roofs with convex helmet/loaf domes—use verified curved tile prefabs (`20002144` + `20002143`).
+- **Two-point anchorage on every beam, lintel, brace, and rail**: Never leave horizontal rails, lintels, or underside struts terminating in mid-air; snap both endpoints inside supporting posts/walls.
+- **No disc-pasted water, bare-stone planting, or placeholder bar "calligraphy"**: Never stack flat cyan discs on grass for streams/ponds, never plant bamboo/trees on bare stone slabs without planters, never simulate signboard calligraphy with blank yellow rectangles, and always seat standalone statues/Paifang on a dressed plaza/courtyard base.
+- **Lighting & voxel QA hygiene**: Use `render_preview.py --lighting night|dusk` for night-market/lantern scenes and `--lighting overcast` for small-voxel pixel-art builds (prevents harsh 45° diagonal shadows from mimicking triangulated creases).
