@@ -52,7 +52,8 @@ For large or reference-sensitive builds, keep source links, verified proportions
 ## 3. Preventing Visual Artifacts
 
 - **Z-Fighting / Coplanar Flicker**: When two upward-facing slabs overlap horizontally by more than a small seam, either trim the overlap edge cleanly or separate their top surfaces by `~10 mm` (`0.01 m`) so depth-buffer fighting cannot occur.
-- **Material & Color Harmony**: When cloning slabs or rocks to patch gaps or build transition wedges, clone from an adjacent visible asset with matching material and color tint—never patch dark stone roads with raw bright white blocks, or warm sandstone cliffs with flat cool-grey boxes.
+- **Material & Color Richness**: Build deliberate material and color variety across stone, wood, roof tiles, foliage, cloth, and warm lighting accents—avoid flat monochrome spans. When cloning slabs or rocks to patch gaps or build transition wedges, clone from an adjacent visible asset with matching material and color tint—never patch dark stone roads with raw bright white blocks, or warm sandstone cliffs with flat cool-grey boxes.
+- **Terrain Distribution & Low Asset Repetition**: Distribute landforms, rock clusters, vegetation, and architectural dressing organically across varied elevations and sightlines rather than flat uniform grids. Break up repetition by combining multiple official prefab families, varying yaw/pitch/scale where physically natural, and pairing hero focal pieces with secondary and micro dressing.
 - **Intentional Art Direction**: Preserve deliberate stylized elements (such as floating mystical rock strata or multi-tier eaves) when they belong to the design intent; distinguish structural bugs from intentional fantasy geometry before editing.
 
 ## 4. Common Modeling Anti-Patterns & Composition Guardrails

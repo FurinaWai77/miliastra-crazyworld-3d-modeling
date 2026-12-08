@@ -25,15 +25,15 @@ Keep embedded scene snapshots line-broken between entities. Very long single-lin
 
 ## Budget and export mode
 
-Use the user or project's cap as a ceiling. These ranges support planning when the brief leaves room for estimation.
+Use the user or project's cap as a ceiling. When no cap is given, scale the default entity budget generously to match the scene's ambition rather than under-building. **If the target scene scope or entity budget is uncertain, ask the user to confirm before starting full construction.** These ranges support planning when the brief leaves room for estimation:
 
 | Scene | Typical entities |
 |---|---:|
-| Standalone prop | 10–60 |
-| Courtyard or cottage | 120–190 |
-| Block or small town | 300–900 |
-| Landmark district | 1,000–2,000 |
-| Large landscape or island | 2,000+ |
+| Standalone prop | 20–100 |
+| Courtyard or cottage | 150–400 |
+| Block or small town | 400–1,200 |
+| Landmark district | 1,000–2,500 |
+| Large landscape, city, or island | 2,000–4,000 |
 
 - `classic` and `unlimited` are add-on payload modes. Default to `unlimited` and treat 200 items as the `classic` planning ceiling. `build_and_save` warns about `classic` overages and records the requested mode, actual mode, and any add-on fallback. Check the actual mode against the request before delivery.
 - The plugin-free builder records `export_mode` in the snapshot. Offline GIA structure follows the selected `static` or `grouped` backend. The export CLI accepts `--export-mode` only with `--blend --plugin-extract`. A `classic` label alone does not enforce a count or verify client compatibility.
