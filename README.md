@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/crazyworld-header.gif" width="300" alt="蓝色小猫动画">
+  <img src="assets/crazyworld-header.gif" width="300" alt="坨坨雷吃钉子">
 </p>
 
-<h1 align="center">千星奇域 · 疯狂世界 3D 建模 Skill</h1>
+<h1 align="center">疯狂世界 · 千星奇域 3D 建模 Skill</h1>
 
 <p align="center">
   用一句话描述你想要的道具、建筑、场景或图案，<br>
