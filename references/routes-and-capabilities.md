@@ -15,7 +15,7 @@ Choose the requested operation and artifact first, then choose the modeling appr
 
 ## Build with native geometry
 
-Use official prefabs for primary structures and dressing. Add primitives for custom trim, floors, water, and transitions. Primitive-heavy builds suit pixel scenes, mosaics, voxel sculpture, and blockout. Use the [prefab cheatsheet](./prefab-cheatsheet.md) to find models and check their pivots.
+Start with the Miliastra asset library for props, structures, surfaces, and dressing. Use the [prefab cheatsheet](./prefab-cheatsheet.md) to find candidates and check their pivots. Inspect the important candidates in the intended view before deciding which parts need basic primitives to achieve the requested shape, appearance, or fit. Follow the brief when it specifies primitives, including pixel art or voxel builds that call for them. Temporary blockout masses can use primitives.
 
 In headless Blender, use `MiliastraSceneBuilder` and `build_and_save(...)` from `scripts/scene_builder.py`. The default `use_plugin=False, native_preview=True` uses the locally installed library. If discovery needs a custom path, set `MILIASTRA_ASSET_LIBRARY_ROOT` before measuring and building. The `build_and_save(library_dir=...)` override applies at build time, after the builder has placed its prefabs. Pass the [measured bounds](./prefab-cheatsheet.md#measure-prefab-bounds-and-silhouettes) to the builder for placement. Report `native_asset_entities`, `bbox_proxy_entities` and any warnings where visual fidelity matters. A proxy is a bounding box, so use evaluated native geometry for precise tight fits and grounding. The add-on is an optional alternative for measuring prefabs and making contact sheets. Keep the asset library local to the licensed installation.
 
