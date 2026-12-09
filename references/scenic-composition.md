@@ -34,6 +34,8 @@ Use this guide for scenery-led maps, overlooks, photo spots, and scenic moments 
 
 ## Review the dressed view for clutter
 
+For a view that carries an important reveal or destination, use the [scene dressing review](./decoration-review.md#check-the-intended-reveal-and-the-usable-opening) to check the visible subject, its outline, and the usable passage separately.
+
 1. **Compare at the same player camera.** Register key views with `b.add_vista(...)`. Render the fitted layout and the dressed pass with the same location, aim, focal length, and light. Judge the first impression at thumbnail size, then inspect the first obscured spot in the walk-through at player height. Use the target lighting in addition to a neutral comparison where tone, weather, or emissive props change the read.
 2. **Fix the source of competition.** Long or repeated lines of scattered props can converge as distracting stripes. Combine them into purposeful groups and clear the gaps. If two materials both pull toward the edge, keep contrast on the intended cue and simplify the neighbor. If dressing conceals the subject, place it to one side or lower it and check the reverse view before accepting the edit.
 3. **Require a visible reason for conspicuous decoration.** Test whether each conspicuous group helps reveal a subject, establish scale and use, explain a transition, frame the view, or carry the theme. Temporarily hide a questionable group and compare the same image. Keep an intentionally dense area if the subject and passage still read there and the surrounding transition supports the density.
