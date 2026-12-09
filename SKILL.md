@@ -4,12 +4,18 @@ description: >-
   Build, refine, audit, or export geometry and scene assets for Genshin Impact
   Miliastra Wonderland (千星奇域) using native prefabs or primitives, Blender,
   and .gia. Use this CrazyWorld (疯狂世界) skill for props, pixel or voxel art,
-  buildings, routes, scenic layouts, levels, prefab lookup, geometry diagnostics,
-  and GIA export or readback.
+  buildings, routes, scenic layouts, levels, visual reference matching, prefab
+  lookup, geometry diagnostics, and GIA export or readback.
   General Blender, Lua, and gameplay-node work belong to their own workflows.
 ---
 
 # 千星奇域 · 疯狂世界 3D 建模
+
+## Required when matching a specific visual target
+
+Treat requests to reproduce a specific subject's appearance as reference matches. Wording such as 还原、复原、复刻、照着这个搭、按图做、仿建、做得跟图里一样 can signal that intent. Apply the [reference match workflow](./references/scene-craftsmanship.md#reference-driven-layouts) to scenes, props, 2D art, and revisions of existing builds, including when a target image is already supplied.
+
+**Before blockout or edits, search online and open and inspect the actual reference visuals.** Record the viewed images, sources, and features in `work/reference_checklist.md`. Compare the target with the blockout or existing-build baseline before fitting, and with the corrected final result before handoff. Use the workflow's evidence checks when sources are sparse or access is blocked.
 
 ## Choose the route first
 
@@ -39,7 +45,7 @@ Use the specified artifact types, limits, and export mode. For a one-line reques
 - For scenic maps, overlooks, and photo spots, plan the player views before selecting decoration. Apply [scenic composition and clutter review](./references/scenic-composition.md) to choose a focal subject, group compatible native assets, preserve open views, and compare the fitted and dressed scenes at the same camera.
 - When seeking a construction precedent, choose the [worked case closest to the modeling decision](./references/modeling-cases.md). Reuse its method with dimensions and prefabs measured for the current design.
 - Organize multi-zone build scripts into modular functions (`build_terrain()`, `build_plaza()`, `build_market_zone()`, etc.) and use consistent semantic name prefixes so iterative Visual QA only edits target zones and pairs cleanly with `Untouched-Entity Diff`.
-- For visual builds guided by a subject, style, or image, search the web for substantial visual references before blockout. When the brief asks for a faithful match to a specific image, the [reference-driven workflow](./references/scene-craftsmanship.md#reference-driven-layouts) requires a wider search and a detailed side-by-side comparison at blockout and final review. Use the [regional style guides](./references/region-style-guides.md) for original scenes inspired by a regional style.
+- For original visual builds guided by a subject or style, search the web and inspect relevant images before blockout. Use the [regional style guides](./references/region-style-guides.md) for scenes inspired by a regional style.
 - For transform or appearance issues, read [backend compatibility](./references/backend-compatibility.md). Respect handedness, rotation order, parent matrices, and shear limits. Keep prefab IDs and the supported fields `color_argb`, `color_rgb`, `opacity`, `blend_mode`, materials, collision, and climbing distinct. Use native geometry for critical fits. With proxies, state what the preview can show.
 
 ## Export and verify

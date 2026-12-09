@@ -54,6 +54,7 @@
 - **尺度和细节贴近玩家视角。** 以角色身高为基准控制门洞、街宽和台阶尺寸，在屋檐、街巷和码头补上灯笼、摊位、植被等生活细节。
 - **几何问题排查。** 审查脚本筛出可能悬空、穿模和共面闪烁的位置。用预览复核这些位置，进游戏实测碰撞、攀爬和通行。
 - **多角度渲染复核。** 生成俯视、平视和指定机位的预览图，也可导出离线 WebGL 预览，方便你在交付前亲眼确认。
+- **按图还原先查图、再比对。** 建模前联网搜索并实际查看参考图，记录各图能确认的细节。白模或修改前的模型、交付成品分别与目标图同机位或同裁切对照。[参考图工作流](references/scene-craftsmanship.md#reference-driven-layouts)
 
 具体规则见 [大场景布局指南](references/macro-worldbuilding-guide.md)、[场景制作规范](references/scene-craftsmanship.md) 和 [几何与视觉检查](references/geometry-and-visual-qa.md)。
 

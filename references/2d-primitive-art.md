@@ -2,6 +2,8 @@
 
 Use for flat pictures, sprites, signs, murals, or layered illustrations assembled from Miliastra pieces. Choose the style, target dimensions/orientation, reference image and real component budget from the request. This is physical 2.5D geometry with thickness, not a native 2D sprite or a texture import.
 
+For a requested visual match, follow the [reference match workflow](./scene-craftsmanship.md#reference-driven-layouts) before fitting the image. Compare the initial layout and the finished piece with the original target at the same crop and scale, alongside any quantized-grid accuracy check.
+
 ## User preference for stickers
 
 When the user requests a 表情包 or sticker without specifying another style, prioritize the Genshin/Miyoushe series “派蒙的画作” as the visual reference: find and inspect a relevant image from the series, preferably the requested character, before designing. Preserve the character's recognizable features and the sticker's expression/composition; adapt to the requested pixel or other construction style. A user-specified reference or style takes precedence. Cite the actual source inspected; if the series image cannot be inspected, state that limitation rather than claiming an exact match. Do not assume every sticker request calls for a particular emotion or the same pose.

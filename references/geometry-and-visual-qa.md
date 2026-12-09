@@ -75,7 +75,7 @@ Render and inspect the views relevant to the changed geometry or requested compa
    - **Repetition.** Look for conspicuous copies in the same view. Preserve intentional rhythm in structural components and functional groups.
    - **Appearance.** Check whether the subject reads against its surroundings and the palette matches the brief. Inspect important material boundaries from the intended viewing distance.
    - **Fit.** Inspect entrances, paths and attachments on their actual target surfaces. Review each intentional floating or mounted exception in context.
-   - **Evidence.** Take entity counts, ratios and opacities from the audit or build summary. Report named warnings and unresolved geometry candidates separately. Inspect suspected side-mounted or embedded supports from a side view or cutaway before classifying them. For a reference match, record what the source establishes in `work/reference_checklist.md` and compare the saved `vista_ref_match.png`.
+   - **Evidence.** Take entity counts, ratios and opacities from the audit or build summary. Report named warnings and unresolved geometry candidates separately. Inspect suspected side-mounted or embedded supports from a side view or cutaway before classifying them. For a reference match, verify that `work/reference_checklist.md` records the actually viewed sources and the required side-by-side comparisons at blockout or pre-edit baseline and final handoff. In 3D, use the matched `vista_ref_match.png` in each pass. Check the corrections against the target and report remaining differences. [Reference match workflow](./scene-craftsmanship.md#reference-driven-layouts)
 
    | Camera View | Pass/Fail Checklist |
    |---|---|
