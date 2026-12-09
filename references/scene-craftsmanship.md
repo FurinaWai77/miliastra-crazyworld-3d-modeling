@@ -19,7 +19,7 @@ Use configurable player-scale checks early so alleys, steps, doors, and plazas f
 Use **Blockout → Fit → Verify** for spaces whose layout, connections or clearances need checking before detail work.
 
 1. **Blockout**. Use `b.mass(...)` and `build_and_save(..., allow_blockout=True)`. Check silhouette, routes, elevation changes, and sightlines from useful angles. A `640×400` render is usually enough for this pass.
-2. **Fit**. Measure unfamiliar or tightly fitted prefabs with `scripts/prefab_bounds.py`. Replace the blockout masses using `b.fit(...)`, `b.arc_line(...)`, or `b.run_line(...)`. For example, use `anchor="top"` and `float_ok=True` for a lantern hanging from a beam. `build_and_save` rejects blockout entities in a final build.
+2. **Fit**. Replace the blockout masses with final primitives or fitted prefabs according to the scene style. For prefabs, measure unfamiliar or tight fits with `scripts/prefab_bounds.py` and place them with `b.fit(...)`, `b.arc_line(...)`, or `b.run_line(...)`. For example, use `anchor="top"` and `float_ok=True` for a lantern hanging from a beam. `build_and_save` rejects blockout entities in a final build.
 3. **Verify**. Select audit checks and views from the [geometry and visual QA guide](./geometry-and-visual-qa.md). Keep intermediate renders in the working folder.
 
 Within the layout itself, build **Macro → Meso → Micro**:
@@ -31,8 +31,8 @@ Within the layout itself, build **Macro → Meso → Micro**:
 2. **Meso (Road Network, Ramps, Stairs & Structural Supports)**:
    - **Route layout**. Connect spawn or arrival points, junctions, entrances, and destinations with a continuous road surface and coherent elevations. Set widths, turning space, and changes of level for the intended player, vehicle, or traffic. Use openings and recognizable landmarks to clarify the way at important turns.
    - **Gentle elevation changes**: use smooth pitched road slabs aligned continuously along the climb direction, avoiding staircase-like jagged steps on mild hills.
-   - **Steep elevation changes**: use verified **stepped** official stair prefabs. Inspect actual mesh profiles before committing—a prefab named "stair" or "steps" may actually be a flat-top dais or platform.
-   - **Bends & corners**: tuck corner transitions cleanly into adjacent road edges with matching prefab material/color; eliminate protruding 45° diamond corners, cantilevered triangles, or mismatched bright filler patches.
+   - **Steep elevation changes**: fit verified stepped prefabs or build stepped assemblies from primitives according to the scene style. Inspect the actual walking profile of the finished steps.
+   - **Bends & corners**: tuck corner transitions into adjacent road edges and match their material and color. Check for protruding corners, unsupported edges, and obvious patches.
    - **Roadside finish**. Spend detail on shoulders, verges, curbs, and the points where paths meet stairs, buildings, cliffs, or water. Use fitted retaining walls, plants, or props where they belong. Keep the usable road width and the view into each junction clear.
    - **Bridges, viaducts & piers**:
      - Merge shared joints between consecutive arches into a single centered pier (avoid placing duplicate overlapping piers at arch junctions).
@@ -83,7 +83,7 @@ Avoid the recurring failure modes observed in automated multi-scene builds:
 - **No "wedding-cake" stacked towers or thick-block walls**: Avoid uniform outward-flaring ledges on every tier of a tower/cylinder; express structure through taper, vertical seams, or slender spaced rings.
 - **Seal underground shafts & cliffs with a solid outer shell**: Wrap deep pits or vertical cliff faces with an exterior fill volume so orbiting never reveals a hollow thin cylinder.
 - **Enforce 3-tier scale & value hierarchy in blockout**: Separate Hero / Secondary / Filler masses (hero landmark `≥ 1.4×` secondary), establish a clear lightness ladder (`≥ 0.30` sRGB spread from hero stone to base rock/shadow), and limit high-saturation focal accents to 1–2 colors.
-- **Review heavy use of basic primitives.** Search the Miliastra catalog before selecting final geometry. If `primitive_ratio` exceeds `60%` in an architectural or landscape scene, revisit the parts built from primitives and check whether catalog assets can achieve the intended result. Keep primitives where the brief calls for them or the candidates give a poor visual or geometric fit.
+- **Review heavy use of basic primitives against the intended style.** Modern-city scenes default to 3D basic primitives. Inspect their facade depth, skyline variation, and street-level details. For other architectural or landscape scenes where primitives are incidental and `primitive_ratio` exceeds `60%`, check whether catalog assets improve the intended appearance or fit.
 - **No stepped-cube gables, mansards, or arches**: Clip gable/side walls strictly below the exact roof slope plane (`z <= roof_z(y) - margin`), and keep bridge stair treads strictly above the arch intrados.
 - **Region-authentic roof curvature & under-eave envelope**: Never approximate Chinese roofs with convex helmet/loaf domes—use verified curved tile prefabs (`20002144` + `20002143`). Note that `20002144`'s main stepped tile slope bows **above** the straight ridge-to-eave chord by `~0.12–0.25` rise while only the final ~10% eave tip curves upward (`飞檐翘角`). Measure curved roofs and gables with `scripts/prefab_shape.py` and keep under-eave gables/bargeboards strictly below `roof_envelope` `h_low(t)`.
 - **Two-point anchorage on every beam, lintel, brace, and rail**: Never leave horizontal rails, lintels, or underside struts terminating in mid-air; snap both endpoints inside supporting posts/walls.

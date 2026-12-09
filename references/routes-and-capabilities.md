@@ -15,7 +15,7 @@ Choose the requested operation and artifact first, then choose the modeling appr
 
 ## Build with native geometry
 
-Start with the Miliastra asset library for props, structures, surfaces, and dressing. Use the [prefab cheatsheet](./prefab-cheatsheet.md) to find candidates and check their pivots. Inspect the important candidates in the intended view before deciding which parts need basic primitives to achieve the requested shape, appearance, or fit. Follow the brief when it specifies primitives, including pixel art or voxel builds that call for them. Temporary blockout masses can use primitives.
+Default to native 3D basic primitives for modern-city scenes. For other styles, start with the Miliastra asset library for props, structures, surfaces, and dressing. Use the [prefab cheatsheet](./prefab-cheatsheet.md) to find candidates and check their pivots. Inspect the important candidates in the intended view before deciding which parts need basic primitives to achieve the requested shape, appearance, or fit. Follow the brief when it specifies geometry, including pixel art or voxel builds that call for primitives. Temporary blockout masses can use primitives.
 
 In headless Blender, use `MiliastraSceneBuilder` and `build_and_save(...)` from `scripts/scene_builder.py`. The default `use_plugin=False, native_preview=True` uses the locally installed library. If discovery needs a custom path, set `MILIASTRA_ASSET_LIBRARY_ROOT` before measuring and building. The `build_and_save(library_dir=...)` override applies at build time, after the builder has placed its prefabs. Pass the [measured bounds](./prefab-cheatsheet.md#measure-prefab-bounds-and-silhouettes) to the builder for placement. Report `native_asset_entities`, `bbox_proxy_entities` and any warnings where visual fidelity matters. A proxy is a bounding box, so use evaluated native geometry for precise tight fits and grounding. The add-on is an optional alternative for measuring prefabs and making contact sheets. Keep the asset library local to the licensed installation.
 
@@ -31,17 +31,18 @@ Place the actual prefab ID with `builder.prefab(...)` or `builder.fit(...)` and 
 
 ## Budget and export mode
 
-Use the user or project's cap as a ceiling. When no cap is given, scale the default entity budget generously to match the scene's ambition rather than under-building. Use the ranges below to make a reasonable estimate. Confirm scope or a hard cap when different choices would materially change what you can deliver.
+Default to at least **500 placed objects** when building a complete new scene. Scale up for larger scenes and spend the count on meaningful structure, transitions, and dressing. Use the user or project's cap as a ceiling. Follow any explicit smaller scope, export limit, or request for a limited edit. Use the ranges below to estimate scene size.
 
 | Scene | Typical entities |
 |---|---:|
 | Standalone prop | 20–100 |
-| Courtyard or cottage | 150–400 |
-| Block or small town | 400–1,200 |
+| Complete courtyard or cottage scene | 500+ |
+| Block or small town | 500–1,200 |
 | Landmark district | 1,000–2,500 |
 | Large landscape, city, or island | 2,000–4,000 |
 
 - `classic` and `unlimited` are add-on payload modes. Default to `unlimited` and treat 200 items as the `classic` planning ceiling. `build_and_save` warns about `classic` overages and records the requested mode, actual mode, and any add-on fallback. Check the actual mode against the request before delivery.
 - The plugin-free builder records `export_mode` in the snapshot. Offline GIA structure follows the selected `static` or `grouped` backend. The export CLI accepts `--export-mode` only with `--blend --plugin-extract`. A `classic` label alone does not enforce a count or verify client compatibility.
 - Set `build_and_save(..., budget=N)` to enforce an explicit source scene entity cap. `audit_scene.py --budget N` reports utilization and flags overages. Compare actual wire counts against any GIA cap, including generated hosts when grouping. Client performance and upload requirements still apply.
+- For the default scene count, verify the number of placed instances using `checks.integrity.request_counts.entities` in the audit with the final `.request`. Report the actual placed count at handoff. The budget field is a ceiling and can also include separate environment, light, or terrain records.
 - The default for a new fixed scene is independent static prefab entities. Use groups when the target needs host and decoration hierarchy. Use a matched-baseline update for existing data that must stay structurally intact. Turn to the [offline GIA guide](../scripts/offline_gia/使用说明.md) for commands and supported fields.

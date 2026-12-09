@@ -59,6 +59,8 @@
 
 ## 功能
 
+完整新场景默认摆放至少 500 个物件，按地图规模增加，并遵守项目上限。现代城市风默认用千星原生的 3D 基础图形搭建。[预算与导出模式](references/routes-and-capabilities.md#budget-and-export-mode)
+
 - **预制件拼装**：从本机的千星素材库挑选官方预制件，按实测尺寸和支点拼出道具、建筑、地形和关卡。参见 [预制件查找与测量](references/prefab-cheatsheet.md)。
 - **基础图元建模**：用长方体、球体、圆柱等千星原生图元组合出自定义造型，也能与预制件混用。参见 [Blender 建模示例](references/getting-started.md#build-a-small-scene)。
 - **像素画**：根据文字描述或像素图，用原生图元逐格拼出平面图案，适合做图标、招牌和墙画。参见 [像素画流程](references/2d-primitive-art.md)。

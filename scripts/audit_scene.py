@@ -80,7 +80,7 @@ def parse_args():
     ap.add_argument("--ground-z", type=float, default=0.0, help="World ground plane: entities with no support whose bottom is at/under it count as grounded (default 0.0)")
     ap.add_argument("--no-world-ground", action="store_true", help="Report unsupported bottoms even at/under the ground plane")
     ap.add_argument("--no-plugin", action="store_true", help="Do not import miliastra_ugc; verify scene objects and transforms against the request and snapshot")
-    ap.add_argument("--allow-primitives", action="store_true", help="Suppress excessive_primitives warnings (e.g. for intentional 2D pixel art or primitive props)")
+    ap.add_argument("--allow-primitives", action="store_true", help="Suppress excessive_primitives warnings for intentional primitive builds")
     ap.add_argument("--backdrop-prefix", default="", help="Optional comma-separated name prefixes explicitly marking backdrop cliffs/mountains")
     return ap.parse_args(argv)
 
@@ -448,13 +448,13 @@ def check_integrity(scene, args, ugc_mod, ugc_err, catalog_text=None):
             out["primitive_ratio"] = prim_ratio
             out["unique_prefab_count"] = unique_prefabs
             if prim_ratio > 0.60 and len(ents) >= 30:
-                msg = (
-                    f"{prim_ratio:.0%} of entities are basic primitives (10009001-10009009); "
-                    "for architectural/landscape scenes, prefer official prefabs over stacked boxes/cylinders."
-                )
+                msg = f"{prim_ratio:.0%} of entities are basic primitives (10009001-10009009)."
                 out["primitive_note"] = msg
                 if not getattr(args, "allow_primitives", False):
-                    integrity_warnings.append({"code": "excessive_primitives", "message": msg})
+                    integrity_warnings.append({
+                        "code": "excessive_primitives",
+                        "message": msg + " Check whether catalog prefabs fit the intended style and geometry.",
+                    })
             ent_metrics, ent_warnings = analyze_request_entities(
                 ents, scene_scale=getattr(args, "scene_scale", "auto"), catalog_text=catalog_text
             )
