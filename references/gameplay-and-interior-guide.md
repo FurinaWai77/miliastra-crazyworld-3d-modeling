@@ -16,6 +16,8 @@ Use this guide when building **enclosed interiors**, **gameplay levels** (parkou
 
 ## 2. Gameplay-Driven Levels (`--scene-scale gameplay`)
 
+For roads, tracks, and outdoor routes with elevation changes, use the [roads and terrain workflow](./roads-and-terrain.md) to map the whole route and choose critical sections before fitting a representative module.
+
 Set explicit `collision` and `climbable` flags on `MiliastraSceneBuilder` (`add_entity`, `box`, `fit`, `place_assembly`) rather than leaving everything default:
 - **Playable floors / platforms / arena walls**: `collision=True, climbable=False` (prevents wall-climbing skips in parkour/arenas).
 - **Climbable ledges / ladders / vines**: `collision=True, climbable=True`.
@@ -41,5 +43,5 @@ After mapping the whole level in blockout, finish a section with a consequential
 ## 3. Modular Assemblies, Curves & 3D Voxel Art
 
 - **Reusable Modules (`Assembly` + `place_assembly`)**: Define a multi-part gazebo, arch, furniture set, or arena cover module once in local coordinates and stamp it with yaw/scale/`mirror_x`—expands cleanly into flat independent static entities (no hosts, no parenting).
-- **Curved Paths & Exclusion Scatter**: Use `b.spline_line(...)` for winding roads, river quays, fences, and racetracks. The path elevation places the bottom of each fitted prefab. For example, a 0.40 m slab with a desired top at Z = 0.20 m needs its bottom at Z = −0.20 m. With `b.scatter_avoid(..., avoid=[(x0,y0,x1,y1), (cx,cy,r)], min_dist=2.0)`, exclusion and spacing use prefab pivot points. Set `agent_radius` to the maximum horizontal pivot-to-edge distance after scaling to keep a prefab out of the specified exclusion zones. Inspect the actual meshes where clearance matters.
+- **Curved Paths & Exclusion Scatter**. Use `b.spline_line(...)` for upright pieces along plan-view curves, such as fencing, quay edges, or gently stepped paving. It interpolates the fitted bottom elevations and orients each piece in yaw. For inclined surfaces, follow the [slope and junction workflow](./roads-and-terrain.md#fit-the-road-surface-and-its-supports). With `b.scatter_avoid(..., avoid=[(x0,y0,x1,y1), (cx,cy,r)], min_dist=2.0)`, exclusion and spacing use prefab pivot points. Set `agent_radius` to the maximum horizontal pivot-to-edge distance after scaling to keep a prefab out of the specified exclusion zones. Inspect the actual meshes where clearance matters.
 - **3D Voxel Sculptures / Structures (`scripts/voxel_art.py`)**: Merge adjacent, same-color voxels into `10009001` cuboids and export as independent static `.gia`. The greedy result depends on shape and axis order. If it exceeds the budget, try a different decomposition. Supply RGB or opaque RGBA colors and leave empty cells out of the voxel list.

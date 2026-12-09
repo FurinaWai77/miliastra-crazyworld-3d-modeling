@@ -46,6 +46,8 @@ Within the layout itself, build **Macro → Meso → Micro**:
 
 ### Reference-driven layouts
 
+For scenery or a photo spot, compare references that show the planned view, how the player reaches it, and how the foreground meets the ground. Use the [scenic composition guide](./scenic-composition.md) for choosing asset families and reviewing clutter after dressing.
+
 **Search the web before blockout.** For a visual build guided by a subject, style, or image, inspect about 8–12 useful images from several sources. Search for distinct views or details, such as a street-level entrance, roof profile, rear elevation, material close-up, or a known human-scale element. Keep images that answer a modeling question. For an original scene inspired by an existing game, study palette, materials, or architectural motifs and design an original layout and assets.
 
 **For a faithful match to a specific image, broaden the search and compare in detail.** This applies to a user-authored design or real-world subject. Treat the target image as the primary reference for its framing and visible features. Search for about 15–25 distinct reference images, starting with other views of the same subject and version, then looking for close-ups and scale references. Record what each view supports in `work/reference_checklist.md`, along with source links, approximate dimensions, and features still unconfirmed. Count duplicate crops and reposts as one view. If few images exist, record the searches and gaps. Use related examples to inform plausible design choices for unseen areas and label them as inferred.
