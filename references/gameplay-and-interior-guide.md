@@ -6,13 +6,13 @@ Use this guide when building **enclosed interiors**, **gameplay levels** (parkou
 
 - **Shell & Anti-Light-Leak**: Give exterior/room walls `>= 0.25–0.40 m` thickness and overlap corner joints by `0.05–0.10 m` so oblique seams never leak daylight. Use a dedicated ceiling/roof naming prefix (e.g., `ceiling_`, `roof_`).
 - **Room Clearances**: Ceiling height `>= 2.8–3.5 m` (grand halls `>= 5.0 m`), doorway clearance `>= 2.2 m` tall × `>= 1.4 m` wide, furniture walkways `>= 1.2–1.5 m`.
-- **Focal Furnishing (`living_detail_ratio >= 0.15`)**: Anchor each room around 1 hero focal group (dining table, study desk + bookshelf, fireplace/bar counter, tea pavilion dais) with layered micro-props (lamps, rugs, screens, plants).
+- **Room focus.** Give each room a main feature that explains its purpose. Group furnishings around that feature and keep the entrance-to-objective sightline readable. For an escape room, show the interaction area while preserving the intended concealment of the solution.
 - **Cutaway QA and audit**. [Resolve the Blender executable](./getting-started.md#resolve-the-blender-executable) before running these commands.
   ```powershell
   & $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python scripts/audit_scene.py -- --blend room.blend --request room.request --checks integrity,grounding,coplanar,clipping,composition --scene-scale interior --out audit.json
-  & $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python scripts/render_preview.py -- --blend room.blend --request room.request --out-dir renders --hide-cutaway ceiling,roof,天花板,屋顶 --lighting night
+  & $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python scripts/render_preview.py -- --blend room.blend --request room.request --out-dir renders --hide-cutaway ceiling,roof,天花板,屋顶 --lighting interior
   ```
-  Always register 1–2 interior human-eye vistas (`b.add_vista("interior_main", ...)`) inside the room so eye-level shots are never blocked by exterior walls.
+  Use an intact daylight view for visible seams, `interior` to review room legibility, and the intended lighting for atmosphere. `--hide-cutaway` matches object-name substrings and applies to the standard overview and top views. Custom room vistas keep the room intact. Register at least one player-eye view near the entrance and aim it toward the main feature. [Doorway and upper landing example](./room-entry-example.md)
 
 ## 2. Gameplay-Driven Levels (`--scene-scale gameplay`)
 
@@ -21,15 +21,25 @@ Set explicit `collision` and `climbable` flags on `MiliastraSceneBuilder` (`add_
 - **Climbable ledges / ladders / vines**: `collision=True, climbable=True`.
 - **Purely decorative backdrop cliffs, foliage canopies, light shafts, distant murals**: `collision=False, climbable=False` (reduces physics broadphase cost).
 
+Use these dimensions as starting points. Adjust them for the intended camera, character, or vehicle.
+
 | Gameplay Archetype | Spatial & Readability Benchmarks |
 |---|---|
-| **Parkour / Obby** | Horizontal jump gap `2.0–4.0 m` (sprint `4.5–5.5 m`), step-up `<= 1.2–1.6 m`, landing pad `>= 1.6 × 1.6 m`; checkpoint safety deck every `8–12` jumps; color-code safe pads vs hazard trims. |
-| **PvP / Arena** | Symmetrical or mirrored 3-lane layout (`Assembly` + `mirror_x=True`); low cover `1.0–1.2 m` (crouch/peek), high cover `2.4–3.2 m` (full sightline break); spawn pockets shielded from cross-map sightlines. |
+| **Parkour / Obby** | Measure horizontal jump gaps edge-to-edge along the jump direction, plus the top-surface rise and usable landing area. Start with a `2.0–4.0 m` gap (sprint `4.5–5.5 m`), `1.2–1.6 m` rise limit, and `1.6 × 1.6 m` landing pad. Test these against the target character. Consider a checkpoint deck every `8–12` jumps and distinguish safe landing edges from hazards. |
+| **PvP / Arena** | Use a three-lane layout where appropriate. `mirror_x=True` reflects the layout by negating each part's local X position and adjusting its orientation. For a half-turn, keep the same pivot and add 180° to the first placement's yaw. Check cover heights (starting points `1.0–1.2 m` low and `2.4–3.2 m` high) and sightlines from both spawns. |
 | **Maze / Escape Room** | Corridor width `>= 2.5–3.0 m` (camera comfort), wall height `>= 3.2 m`, `climbable=False`; distinct landmark color/lighting per wing so players never lose spatial orientation. |
-| **Tower Defense / Track** | Lane width `>= 4.0–6.0 m` with smooth curves (`spline_line`), continuous outer guardrails (`collision=True, climbable=False`), clear high-ground tower pads (`+1.5–2.5 m`). |
+| **Tower Defense / Track** | Start with a clear lane width of `4.0–6.0 m` between the finished inside edges. Use smooth curves, continuous outer guardrails (`collision=True, climbable=False`) with planned openings, and clear high-ground tower pads (`+1.5–2.5 m`). Size the lane for the intended traffic. [Road bend example](./road-bend-example.md) |
+
+### Finish a representative section
+
+After mapping the whole level in blockout, finish a section with a consequential join or decision. Choose a turn, bridge approach, landing, or room with a real entrance and exit. Keep the same player camera and lighting for its three views, from blockout to fitted structure to finished dressing. Review the section before repeating its modules across the map.
+
+1. **Blockout.** Check where the player comes from, what they can see next, and how the route connects to the larger layout.
+2. **Fitted structure.** Compare walkable top elevations at joins. Inspect how stairs, road edges, slabs, or overhangs meet their supports. Measure the smallest usable opening from the actual geometry.
+3. **Finished dressing.** Give the region a recognizable focal feature. Group props and planting around entrances and transitions, using quieter stretches for contrast. Check the next landing from the takeoff point in parkour, the next turn from the approach on a track, the main mechanism from a room entrance, and each lane entrance from both arena spawns. Recheck clearances and cover with the dressing in place.
 
 ## 3. Modular Assemblies, Curves & 3D Voxel Art
 
 - **Reusable Modules (`Assembly` + `place_assembly`)**: Define a multi-part gazebo, arch, furniture set, or arena cover module once in local coordinates and stamp it with yaw/scale/`mirror_x`—expands cleanly into flat independent static entities (no hosts, no parenting).
-- **Curved Paths & Exclusion Scatter**: Use `b.spline_line(...)` for winding roads, river quays, fences, and racetracks. With `b.scatter_avoid(..., avoid=[(x0,y0,x1,y1), (cx,cy,r)], min_dist=2.0)`, exclusion and spacing use prefab pivot points. Set `agent_radius` to the maximum horizontal pivot-to-edge distance after scaling to keep a prefab out of the specified exclusion zones. Inspect the actual meshes where clearance matters.
+- **Curved Paths & Exclusion Scatter**: Use `b.spline_line(...)` for winding roads, river quays, fences, and racetracks. The path elevation places the bottom of each fitted prefab. For example, a 0.40 m slab with a desired top at Z = 0.20 m needs its bottom at Z = −0.20 m. With `b.scatter_avoid(..., avoid=[(x0,y0,x1,y1), (cx,cy,r)], min_dist=2.0)`, exclusion and spacing use prefab pivot points. Set `agent_radius` to the maximum horizontal pivot-to-edge distance after scaling to keep a prefab out of the specified exclusion zones. Inspect the actual meshes where clearance matters.
 - **3D Voxel Sculptures / Structures (`scripts/voxel_art.py`)**: Merge adjacent, same-color voxels into `10009001` cuboids and export as independent static `.gia`. The greedy result depends on shape and axis order. If it exceeds the budget, try a different decomposition. Supply RGB or opaque RGBA colors and leave empty cells out of the voxel list.

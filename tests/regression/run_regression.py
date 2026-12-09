@@ -17,6 +17,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import unquote, urlsplit
 
 HERE = Path(__file__).resolve().parent
@@ -384,6 +385,58 @@ def r7(out: Path):
         and cube_cluster.get("count") == cube_cluster.get("expected") == 2, cube_cluster)
 
 
+def r8(out: Path):
+    from audit_scene import load_expected_float
+    from render_preview import load_custom_vistas
+
+    out = (out / "R8_request_sidecars").resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    request = out / "scene.request"
+    authored_cameras = out / "authored_cameras.json"
+    authored_cameras.write_text(
+        json.dumps([{"name": "authored", "location": [4, -4, 2], "target": [0, 0, 1]}]), encoding="utf-8"
+    )
+    build_code = """
+import sys
+sys.path.insert(0, {scripts!r})
+from scene_builder import MiliastraSceneBuilder, P_BOX, build_and_save
+b = MiliastraSceneBuilder("sidecars")
+b.add_entity("prop", P_BOX, {name!r}, 0, 0, 3, 1, 1, 1, float_ok={annotated!r})
+if {annotated!r}:
+    b.add_vista("obsolete", (3, -4, 2), (0, 0, 1))
+build_and_save(b, blend_path={blend!r}, request_path={request!r})
+"""
+    args = SimpleNamespace(request=str(request), expected_float="", cameras=None)
+    prior_id = None
+    for annotated, name in ((True, "hanging"), (False, "unsupported")):
+        rc, txt = run_blender("--python-expr", build_code.format(
+            scripts=str(SCRIPTS), blend=str(out / "scene.blend"), request=str(request),
+            annotated=annotated, name=name,
+        ))
+        summaries = tags(txt, "BUILD_SUMMARY")
+        if rc != 0 or not summaries:
+            return rec("R8.build", f"{name} scene builds", False, tail(txt, 1000))
+
+        entity = json.loads(request.read_bytes())["entities"][0]
+        vista_names = [v["name"] for v in load_custom_vistas(args)]
+        exemptions = load_expected_float(args)["entity_ids"]
+        if annotated:
+            prior_id = entity["entity_id"]
+            rec("R8.a", "a build publishes its registered camera and floating-entity exemption",
+                vista_names == ["obsolete"] and exemptions == {prior_id} and summaries[0]["vista_count"] == 1,
+                (vista_names, sorted(exemptions)))
+        else:
+            rec("R8.b", "rebuilding the same request clears old automatic cameras and exemptions",
+                entity["name"] == name and entity["entity_id"] == prior_id and not vista_names and not exemptions
+                and summaries[0]["vista_count"] == 0 and summaries[0]["vistas_path"] is None,
+                (entity["name"], vista_names, sorted(exemptions)))
+
+    args.cameras = str(authored_cameras)
+    explicit_vistas = [v["name"] for v in load_custom_vistas(args)]
+    rec("R8.c", "explicit authored cameras remain available after rebuilding",
+        explicit_vistas == ["authored"], explicit_vistas)
+
+
 def d(out: Path):
     txt = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     ref_paths = sorted((SKILL / "references").glob("*.md"))
@@ -429,10 +482,10 @@ def markdown_anchors(text: str) -> set[str]:
 
 def main():
     global BLENDER
-    scenarios = {"R1": r1, "R2": r2, "R3": r3, "R4": r4, "R5": r5, "R6": r6, "R7": r7, "D": d}
+    scenarios = {"R1": r1, "R2": r2, "R3": r3, "R4": r4, "R5": r5, "R6": r6, "R7": r7, "R8": r8, "D": d}
     ap = argparse.ArgumentParser()
     ap.add_argument("--blender")
-    ap.add_argument("--only", default=",".join(scenarios), help="Comma-separated scenario IDs (R1–R7, D)")
+    ap.add_argument("--only", default=",".join(scenarios), help="Comma-separated scenario IDs (R1–R8, D)")
     ap.add_argument("--out", type=Path, help="Artifact directory (default: a new system temporary directory)")
     a = ap.parse_args()
     selected = {name.strip().upper() for name in a.only.split(",")}
@@ -443,7 +496,7 @@ def main():
         BLENDER = find_blender(a.blender)
         if not BLENDER:
             sys.exit("Blender not found (set BLENDER_BIN or --blender)")
-    out = a.out if a.out is not None else Path(tempfile.mkdtemp(prefix="miliastra-3d-regression-"))
+    out = a.out.resolve() if a.out is not None else Path(tempfile.mkdtemp(prefix="miliastra-3d-regression-"))
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     for k, fn in scenarios.items():

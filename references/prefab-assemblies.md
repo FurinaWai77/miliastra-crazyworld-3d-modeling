@@ -8,6 +8,8 @@
 | `wall_corner` 短墙转角收柱 | 5 / 2 | 3.50 × 3.50 | 转角柱底面中心 |
 | `stair_gallery` 外楼梯接连廊 | 10 / 4 | 4.20 × 7.65 | 楼梯下口中心 |
 
+进一步看实测构造与玩家视角对照：[直路接弯道与路肩](./road-bend-example.md) · [门洞与跨层楼板](./room-entry-example.md)。
+
 ## 露台桌椅组
 
 ![圆桌与两条竹凳置于方形石台，两侧留出通道](../assets/kits/terrace.png)

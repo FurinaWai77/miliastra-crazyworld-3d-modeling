@@ -73,7 +73,7 @@ Render and inspect the views relevant to the changed geometry or requested compa
    - **Repetition.** Look for conspicuous copies in the same view. Preserve intentional rhythm in structural components and functional groups.
    - **Appearance.** Check whether the subject reads against its surroundings and the palette matches the brief. Inspect important material boundaries from the intended viewing distance.
    - **Fit.** Inspect entrances, paths and attachments on their actual target surfaces. Review each intentional floating or mounted exception in context.
-   - **Evidence.** Take entity counts, ratios and opacities from the audit or build summary. For a reference match, record what the source establishes in `work/reference_checklist.md` and compare the saved `vista_ref_match.png`.
+   - **Evidence.** Take entity counts, ratios and opacities from the audit or build summary. Report named warnings and unresolved geometry candidates separately. Inspect suspected side-mounted or embedded supports from a side view or cutaway before classifying them. For a reference match, record what the source establishes in `work/reference_checklist.md` and compare the saved `vista_ref_match.png`.
 
    | Camera View | Pass/Fail Checklist |
    |---|---|
@@ -95,7 +95,7 @@ Render and inspect the views relevant to the changed geometry or requested compa
 
 For a route-based scene, review the path in travel order at blockout and after dressing. Start at the actual spawn facing the initial direction. Stop before each consequential turn, at thresholds and level changes, and at the destination. Include the return direction where backtracking is part of play.
 
-For gameplay roads, inspect the full playable width through turns, ramps, bridges, and entrance joins. Check surface seams and abrupt steps, the available turning space, and camera clearance. After dressing, revisit junctions for plants, posts, or rock edges that encroach on the road or hide the next route cue. When the game client is available, traverse the critical route with the intended player or vehicle and verify collision at the joins.
+For gameplay roads, measure the clear width perpendicular to the direction of travel at turns, ramps, bridges, and entrances. Use the closest inside faces of the final rails, pillars, or other obstacles. Record the narrowest sampled location. At a seam or ramp, compare the actual road tops with their intended elevations. After dressing, check for plants, posts, or rock edges that encroach on the road or hide the next route cue. When the game client is available, traverse the critical route with the intended player or vehicle and verify collision at the joins.
 
 Register these positions with the existing `b.add_vista(name, location, target, lens=35.0)` call. Use ordered names such as `route_01_spawn`, `route_02_junction` and `route_03_threshold`. Set camera Z relative to the walking surface at each stop (about 1.55 m above it for a human eye). Aim in the arriving player's travel direction. Keep each location, target, lens and lighting fixed for the before/after pair. Render with the command above and inspect the resulting `vista_route_*.png` in order.
 

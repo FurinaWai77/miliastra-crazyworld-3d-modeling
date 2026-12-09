@@ -907,6 +907,7 @@ def build_and_save(
     Pass `use_plugin=True` only for explicit `miliastra_ugc` RNA compatibility.
     Final deliverables must not contain
     blockout volumes (category "blockout"): pass `allow_blockout=True` for white-model only.
+    The request's automatic vista and floating-exemption sidecars reflect this build.
     """
     import bpy
 
@@ -1166,14 +1167,19 @@ def build_and_save(
     if mismatches and strict_appearance:
         raise RuntimeError(f"appearance readback mismatch on {len(mismatches)} entities, e.g. {mismatches[:3]}")
 
+    expected_float_p = req_p.with_name(req_p.name + ".expected_float.json")
     if builder.expected_float:
-        side = req_p.with_name(req_p.name + ".expected_float.json")
-        side.write_text(json.dumps({"entity_ids": sorted(local_to_actual[i] for i in builder.expected_float)}), encoding="utf-8")
+        expected_float_p.write_text(
+            json.dumps({"entity_ids": sorted(local_to_actual[i] for i in builder.expected_float)}), encoding="utf-8"
+        )
+    else:
+        expected_float_p.unlink(missing_ok=True)
 
-    vistas_p = None
+    vistas_p = req_p.with_name(req_p.name + ".vistas.json")
     if builder.vistas:
-        vistas_p = req_p.with_name(req_p.name + ".vistas.json")
         vistas_p.write_text(json.dumps({"vistas": builder.vistas}, ensure_ascii=False, indent=2), encoding="utf-8")
+    else:
+        vistas_p.unlink(missing_ok=True)
 
     if native_color_unpreviewed:
         builder.warnings.append(
@@ -1209,7 +1215,7 @@ def build_and_save(
         "blend_path": str(blend_p),
         "request_path": str(req_p),
         "vista_count": len(builder.vistas),
-        "vistas_path": str(vistas_p) if vistas_p else None,
+        "vistas_path": str(vistas_p) if builder.vistas else None,
     }
     if gia_path is not None:
         from export_gia import export_request_to_gia
