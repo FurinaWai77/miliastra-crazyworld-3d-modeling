@@ -32,6 +32,8 @@ class WebGLPreviewTests(unittest.TestCase):
             for i, opacity in enumerate([55, 82, 100], start=1)
         ]
         entities[1]["appearance"].update(custom_material_enabled=True, fill_material=6710)
+        entities[2]["appearance"]["color_rgb"] = 0xE9B540
+        entities.append({"entity_id": 4, "appearance": entities[0]["appearance"]})
         request.write_text(json.dumps({"entities": entities}), encoding="utf-8")
         setup = (
             "import bpy\n"
@@ -48,18 +50,23 @@ class WebGLPreviewTests(unittest.TestCase):
             "bpy.context.object.name = 'Viewport-hidden helper'\n"
             "bpy.context.object.hide_viewport = True\n"
             "source = bpy.data.collections.new('Instance source')\n"
+            "nested = bpy.data.collections.new('Nested meshes')\n"
+            "source.children.link(nested)\n"
+            "source.instance_offset.x = 2\n"
             "bpy.ops.mesh.primitive_cube_add()\n"
             "obj = bpy.context.object\n"
             "obj.name = 'Instanced geometry'\n"
             "for coll in obj.users_collection:\n"
             "    coll.objects.unlink(obj)\n"
-            "source.objects.link(obj)\n"
-            "for name, x, hidden in [('Visible instance', 6, False), ('Hidden instance', 120, True)]:\n"
+            "nested.objects.link(obj)\n"
+            "for name, x, hidden in [('Visible instance', 8, False), ('Hidden instance', 120, True)]:\n"
             "    instance = bpy.data.objects.new(name, None)\n"
             "    instance.instance_type = 'COLLECTION'\n"
             "    instance.instance_collection = source\n"
             "    instance.location = (x, 0, 100)\n"
             "    instance.hide_render = hidden\n"
+            "    if not hidden:\n"
+            "        instance['gil_entity_id'] = 4\n"
             "    bpy.context.scene.collection.objects.link(instance)\n"
             f"bpy.ops.wm.save_as_mainfile(filepath={str(cls.blend)!r})"
         )
@@ -78,7 +85,7 @@ class WebGLPreviewTests(unittest.TestCase):
         glb = base64.b64decode(re.search(r'const GLB_BASE64 = "([^"]+)"', html)[1])
         length = struct.unpack_from("<I", glb, 12)[0]
         document = json.loads(glb[20:20 + length])
-        self.assertCountEqual([n["name"] for n in document["nodes"] if "mesh" in n],
+        self.assertCountEqual([n["name"].removesuffix(".001") for n in document["nodes"] if "mesh" in n],
                               ["Visible 1", "Visible 2", "Visible 3", "Instanced geometry"])
         materials = document["materials"]
         self.assertIn("尺寸：8.0 × 2.0 × 2.0 m", html)
@@ -86,6 +93,7 @@ class WebGLPreviewTests(unittest.TestCase):
         alpha_modes = sorted((round(m["pbrMetallicRoughness"]["baseColorFactor"][3], 2),
                               m.get("alphaMode", "OPAQUE")) for m in materials)
         self.assertEqual(alpha_modes, [(0.55, "BLEND"), (0.82, "BLEND"), (1, "OPAQUE")])
+        self.assertTrue(all(m["pbrMetallicRoughness"]["metallicFactor"] == 0 for m in materials))
         self.assertIn("Permission is hereby granted", html)
         self.assertNotRegex(html, r'<script[^>]+src=')
         self.assertNotIn("https://cdn.jsdelivr.net", html)
@@ -95,8 +103,36 @@ class WebGLPreviewTests(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("WEBGL_TEST_BROWSER"), "Set WEBGL_TEST_BROWSER to Chromium or Edge")
     def test_elevated_bounds_in_offline_browser(self):
+        self.check_camera_in_browser(self.embedded)
+
+    @unittest.skipUnless(os.environ.get("WEBGL_TEST_BROWSER"), "Set WEBGL_TEST_BROWSER to Chromium or Edge")
+    def test_sidecar_picker_in_offline_browser(self):
+        glb = base64.b64encode(self.sidecar.with_suffix(".glb").read_bytes()).decode("ascii")
+        empty_scene = b'{"asset":{"version":"2.0"},"scene":0,"scenes":[{}]}'
+        empty_scene += b" " * (-len(empty_scene) % 4)
+        empty_glb = struct.pack('<4sIII4s', b'glTF', 2, 20 + len(empty_scene), len(empty_scene), b'JSON') + empty_scene
+        empty = base64.b64encode(empty_glb).decode("ascii")
+        # Feed the exported sidecar to the same file input a user opens from disk.
+        self.check_camera_in_browser(self.sidecar, f"""
+        function chooseGLB(bytesBase64, name) {{
+          const files = new DataTransfer();
+          const bytes = Uint8Array.from(atob(bytesBase64), c => c.charCodeAt(0));
+          files.items.add(new File([bytes], name));
+          const input = glbPicker.querySelector('input');
+          input.files = files.files;
+          input.dispatchEvent(new Event('change'));
+        }}
+        if (!glbPicker.hidden) chooseGLB('{empty}', 'empty.glb');
+        const retry = setInterval(() => {{
+          if (glbPicker.hidden || statusMessage.textContent !== '当前预览没有可见网格') return;
+          clearInterval(retry);
+          chooseGLB('{glb}', 'model #1.glb');
+        }}, 50);
+        """)
+
+    def check_camera_in_browser(self, source, load=""):
         # The page reports success only after the real loader and renderer have run.
-        check = """<script>
+        check = "<script>" + load + """
         const timer = setInterval(() => {
           if (statusEl.style.display !== 'none') return;
           clearInterval(timer);
@@ -113,8 +149,8 @@ class WebGLPreviewTests(unittest.TestCase):
           document.body.dataset.previewResult = ok ? 'pass' : 'fail';
         }, 50);
         </script>"""
-        probe = self.root / "browser-check.html"
-        page = self.embedded.read_text(encoding="utf-8").replace("</body>", check + "</body>")
+        probe = source.with_name(source.stem + "-check.html")
+        page = source.read_text(encoding="utf-8").replace("</body>", check + "</body>")
         probe.write_text(page, encoding="utf-8")
         command = [os.environ["WEBGL_TEST_BROWSER"], "--headless", "--no-first-run",
                    "--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND",

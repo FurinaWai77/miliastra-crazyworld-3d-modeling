@@ -44,9 +44,19 @@ SPECIAL_ROOT_FIELDS = {
 def objects_missing_export_roles(scene, ignored):
     unmarked = []
     untracked = []
+    root_roles = ('entity_root', *SPECIAL_ROOT_FIELDS)
+    roots = {obj for obj in scene.objects if obj.get('gil_roundtrip_role') in root_roles}
     for obj in scene.objects:
-        if obj.get('gil_roundtrip_role') in ('entity_root', *SPECIAL_ROOT_FIELDS):
+        if obj in roots:
             continue
+        mesh_child = obj.get('gil_roundtrip_role') == 'mesh_child'
+        if mesh_child or obj.get('miliastra_display_helper'):
+            ancestor = obj.parent
+            while ancestor is not None and ancestor.get('gil_roundtrip_role') not in root_roles:
+                ancestor = ancestor.parent
+            if ancestor in roots:
+                if not mesh_child or str(obj.get('gil_entity_id')) == str(ancestor.get('gil_entity_id')):
+                    continue
         if obj.get('gil_entity_id') is not None:
             unmarked.append(obj.name)
         elif obj.type not in ('CAMERA', 'LIGHT') and obj.name not in ignored:
@@ -83,7 +93,7 @@ def main():
     if not isinstance(document, dict) or not isinstance(document.get('entities'), list):
         raise ValueError('Embedded scene text lacks an entities list')
     entities = document['entities']
-    by_id = {e['entity_id']: e for e in entities}
+    by_id = {str(e['entity_id']): e for e in entities}
     if len(by_id) != len(entities):
         raise ValueError('Duplicate entity IDs in embedded scene text')
 
@@ -91,9 +101,9 @@ def main():
     obj_by_id = {}
     for obj in objects:
         ident = obj.get('gil_entity_id')
-        if ident is None or ident in obj_by_id:
+        if ident is None or str(ident) in obj_by_id:
             raise ValueError(f'Missing or duplicate Blender entity ID on {obj.name!r}')
-        obj_by_id[ident] = obj
+        obj_by_id[str(ident)] = obj
     if set(by_id) != set(obj_by_id):
         missing = sorted(set(by_id) - set(obj_by_id))[:8]
         added = sorted(set(obj_by_id) - set(by_id))[:8]
@@ -114,12 +124,14 @@ def main():
     synchronized = 0
     for ident, obj in obj_by_id.items():
         entity = by_id[ident]
+        parent_id = entity.get('gia_parent_id')
+        expected_parent = obj_by_id.get(str(parent_id)) if parent_id is not None else None
+        if (parent_id is not None and expected_parent is None) or obj.parent != expected_parent:
+            raise ValueError(f'Actual parent differs for {obj.name!r}: {obj.parent} (expected entity ID {parent_id!r})')
         metadata = (
-            ('prefab', obj.get('gil_prefab_id'), entity.get('prefab_id')),
+            ('prefab', str(obj.get('gil_prefab_id')), str(entity.get('prefab_id'))),
             ('name', obj.get('gil_entity_name'), entity.get('name')),
-            ('parent property', obj.get('gia_parent_id'), entity.get('gia_parent_id')),
-            ('actual parent', obj.parent.get('gil_entity_id') if obj.parent else None,
-             entity.get('gia_parent_id')),
+            ('parent property', str(obj.get('gia_parent_id')), str(parent_id)),
         )
         for label, actual, expected in metadata:
             if actual != expected:

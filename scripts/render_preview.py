@@ -20,6 +20,8 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 try:
     import bpy
     from mathutils import Vector
@@ -81,9 +83,7 @@ def srgb_to_linear(c: float) -> float:
 def apply_request_colors(req_path: Path, use_alpha: bool = True) -> tuple[int, int, int]:
     """Apply request preview materials, returning primitive, translucent, and native counts."""
     req_data = json.loads(req_path.read_bytes())
-    if str(Path(__file__).resolve().parent) not in sys.path:
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from native_appearance import _fill_material, apply_native_appearance
+    from native_appearance import _fill_material, apply_native_appearance, clone_collection_with_materials
     appearance_by_eid = {int(e["entity_id"]): e.get("appearance") or {} for e in req_data.get("entities", [])}
     native_cache = {}
     mat_cache = {}
@@ -156,15 +156,7 @@ def apply_request_colors(req_path: Path, use_alpha: bool = True) -> tuple[int, i
             key = (ic.name, mat_key)
             col = col_cache.get(key)
             if col is None:
-                col = bpy.data.collections.new(f"QACol_{len(col_cache):02d}")
-                for src in ic.objects:
-                    dup = src.copy()
-                    if src.data is not None:
-                        dup.data = src.data.copy()
-                        if hasattr(dup.data, "materials"):
-                            dup.data.materials.clear()
-                            dup.data.materials.append(mat)
-                    col.objects.link(dup)
+                col = clone_collection_with_materials(ic, lambda _: mat, fallback_material=mat)
                 col_cache[key] = col
             obj.instance_collection = col
             applied += 1
@@ -172,9 +164,9 @@ def apply_request_colors(req_path: Path, use_alpha: bool = True) -> tuple[int, i
     return applied, semi, native_applied
 
 
-def _owner_name(inst) -> str:
+def _owner_name(inst, owner) -> str:
     obj = inst.object
-    cur = inst.parent if inst.is_instance and inst.parent else obj
+    cur = owner
     while cur is not None:
         if "gil_entity_id" in cur:
             return cur.name
@@ -182,18 +174,19 @@ def _owner_name(inst) -> str:
     return obj.name
 
 
-def build_scene_bvh():
+def build_scene_bvh(*, hide_backdrop=False):
     """Build a lightweight evaluated world-space BVH + per-face owner names and lantern centers."""
-    deps = bpy.context.evaluated_depsgraph_get()
+    from bl_eval import visible_mesh_instances
+
     g_verts, g_faces, face_names = [], [], []
     lantern_centers = []
     seen_lanterns = set()
 
-    for inst in deps.object_instances:
+    for inst, owner in visible_mesh_instances():
         obj = inst.object
-        if obj.type != "MESH" or obj.hide_viewport or obj.hide_render:
+        oname = _owner_name(inst, owner)
+        if hide_backdrop and _is_backdrop_name(oname):
             continue
-        oname = _owner_name(inst)
         mw = inst.matrix_world
         try:
             mesh = obj.to_mesh()
@@ -207,8 +200,10 @@ def build_scene_bvh():
         base = len(g_verts)
         world_vs = [mw @ v.co for v in mesh.vertices]
         g_verts.extend(world_vs)
+        mirrored = mw.to_3x3().determinant() < 0.0
         for tri in mesh.loop_triangles:
-            g_faces.append((base + tri.vertices[0], base + tri.vertices[1], base + tri.vertices[2]))
+            a, b, c = tri.vertices
+            g_faces.append((base + a, base + c, base + b) if mirrored else (base + a, base + b, base + c))
             face_names.append(oname)
         if world_vs and oname not in seen_lanterns:
             low_name = oname.lower()
@@ -340,24 +335,24 @@ def setup_lighting(scene, mode: str, lantern_centers: list[Vector], interior_cen
         b_obj.location = interior_center
 
 
-def compute_focus(mode: str, lo: Vector, hi: Vector, ground_override=None, focus_override=None) -> dict:
+def compute_focus(mode: str, lo: Vector, hi: Vector, ground_override=None, focus_override=None, *, exclude_backdrop=False) -> dict:
     """Pick the ground Z and aim Z. `bbox` = legacy; `auto` ignores deep voids and lone spires."""
+    from bl_eval import visible_mesh_instances
+
     size = hi - lo
-    ground = max(0.0, lo.z)
+    ground = max(0.0, lo.z) if ground_override is None else ground_override
     core_h = size.z
     if mode != "bbox":
-        deps = bpy.context.evaluated_depsgraph_get()
-        tops = []
-        for inst in deps.object_instances:
-            obj = inst.object
-            if obj.type != "MESH" or obj.hide_viewport or obj.hide_render:
-                continue
-            tops.append(max((inst.matrix_world @ Vector(c)).z for c in obj.bound_box))
+        all_tops, core_tops = [], []
+        for inst, owner in visible_mesh_instances():
+            top = max((inst.matrix_world @ Vector(c)).z for c in inst.object.bound_box)
+            all_tops.append(top)
+            if exclude_backdrop and not _is_backdrop_name(_owner_name(inst, owner)):
+                core_tops.append(top)
+        tops = core_tops or all_tops
         if tops:
             tops.sort()
             core_h = max(0.0, tops[min(len(tops) - 1, int(len(tops) * 0.95))] - ground)
-    if ground_override is not None:
-        ground = ground_override
     if focus_override is not None:
         z_mid = focus_override
     elif core_h > max(size.x, size.y) * 0.70:
@@ -368,15 +363,14 @@ def compute_focus(mode: str, lo: Vector, hi: Vector, ground_override=None, focus
 
 
 def compute_scene_bbox(exclude_backdrop: bool = False):
-    deps = bpy.context.evaluated_depsgraph_get()
+    from bl_eval import visible_mesh_instances
+
     xs, ys, zs = [], [], []
     core_xs, core_ys, core_zs = [], [], []
-    for inst in deps.object_instances:
+    for inst, owner in visible_mesh_instances():
         obj = inst.object
-        if obj.type != "MESH" or obj.hide_viewport or obj.hide_render:
-            continue
         mw = inst.matrix_world
-        is_bd = exclude_backdrop and _is_backdrop_name(_owner_name(inst))
+        is_bd = exclude_backdrop and _is_backdrop_name(_owner_name(inst, owner))
         for corner in obj.bound_box:
             p = mw @ Vector(corner)
             xs.append(p.x)
@@ -486,6 +480,8 @@ def _spawn_scale_mannequin(scene, base_x: float, base_y: float, base_z: float):
 
 def _apply_qa_overlay_materials(scene, buckets: dict[str, set[str]]) -> dict[str, int]:
     """In-memory material override for QA diagnostic overlay pass (never saved to .blend)."""
+    from native_appearance import clone_collection_with_materials
+
     mat_grey = _make_diagnostic_material("QAOverlay_Grey", (0.38, 0.38, 0.40), emit=0.0)
     palette = {
         "unexpected_float": _make_diagnostic_material("QAOverlay_Float", (0.95, 0.12, 0.12), emit=1.6),
@@ -532,15 +528,7 @@ def _apply_qa_overlay_materials(scene, buckets: dict[str, set[str]]) -> dict[str
             ckey = (ic.name, mat.name)
             col = col_cache.get(ckey)
             if col is None:
-                col = bpy.data.collections.new(f"QAOV_{ic.name[:24]}_{mat.name[:16]}")
-                for src in ic.objects:
-                    dup = src.copy()
-                    if src.data is not None:
-                        dup.data = src.data.copy()
-                        if hasattr(dup.data, "materials"):
-                            dup.data.materials.clear()
-                            dup.data.materials.append(mat)
-                    col.objects.link(dup)
+                col = clone_collection_with_materials(ic, lambda _: mat, fallback_material=mat)
                 col_cache[ckey] = col
             obj.instance_collection = col
     return counts
@@ -594,11 +582,12 @@ def main():
         colored, semi_applied, native_colored = apply_request_colors(req_p, use_alpha=not args.no_alpha)
 
     bpy.context.view_layer.update()
-    lo, hi = compute_scene_bbox(exclude_backdrop=(args.preset != "prop"))
+    exclude_backdrop = args.preset != "prop"
+    lo, hi = compute_scene_bbox(exclude_backdrop=exclude_backdrop)
     center = (lo + hi) * 0.5
     size = hi - lo
     span = max(size.x, size.y, 4.0)
-    focus = compute_focus(args.focus, lo, hi, args.ground_z, args.focus_z)
+    focus = compute_focus(args.focus, lo, hi, args.ground_z, args.focus_z, exclude_backdrop=exclude_backdrop)
     z_floor = focus["ground_z"]
     z_mid = focus["focus_z"]
     core_h = focus["core_h"]
@@ -606,7 +595,7 @@ def main():
     v_span = max(core_h, size.z * 0.90)
     fit_span = max(span, v_span * 2.05)
 
-    bvh, face_names, lantern_centers = build_scene_bvh()
+    bvh, face_names, lantern_centers = build_scene_bvh(hide_backdrop=args.hide_backdrop)
 
     # Probe walkable elevated deck Z (e.g., cliff boardwalks over water) without lifting normal courtyard cottages
     eye_base_z = z_floor

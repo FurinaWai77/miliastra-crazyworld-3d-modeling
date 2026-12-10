@@ -9,6 +9,7 @@ Features:
   - Exports evaluated geometry via Blender's built-in glTF 2.0 (GLB) exporter.
   - Embeds the GLB as base64 inside a single self-contained HTML file (default when <= 25 MB)
     so it can be double-clicked directly over `file://` without CORS issues.
+  - Loads a separate GLB via the browser's file picker when opened from disk.
   - Includes OrbitControls, auto-fitted bounding-box camera presets (Overview, Eye-Level, Rear, Top),
     lighting presets, grid/auto-rotate toggles, and scene metadata HUD.
 """
@@ -23,6 +24,10 @@ from urllib.parse import quote
 
 import bpy
 from mathutils import Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bl_eval import visible_mesh_instances
+from native_appearance import apply_native_appearance, clone_collection_with_materials
 
 DEFAULT_EMBED_LIMIT_MB = 25.0
 FILL_PREVIEW_RGB = {6710: 0x81BDD9, 6711: 0x818183}
@@ -50,9 +55,6 @@ def apply_request_appearance_colors(req_path: Path):
     """Apply serialized appearance.color_rgb from .request onto Blender preview instances (in-memory only)."""
     req_data = json.loads(req_path.read_bytes())
     entities = req_data.get("entities") or []
-    if str(Path(__file__).resolve().parent) not in sys.path:
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from native_appearance import apply_native_appearance
     appearance_by_eid = {int(e['entity_id']): e.get('appearance') or {} for e in entities}
     native_cache = {}
     native_appearance_count = 0
@@ -112,9 +114,6 @@ def apply_request_appearance_colors(req_path: Path):
                     else:
                         mat.blend_method = "BLEND"
                 bsdf.inputs["Roughness"].default_value = 0.68
-                if rgba[0] > 0.75 and rgba[1] > 0.55 and rgba[2] < 0.30:
-                    bsdf.inputs["Metallic"].default_value = 0.65
-                    bsdf.inputs["Roughness"].default_value = 0.30
             mat_cache[rgba] = mat
 
         if obj.type == "MESH" and obj.data is not None:
@@ -123,20 +122,10 @@ def apply_request_appearance_colors(req_path: Path):
             obj.data.materials.append(mat)
         elif obj.instance_collection is not None:
             ic = obj.instance_collection
-            key = (ic.name, rgba)
-            col = col_cache.get(key)
-            if col is None:
-                col = bpy.data.collections.new(f"WGL_{len(col_cache):02d}")
-                for src in ic.objects:
-                    dup = src.copy()
-                    if src.data is not None:
-                        dup.data = src.data.copy()
-                        if hasattr(dup.data, "materials"):
-                            dup.data.materials.clear()
-                            dup.data.materials.append(mat)
-                    col.objects.link(dup)
-                col_cache[key] = col
-            obj.instance_collection = col
+            key = (ic, rgba)
+            if key not in col_cache:
+                col_cache[key] = clone_collection_with_materials(ic, lambda _: mat, fallback_material=mat)
+            obj.instance_collection = col_cache[key]
         else:
             continue
         applied += 1
@@ -153,14 +142,10 @@ def apply_request_appearance_colors(req_path: Path):
 
 
 def compute_scene_bounds():
-    deps = bpy.context.evaluated_depsgraph_get()
     xs, ys, zs = [], [], []
-    for inst in deps.object_instances:
-        obj = inst.object
-        if obj.type != "MESH" or obj.hide_viewport or obj.hide_render:
-            continue
+    for inst, _ in visible_mesh_instances():
         mw = inst.matrix_world
-        for corner in obj.bound_box:
+        for corner in inst.object.bound_box:
             p = mw @ Vector(corner)
             xs.append(p.x)
             ys.append(p.y)
@@ -214,6 +199,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     background: rgba(16, 21, 30, 0.86); z-index: 20; font-size: 14px; color: #f6e7c8;
     text-align: center; padding: 24px;
   }
+  #status-message { margin-bottom: 8px; }
 </style>
 </head>
 <body>
@@ -232,7 +218,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <button id="btn-grid">网格：关</button>
     <button id="btn-spin">自动旋转：关</button>
   </div>
-  <div id="status">正在加载 3D 场景...</div>
+  <div id="status"><div>
+    <p id="status-message" role="status">正在加载 3D 场景...</p>
+    <label id="glb-picker" hidden>选择 .glb 文件 <input type="file" accept=".glb" /></label>
+  </div></div>
 </div>
 <script>
 /*
@@ -244,6 +233,8 @@ __VIEWER_JS__
 const THREE = MiliastraViewer;
 const { OrbitControls, GLTFLoader } = THREE;
 const statusEl = document.getElementById('status');
+const statusMessage = document.getElementById('status-message');
+const glbPicker = document.getElementById('glb-picker');
 const GLB_BASE64 = "__GLB_BASE64__";
 const GLB_URL = "__GLB_URL__";
 
@@ -369,14 +360,14 @@ function onModelLoaded(gltf) {
       obj.receiveShadow = true;
     }
   });
-  scene.add(root);
-
   const box = new THREE.Box3().setFromObject(root);
   if (box.isEmpty()) {
     setCamPreset('overview');
-    statusEl.textContent = '当前预览没有可见网格';
+    statusMessage.textContent = '当前预览没有可见网格';
+    if (GLB_URL) glbPicker.hidden = false;
     return;
   }
+  scene.add(root);
   box.getCenter(boxCenter);
   box.getSize(boxSize);
   const sphere = new THREE.Sphere();
@@ -389,7 +380,8 @@ function onModelLoaded(gltf) {
 }
 
 function showError(err) {
-  statusEl.innerHTML = `<div>WebGL 加载失败：${String(err)}<br/><small style="opacity:0.75">使用外置 .glb 时，请将它与 HTML 放在同一目录，并通过本地 HTTP 服务打开。</small></div>`;
+  statusMessage.textContent = `WebGL 加载失败：${String(err)}`;
+  if (GLB_URL) glbPicker.hidden = false;
 }
 
 const loader = new GLTFLoader();
@@ -403,7 +395,25 @@ if (GLB_BASE64) {
     showError(err);
   }
 } else if (GLB_URL) {
-  loader.load(GLB_URL, onModelLoaded, undefined, showError);
+  const input = glbPicker.querySelector('input');
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    if (!file) return;
+    input.value = '';
+    glbPicker.hidden = true;
+    statusMessage.textContent = '正在加载 3D 场景...';
+    try {
+      loader.parse(await file.arrayBuffer(), '', onModelLoaded, showError);
+    } catch (err) {
+      showError(err);
+    }
+  });
+  if (location.protocol === 'file:') {
+    statusMessage.textContent = `请选择 ${decodeURIComponent(GLB_URL)}`;
+    glbPicker.hidden = false;
+  } else {
+    loader.load(GLB_URL, onModelLoaded, undefined, showError);
+  }
 } else {
   showError('未找到嵌入或外置 GLB 数据');
 }

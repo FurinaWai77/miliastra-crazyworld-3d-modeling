@@ -107,16 +107,20 @@ def build(doc, output, *, env_source=None, reference=None, baseline_report=None,
         raise ValueError('Independent lights and terrains not supported')
     if any(e['prefab_id']!=10005018 for e in parents):
         raise ValueError('Only empty-model hosts supported in this prototype')
-    if any(e['gia_parent_id'] not in {p['entity_id'] for p in parents} for e in children):
-        raise ValueError('Missing or nested host')
     groups={p['entity_id']:[] for p in parents}
     for e in children:
+        if e['gia_parent_id'] not in groups:
+            raise ValueError('Missing or nested host')
         if e.get('shell_id', 1402) != 1402 or e.get('variant', 0) != 0 or not e.get('unit', {}).get('is_static', True):
             raise ValueError(f"Decoration {e['name']!r} cannot encode an independent shell_id, variant, or dynamic unit")
         groups[e['gia_parent_id']].append(e)
     if any(len(v)>999 for v in groups.values()):
         raise ValueError('More than 999 decorations per host')
     for e in entities:
+        if not all(value > 0 for value in vector(e, 'scale')):
+            raise ValueError(f"Grouped export requires positive scale: {e['name']!r}")
+        if not 0 <= float((e.get('appearance') or {}).get('opacity', 100)) <= 100:
+            raise ValueError(f"Opacity must be between 0 and 100: {e['name']!r}")
         if not (e.get('visibility') or {}).get('model_visible',True):
             raise ValueError('Hidden entities are not yet supported')
         if (e.get('display') or {}).get('display_type',0) not in (0,1,2):

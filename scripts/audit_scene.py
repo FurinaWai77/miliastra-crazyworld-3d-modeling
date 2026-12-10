@@ -115,16 +115,14 @@ def root_entity_key(obj):
 
 def extract_evaluated_meshes(scene):
     """Build per-entity world-space triangles via Blender's evaluated depsgraph."""
-    deps = bpy.context.evaluated_depsgraph_get()
+    from bl_eval import visible_mesh_instances
+
     ent_verts = collections.defaultdict(list)
     ent_faces = collections.defaultdict(list)
     ent_names = {}
 
-    for inst in deps.object_instances:
+    for inst, owner in visible_mesh_instances():
         obj = inst.object
-        if obj.type != "MESH" or obj.hide_viewport or obj.hide_render:
-            continue
-        owner = inst.parent if inst.is_instance and inst.parent else obj
         key, name = root_entity_key(owner)
         ent_names[key] = name
         try:
@@ -140,8 +138,10 @@ def extract_evaluated_meshes(scene):
         faces = ent_faces[key]
         base = len(verts)
         verts.extend([mw @ v.co for v in mesh.vertices])
+        mirrored = mw.to_3x3().determinant() < 0.0
         for tri in mesh.loop_triangles:
-            faces.append((base + tri.vertices[0], base + tri.vertices[1], base + tri.vertices[2]))
+            a, b, c = tri.vertices
+            faces.append((base + a, base + c, base + b) if mirrored else (base + a, base + b, base + c))
         obj.to_mesh_clear()
 
     return ent_verts, ent_faces, ent_names
@@ -559,10 +559,7 @@ def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_f
         zs = [v.z for v in verts]
         bboxes[key] = (min(xs), max(xs), min(ys), max(ys), min(zs), max(zs))
 
-    if not g_faces:
-        return {"checked_entities": 0, "skipped_macro_entities": 0, "full_float_candidates": [], "partial_overhang_candidates": []}
-
-    bvh = BVHTree.FromPolygons(g_verts, g_faces)
+    bvh = BVHTree.FromPolygons(g_verts, g_faces) if g_faces else None
     down = Vector((0.0, 0.0, -1.0))
     full_floats = []
     overhangs = []
@@ -590,6 +587,9 @@ def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_f
         support_kinds = set()
         hits_names = set()
         for sp in sample_pts:
+            if bvh is None:
+                gaps.append(None)
+                continue
             origin = Vector((sp.x, sp.y, sp.z + 0.05))
             gap = None
             for _ in range(16):

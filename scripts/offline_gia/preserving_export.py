@@ -5,7 +5,6 @@ unknown fields and environment; it does not create missing object identities.
 """
 import argparse
 import hashlib
-import math
 import struct
 import sys
 from pathlib import Path
@@ -37,15 +36,17 @@ def update_int(fields,key,value,default=0):
 
 def update_float(fields,key,value,default=0):
     val=struct.unpack('<f',struct.pack('<f',float(value)))[0]
-    if not math.isclose(scalar_float(fields,key,default),val,abs_tol=1e-6,rel_tol=0):
+    if scalar_float(fields,key,default) != val:
         w.set_fixed32(fields,key,val);return True
     return False
 
 def update_vec(transform,num,values,original):
-    vec=nested(transform,num);changed=False
+    vec=w.parse_fields(w.first_bytes(transform,num) or b'')
+    default = 1 if num == 3 else 0
+    changed=False
     for i,axis in enumerate('xyz',1):
         if values[axis] != original[axis]:
-            changed |= update_float(vec,i,values[axis])
+            changed |= update_float(vec,i,values[axis],default)
     if changed:w.set_bytes(transform,num,w.rebuild_message(vec))
     return changed
 
@@ -81,8 +82,9 @@ def update_asset(asset_field, entity, old, is_parent):
         update_slot(core,comp_num,5,15,collider)
     app=entity.get('appearance',{})
     old_app=old['appearance']
-    if (app['custom_color_enabled'] and (not old_app['custom_color_enabled'] or app['opacity'] != old_app['opacity'])
-            and not 0 <= app['opacity'] <= 100):
+    enable_color = app['custom_color_enabled'] and not old_app['custom_color_enabled']
+    update_opacity = enable_color or app['opacity'] != old_app['opacity']
+    if app['custom_color_enabled'] and update_opacity and not 0 <= app['opacity'] <= 100:
         raise ValueError(f"Opacity must be between 0 and 100: {entity['name']!r}")
     def appearance(value):
         change=False
@@ -92,7 +94,8 @@ def update_asset(asset_field, entity, old, is_parent):
         if app.get('custom_color_enabled',False):
             for field,key in ((3,'color_argb'),(5,'color_rgb'),(6,'blend_mode')):
                 change |= update_int(value,field,app[key])
-            change |= update_float(value,4,app['opacity'],100)
+            if update_opacity:
+                change |= update_float(value,4,app['opacity'],100)
         if app.get('custom_material_enabled',False):change |= update_int(value,9,app['fill_material'])
         if change:details.append('appearance')
         return change

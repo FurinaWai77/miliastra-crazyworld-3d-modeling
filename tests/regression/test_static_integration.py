@@ -2,6 +2,7 @@
 import copy
 import hashlib
 import json
+import os
 import struct
 import subprocess
 import sys
@@ -34,7 +35,8 @@ class ExportIntegrationTests(unittest.TestCase):
 
     def compare_gia(self, path, *options):
         return subprocess.run([sys.executable, "-B", str(SCRIPTS / 'export_gia.py'), '--verify', str(path),
-                               '--compare', str(self.req_path), *options], capture_output=True, text=True)
+                               '--compare', str(self.req_path), *options], capture_output=True, encoding='utf-8',
+                              env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
 
     def write_preserving_reference(self, document, source, label):
         reference = self.root / f'{label}.request'
@@ -67,6 +69,19 @@ class ExportIntegrationTests(unittest.TestCase):
         comparison = self.compare_gia(output)
         self.assertEqual(comparison.returncode, 0, comparison.stdout + comparison.stderr)
         self.assertTrue(json.loads(comparison.stdout)['verification']['passed'])
+
+    def test_comparison_rejects_non_finite_wire_transforms(self):
+        for backend in ('grouped', 'legacy'):
+            with self.subTest(backend=backend):
+                output = self.root / f'{backend}.gia'
+                export_request_to_gia(self.request, output, backend=backend)
+                blob = output.read_bytes()
+                original = struct.pack('<f', self.request['entities'][0]['position']['x'])
+                self.assertEqual(blob.count(original), 1)
+                output.write_bytes(blob.replace(original, struct.pack('<f', float('nan'))))
+                comparison = self.compare_gia(output)
+                self.assertEqual(comparison.returncode, 1, comparison.stdout + comparison.stderr)
+                self.assertIn('Non-finite transform', comparison.stderr)
 
     def test_comparison_rejects_a_duplicate_in_place_of_a_distinct_entity(self):
         first = self.request['entities'][0]
@@ -204,6 +219,21 @@ class ExportIntegrationTests(unittest.TestCase):
         self.assertIsNone(actual['gia_parent_id'])
         self.assertEqual(actual['variant'], 3)
 
+    def test_grouped_rejects_nonpositive_host_scale_and_out_of_range_opacity(self):
+        entities, _ = normalize_input_document(self.request)
+        document = {'entities': pack_standalone_into_hosts(entities)}
+        output = self.root / 'grouped.gia'
+        for index, group, key, value, message in (
+            (0, 'scale', 'x', -1, 'positive scale'),
+            (1, 'appearance', 'opacity', 101, 'Opacity'),
+        ):
+            with self.subTest(group=group):
+                invalid = copy.deepcopy(document)
+                invalid['entities'][index][group][key] = value
+                with self.assertRaisesRegex(ValueError, message):
+                    export_request_to_gia(invalid, output, backend='grouped')
+                self.assertFalse(output.exists())
+
     def test_grouped_cli_compare_reuses_nondefault_packing(self):
         first = self.request['entities'][0]
         self.request['entities'] = [
@@ -220,7 +250,7 @@ class ExportIntegrationTests(unittest.TestCase):
                 out = self.root / 'nondefault-packing.gia'
                 subprocess.run([sys.executable, "-B", str(SCRIPTS / 'export_gia.py'), '--request', str(self.req_path),
                                 '--out', str(out), '--backend', 'grouped', option, value],
-                               capture_output=True, text=True, check=True)
+                               capture_output=True, check=True)
                 self.assertEqual(self.compare_gia(out).returncode, 1)
                 result = self.compare_gia(out, option, value)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -312,6 +342,42 @@ class ExportIntegrationTests(unittest.TestCase):
         self.assertEqual(result['backend'], 'preserving')
         self.assertTrue(result['verification']['passed'])
         self.assertEqual(updated.read_bytes(), source.read_bytes())
+
+    def test_preserving_rejects_baseline_request_mismatches_even_with_matching_hashes(self):
+        source = self.root / 'source.gia'
+        export_request_to_gia(self.request, source)
+        output = self.root / 'updated.gia'
+        wrong_transform = copy.deepcopy(self.request)
+        wrong_transform['entities'][0]['position']['x'] += 1
+        wrong_environment = {**self.request, 'environments': [{'entity_id': 42}]}
+        for original, edited, message in (
+            (wrong_transform, self.request, 'Baseline request does not match'),
+            (wrong_environment, wrong_environment, 'Baseline environment count'),
+        ):
+            with self.subTest(message=message):
+                reference, report = self.write_preserving_reference(original, source, 'mismatch')
+                with self.assertRaisesRegex(ValueError, message):
+                    export_request_to_gia(edited, output, source_gia=source,
+                                          env_reference=reference, baseline_report=report)
+                self.assertFalse(output.exists())
+
+    def test_preserving_applies_small_transform_edits_without_rewriting_untouched_fields(self):
+        source = self.root / 'source.gia'
+        export_request_to_gia(self.request, source)
+        original = copy.deepcopy(self.request)
+        original['entities'][0]['appearance']['opacity'] += 0.0002
+        reference, report = self.write_preserving_reference(original, source, 'baseline')
+        output = self.root / 'updated.gia'
+        edited = copy.deepcopy(original)
+        edited['entities'][0]['position']['x'] += 2 ** -22
+        edited['entities'][0]['appearance']['color_rgb'] = 0x445566
+        result = export_request_to_gia(edited, output, source_gia=source, env_reference=reference,
+                                      baseline_report=report)
+        self.assertEqual(result['preserving_summary']['changed_entities'], 1)
+        actual = decode_gia_bytes(output.read_bytes())['entities'][0]
+        self.assertEqual(actual['position'], edited['entities'][0]['position'])
+        self.assertEqual(actual['appearance']['color_rgb'], 0x445566)
+        self.assertEqual(actual['appearance']['opacity'], self.request['entities'][0]['appearance']['opacity'])
 
     def test_preserving_accepts_null_collision_defaults(self):
         self.request['entities'][0]['collision'] = None
@@ -457,7 +523,7 @@ class ExportIntegrationTests(unittest.TestCase):
             export_request_to_gia(document, output, source_gia=source, env_reference=reference, baseline_report=report)
         self.assertFalse(output.exists())
 
-    def test_legacy_blend_wrapper_verifies_before_publishing_and_refuses_overwrite(self):
+    def test_legacy_blend_wrapper_verifies_snapshot_and_refuses_overwrite(self):
         blender = find_blender()
         if not blender:
             self.skipTest('Requires Blender 4.x/5.x')
@@ -466,6 +532,12 @@ class ExportIntegrationTests(unittest.TestCase):
         export_request_to_gia(good, source)
         bad = copy.deepcopy(good)
         bad['entities'][0]['display']['display_type'] = 1
+        cases = {
+            'good': (good, None),
+            'bad': (bad, 'Baseline request does not match'),
+            'foreign': (good, 'Actual parent differs'),
+            'orphan': (good, 'lack root role'),
+        }
         script = self.root / 'write_blends.py'
         script.write_text(
             f"""import bpy, sys
@@ -477,13 +549,24 @@ entity = {good['entities'][0]!r}
 obj = bpy.data.objects.new(entity['name'], None)
 scene.collection.objects.link(obj)
 obj['gil_roundtrip_role'] = 'entity_root'
-obj['gil_entity_id'] = entity['entity_id']
+obj['gil_entity_id'] = str(entity['entity_id'])
 obj['gil_prefab_id'] = entity['prefab_id']
 obj['gil_entity_name'] = entity['name']
 obj.matrix_local = entity_local_matrix(entity)
+display = bpy.data.objects.new('Native display mesh', bpy.data.meshes.new('Native display mesh'))
+scene.collection.objects.link(display)
+display.parent = obj
+display['gil_roundtrip_role'] = 'mesh_child'
+display['gil_entity_id'] = entity['entity_id']
 text = bpy.data.texts.new('Miliastra snapshot')
 scene['miliastra_ugc_scene_text_name'] = text.name
-for label, content in {[(label, json.dumps(doc)) for label, doc in [('good', good), ('bad', bad)]]!r}:
+for label, content in {[(label, json.dumps(doc)) for label, (doc, _) in cases.items()]!r}:
+    if label == 'foreign':
+        obj.parent = bpy.data.objects.new('Foreign parent', None)
+        scene.collection.objects.link(obj.parent)
+    if label == 'orphan':
+        obj.parent = None
+        display.parent = None
     text.clear()
     text.write(content)
     bpy.ops.wm.save_as_mainfile(filepath={str(self.root)!r} + '/' + label + '.blend')
@@ -491,7 +574,7 @@ for label, content in {[(label, json.dumps(doc)) for label, doc in [('good', goo
         subprocess.run([blender, '--factory-startup', '--background', '--disable-autoexec', '--python-exit-code',
                         '1', '--python', str(script)], capture_output=True, check=True, timeout=60)
 
-        for label, document in [('good', good), ('bad', bad)]:
+        for label, (document, expected_error) in cases.items():
             with self.subTest(label=label):
                 reference, report = self.write_preserving_reference(document, source, label)
                 output = self.root / f'{label}-result.gia'
@@ -499,10 +582,12 @@ for label, content in {[(label, json.dumps(doc)) for label, doc in [('good', goo
                            '--blend', str(self.root / f'{label}.blend'), '--source-gia', str(source),
                            '--reference', str(reference), '--baseline-report', str(report),
                            '--out', str(output), '--allow-unverified-appearance']
+                if label == 'foreign':
+                    command.extend(['--ignore-object', 'Foreign parent'])
                 result = subprocess.run(command, capture_output=True, encoding='utf-8', timeout=120)
-                if label == 'bad':
+                if expected_error:
                     self.assertNotEqual(result.returncode, 0)
-                    self.assertIn('wire verification failed', result.stderr)
+                    self.assertIn(expected_error, result.stderr)
                     self.assertFalse(output.exists())
                 else:
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

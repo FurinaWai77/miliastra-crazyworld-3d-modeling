@@ -45,6 +45,7 @@ FILE_TYPE_GIA = 3
 TAIL_MAGIC = b"\x00\x00\x06\x79"
 DEFAULT_GIA_VERSION = "6.7.0"
 WIRE_TRANSFORM_TOLERANCE = 1e-4
+ENVIRONMENT_ASSET_TYPE = 49
 
 HOST_PREFAB_ID = 10005018
 DEFAULT_SHELL_ID = 1402
@@ -710,7 +711,10 @@ def _decode_vec3(blob: bytes | None, default: float = 0.0) -> dict[str, float]:
     if not blob:
         return {"x": default, "y": default, "z": default}
     fs = parse_wire(blob)
-    return {"x": _first_f32(fs, 1, default), "y": _first_f32(fs, 2, default), "z": _first_f32(fs, 3, default)}
+    coords = {axis: _first_f32(fs, field, default) for field, axis in enumerate("xyz", 1)}
+    if not all(map(math.isfinite, coords.values())):
+        raise WireError("Non-finite transform in .gia")
+    return coords
 
 
 def _decode_components(comp_blobs: Sequence[bytes]) -> dict[str, Any]:
@@ -891,7 +895,10 @@ def decode_gia_bytes(data: bytes) -> dict[str, Any]:
 
 def verify_gia_roundtrip(expected_entities: Sequence[dict[str, Any]], gia_bytes: bytes) -> dict[str, Any]:
     """Decode `gia_bytes` and verify exact 1:1 structural and numeric parity with `expected_entities`."""
-    decoded = decode_gia_bytes(gia_bytes)
+    return _verify_decoded_gia(expected_entities, decode_gia_bytes(gia_bytes))
+
+
+def _verify_decoded_gia(expected_entities: Sequence[dict[str, Any]], decoded: dict[str, Any]) -> dict[str, Any]:
     actual_list = decoded["entities"]
     errors: list[str] = []
 
@@ -1005,7 +1012,7 @@ def verify_gia_against_input(
     """Verify independent static entities or the existing grouped formats against input."""
     decoded = decode_gia_bytes(gia_bytes)
     if len({e["entity_id"] for e in expected_entities}) != len(expected_entities):
-        return verify_gia_roundtrip(expected_entities, gia_bytes)
+        return _verify_decoded_gia(expected_entities, decoded)
     if baseline_ids is not None:
         expected_entities = _remap_entity_ids(expected_entities, baseline_ids)
     if _is_independent_static(decoded) and decoded["has_static_template_fields"]:
@@ -1020,7 +1027,7 @@ def verify_gia_against_input(
         import static_export
         return static_export.check_static_gia(gia_bytes, list(expected_entities), match_ids=baseline_ids is not None)
 
-    direct = verify_gia_roundtrip(expected_entities, gia_bytes)
+    direct = _verify_decoded_gia(expected_entities, decoded)
     if direct["passed"] or baseline_ids is not None:
         return direct
 
@@ -1047,15 +1054,7 @@ def verify_gia_against_input(
     dec_decs.sort(key=lambda e: e["gia_parent_id"])
     id_map.update((int(ed["entity_id"]), int(dd["entity_id"])) for ed, dd in zip(exp_decs, dec_decs))
 
-    remapped: list[dict[str, Any]] = []
-    for ent in packed:
-        e2 = dict(ent)
-        e2["entity_id"] = id_map[int(ent["entity_id"])]
-        if ent.get("gia_parent_id") is not None:
-            e2["gia_parent_id"] = id_map[int(ent["gia_parent_id"])]
-        remapped.append(e2)
-
-    grouped_ver = verify_gia_roundtrip(remapped, gia_bytes)
+    grouped_ver = _verify_decoded_gia(_remap_entity_ids(packed, id_map), decoded)
     grouped_ver["grouped_compare_remapped"] = True
     return grouped_ver
 
@@ -1144,7 +1143,16 @@ def _load_preserving_baseline(source_gia: str | Path, reference: str | Path, rep
     _, preserving_export = _import_offline_gia()
     preserving_export.validate_update(input_data, reference_doc)
     reference_entities, _ = normalize_input_document(reference_doc)
-    id_map = _baseline_id_map(reference_entities, decode_gia_bytes(source_bytes)["entities"])
+    decoded = decode_gia_bytes(source_bytes)
+    id_map = _baseline_id_map(reference_entities, decoded["entities"])
+    verification = _verify_decoded_gia(_remap_entity_ids(reference_entities, id_map), decoded)
+    if not verification["passed"]:
+        raise ValueError("Baseline request does not match its GIA: " + "; ".join(verification["errors"]))
+    environments = reference_doc.get("environments") or []
+    if not isinstance(environments, list):
+        raise ValueError("Baseline request environments must be a list of records")
+    if sum(asset["asset_type"] == ENVIRONMENT_ASSET_TYPE for asset in decoded["other_assets"]) != len(environments):
+        raise ValueError("Baseline environment count differs between the request and GIA")
     return source_bytes, reference_entities, id_map
 
 
@@ -1220,7 +1228,7 @@ def export_request_to_gia(
             source_path, env_reference, baseline_report, input_data,
         )
         gia_bytes, pres_res = preserving_export.build(source_bytes, entities, reference_entities, id_map)
-        pres_res["environment_count"] = len(input_data.get("environments", []))
+        pres_res["environment_count"] = len(input_data.get("environments") or [])
         mapped_entities = _remap_entity_ids(entities, id_map)
         fd, tmp_name = tempfile.mkstemp(prefix=".gia_tmp_", suffix=".gia", dir=str(out_p.parent))
         tmp_p = Path(tmp_name)
@@ -1319,14 +1327,7 @@ def export_request_to_gia(
             )
             gia_bytes = tmp_p.read_bytes()
             id_map = {int(m["source_id"]): int(m["gia_id"]) for m in mapping}
-            mapped_entities = []
-            for ent in entities:
-                e2 = dict(ent)
-                e2["entity_id"] = id_map[int(ent["entity_id"])]
-                if ent.get("gia_parent_id") is not None:
-                    e2["gia_parent_id"] = id_map[int(ent["gia_parent_id"])]
-                mapped_entities.append(e2)
-            verification = verify_gia_roundtrip(mapped_entities, gia_bytes)
+            verification = verify_gia_roundtrip(_remap_entity_ids(entities, id_map), gia_bytes)
             if not verification["passed"]:
                 raise RuntimeError(f"Grouped .gia wire verification failed: {verification['errors']}")
             os.replace(tmp_p, out_p)
@@ -1516,7 +1517,10 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     if args.verify:
         raw = args.verify.read_bytes()
-        decoded = decode_gia_bytes(raw)
+        try:
+            decoded = decode_gia_bytes(raw)
+        except WireError as exc:
+            sys.exit(str(exc))
         if args.compare:
             comp_data = json.loads(args.compare.read_bytes())
             expected, warnings = normalize_input_document(comp_data)

@@ -122,6 +122,11 @@ def r2(out: Path):
     rec("R2.a", "request carries opacity 55/82/100", [by["s55"]["opacity"], by["s82"]["opacity"], by["s100"]["opacity"]] == [55.0, 82.0, 100.0], by["s55"])
     rec("R2.b", "color_rgb/color_argb stay independent of opacity (same color for all 3, argb alpha byte untouched)",
         len({(a["color_rgb"], a["color_argb"]) for n, a in by.items() if n.startswith("s")}) == 1)
+    fill_appearance = [by[name] for name in ("plain_ice", "tinted_petrified")]
+    rec("R2.fill", "add-on export retains untinted ice and tinted petrified fill with fractional opacity",
+        [(a["custom_material_enabled"], a["fill_material"], a["custom_color_enabled"]) for a in fill_appearance]
+        == [(True, 6710, False), (True, 6711, True)]
+        and abs(fill_appearance[1]["opacity"] - 82.3) <= 4e-6, fill_appearance)
     rc, txt = run_blender_script(HERE / "checks.py", "--scene", "alpha", "--blend", str(out / "scene.blend"))
     reopened = checks(txt)
     if rc != 0 or not reopened:
@@ -137,8 +142,8 @@ def r2(out: Path):
     except ValueError:
         rec("R2.d", "gia verify emits JSON", False, p.stdout[:300] + p.stderr[:300])
     a, b = render(out, "r_alpha"), render(out, "r_opaque", "--no-alpha")
-    rec("R2.e", "render applies 2 semi-transparent materials; --no-alpha applies 0",
-        bool(a and b) and a["semi_transparent_applied"] == 2 and b["semi_transparent_applied"] == 0, (a or {}).get("semi_transparent_applied"))
+    rec("R2.e", "render applies 3 semi-transparent materials; --no-alpha applies 0",
+        bool(a and b) and a["semi_transparent_applied"] == 3 and b["semi_transparent_applied"] == 0, (a or {}).get("semi_transparent_applied"))
     rc, txt = run_blender_script(HERE / "pixel_diff.py", str(out / "r_alpha" / "01_overview_34.png"), str(out / "r_opaque" / "01_overview_34.png"))
     comparisons = checks(txt)
     if rc != 0 or not comparisons:
@@ -437,6 +442,13 @@ build_and_save(b, blend_path={blend!r}, request_path={request!r})
         explicit_vistas == ["authored"], explicit_vistas)
 
 
+def r9(out: Path):
+    folder = out / "R9_evaluated_geometry"
+    rc, txt = run_blender_script(HERE / "scenes" / "evaluated_geometry.py", "--out", str(folder))
+    rec("R9", "evaluated support, native appearance and QA overlays preserve visible instance geometry",
+        rc == 0 and bool(tags(txt, "EVALUATED_GEOMETRY")), tail(txt, 1200))
+
+
 def d(out: Path):
     txt = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     ref_paths = sorted((SKILL / "references").glob("*.md"))
@@ -482,10 +494,10 @@ def markdown_anchors(text: str) -> set[str]:
 
 def main():
     global BLENDER
-    scenarios = {"R1": r1, "R2": r2, "R3": r3, "R4": r4, "R5": r5, "R6": r6, "R7": r7, "R8": r8, "D": d}
+    scenarios = {"R1": r1, "R2": r2, "R3": r3, "R4": r4, "R5": r5, "R6": r6, "R7": r7, "R8": r8, "R9": r9, "D": d}
     ap = argparse.ArgumentParser()
     ap.add_argument("--blender")
-    ap.add_argument("--only", default=",".join(scenarios), help="Comma-separated scenario IDs (R1–R8, D)")
+    ap.add_argument("--only", default=",".join(scenarios), help="Comma-separated scenario IDs (R1–R9, D)")
     ap.add_argument("--out", type=Path, help="Artifact directory (default: a new system temporary directory)")
     a = ap.parse_args()
     selected = {name.strip().upper() for name in a.only.split(",")}

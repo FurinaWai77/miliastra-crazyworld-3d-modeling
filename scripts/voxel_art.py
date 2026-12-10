@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -81,13 +82,18 @@ def arguments() -> argparse.Namespace:
     ap.add_argument("--no-collision", action="store_true", help="Disable collision on exported cuboids")
     ap.add_argument("--no-climb", action="store_true", help="Disable climbing on exported cuboids")
     ap.add_argument("--export-mode", choices=("classic", "unlimited"), default="unlimited")
-    return ap.parse_args(argv)
+    args = ap.parse_args(argv)
+    if not math.isfinite(args.voxel_size) or args.voxel_size <= 0:
+        ap.error("--voxel-size must be a positive finite number")
+    if args.budget < 0:
+        ap.error("--budget must be nonnegative")
+    if not args.name or Path(args.name).name != args.name:
+        ap.error("--name must be a filename prefix, not a path")
+    return args
 
 
 def main() -> None:
     args = arguments()
-    if args.voxel_size <= 0:
-        raise ValueError("--voxel-size must be positive")
     doc = json.loads(Path(args.input).read_text(encoding="utf-8"))
     grid = parse_voxels(doc)
     boxes = merge_voxels_3d(grid)
@@ -105,6 +111,8 @@ def main() -> None:
     builder = MiliastraSceneBuilder(args.name)
     for idx, item in enumerate(boxes):
         x0, y0, z0, x1, y1, z1 = item["bounds"]
+        if round(min(x1 - x0, y1 - y0, z1 - z0) * vs, 4) == 0:
+            raise ValueError(f"Cuboid {idx} rounds to zero size; increase --voxel-size")
         rgba = [c / 255.0 for c in item["color"]] + [1.0]
         builder.box(
             "voxel", f"vox_{idx:04d}",

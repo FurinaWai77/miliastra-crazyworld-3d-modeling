@@ -1,6 +1,6 @@
 # Region & Architectural Style Guides (60/30/10 Palette + Silhouette Rules)
 
-Use these palettes, proportions and foliage choices when creating an original scene inspired by a regional or architectural style. Use the **60 / 30 / 10 Color Rule** as a starting point.
+Use these palettes, proportions and foliage choices when creating an original scene inspired by a regional or architectural style. Use the **60 / 30 / 10 Color Rule** as a starting point. For architectural work, judge color by its visible area, material role, and placement in the intended view. See [architectural art direction](building-art-direction.md) for alternatives when the reference or brief calls for a different balance.
 - **60% Primary (Terrain / Walls / Roof Field)**: desaturated architectural mass and stone so the eye rests.
 - **30% Secondary (Timber Frames / Plinths / Paths / Trim)**: darker or contrasting structural framing giving depth.
 - **10% Accent (Lantern Glow / Hero Roof Ridge / Banners / Flowers / Boats)**: high-chroma focal punches drawn toward the hero vista.

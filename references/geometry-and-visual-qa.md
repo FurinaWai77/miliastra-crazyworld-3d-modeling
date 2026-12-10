@@ -90,7 +90,7 @@ Render and inspect the views relevant to the changed geometry or requested compa
    ```
    - Colored primitives and bounding-box proxies use `.request` RGB and opacity in the exported glTF material. Native tint nodes and procedural fills can differ from Blender renders.
    - Geometry hidden from rendering or the viewport is excluded. The HTML includes Three.js, OrbitControls, GLTFLoader and their license. With a GLB up to 25 MiB it also embeds the model, so double-clicking the HTML opens the preview offline in a WebGL 2 browser.
-   - Larger models and `--no-embed` produce a sibling `.glb`. Keep both files together and serve that directory locally with `python -m http.server --bind 127.0.0.1`, or raise `--embed-limit-mb` to deliver a single file.
+   - Larger models and `--no-embed` produce a sibling `.glb`. Open the HTML from disk and select that `.glb` when prompted. To load it automatically, keep both files together and serve the directory locally with `python -m http.server --bind 127.0.0.1`. Raise `--embed-limit-mb` to deliver a single file.
 
    - Overview, Eye-Level, Rear and Top presets use the model's bounds in world space. The viewer also offers lighting presets, a ground grid and auto-rotation. Meshes include any bounding-box proxies present in the `.blend`.
 

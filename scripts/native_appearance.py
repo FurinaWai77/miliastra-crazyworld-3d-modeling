@@ -42,14 +42,44 @@ def apply_native_appearance(root, appearance, cache, *, use_alpha=True):
 
     tint = tuple(_srgb_to_linear(((argb >> shift) & 255) / 255.0) for shift in (16, 8, 0)) if color_on else (1.0, 1.0, 1.0)
     strength = ((argb >> 24) & 255) / 255.0
-    collections, objects, materials = {}, {}, {}
+    materials = {}
     fill_mat = _fill_material(fill, tint, alpha) if material_on else None
     alpha_previewed = []
+
+    def changed_material(original):
+        if fill_mat is not None:
+            return fill_mat
+        if original is None:
+            return None
+        if original not in materials:
+            material = original.copy()
+            if color_on:
+                _tint_material(material, tint, strength, blend)
+            if alpha < 1.0:
+                alpha_previewed.append(_apply_material_alpha(material, alpha))
+            materials[original] = material
+        return materials[original]
+
+    variant = clone_collection_with_materials(base, changed_material, fallback_material=fill_mat)
+    preview_gaps = ['opacity on display materials without a Principled shader'] if (
+        alpha < 1.0 and fill_mat is None and (not alpha_previewed or not all(alpha_previewed))
+    ) else []
+    cache[key] = variant, preview_gaps
+    root.instance_collection = variant
+    return unsupported + preview_gaps
+
+
+def clone_collection_with_materials(base, replacement, *, fallback_material=None):
+    """Copy an instanced hierarchy with isolated material slots and identical geometry."""
+    collections, objects = {}, {}
 
     def clone_collection(source):
         if source in collections:
             return collections[source]
         target = bpy.data.collections.new(source.name + '_appearance')
+        target.instance_offset = source.instance_offset
+        target.hide_render = source.hide_render
+        target.hide_viewport = source.hide_viewport
         collections[source] = target
         for child in source.children:
             target.children.link(clone_collection(child))
@@ -60,23 +90,15 @@ def apply_native_appearance(root, appearance, cache, *, use_alpha=True):
                 objects[original] = duplicate
                 if original.instance_type == 'COLLECTION' and original.instance_collection:
                     duplicate.instance_collection = clone_collection(original.instance_collection)
-                for index, slot in enumerate(original.material_slots):
-                    original_mat = slot.material
-                    if original_mat is None:
-                        continue
-                    if fill_mat is not None:
-                        new_mat = fill_mat
-                    else:
-                        new_mat = materials.get(original_mat)
-                        if new_mat is None:
-                            new_mat = original_mat.copy()
-                            if color_on:
-                                _tint_material(new_mat, tint, strength, blend)
-                            if alpha < 1.0:
-                                alpha_previewed.append(_apply_material_alpha(new_mat, alpha))
-                            materials[original_mat] = new_mat
-                    duplicate.material_slots[index].link = 'OBJECT'
-                    duplicate.material_slots[index].material = new_mat
+                if original.type == 'MESH' and not original.material_slots and fallback_material is not None:
+                    duplicate.data = original.data.copy()
+                    duplicate.data.materials.append(fallback_material)
+                else:
+                    for slot in duplicate.material_slots:
+                        material = replacement(slot.material)
+                        if material is not None:
+                            slot.link = 'OBJECT'
+                            slot.material = material
             target.objects.link(duplicate)
         return target
 
@@ -86,12 +108,7 @@ def apply_native_appearance(root, appearance, cache, *, use_alpha=True):
             duplicate.parent = objects[original.parent]
             duplicate.matrix_parent_inverse = original.matrix_parent_inverse.copy()
             duplicate.matrix_basis = original.matrix_basis.copy()
-    preview_gaps = ['opacity on display materials without a Principled shader'] if (
-        alpha < 1.0 and fill_mat is None and (not alpha_previewed or not all(alpha_previewed))
-    ) else []
-    cache[key] = variant, preview_gaps
-    root.instance_collection = variant
-    return unsupported + preview_gaps
+    return variant
 
 
 def _tint_material(material, tint, strength, blend):

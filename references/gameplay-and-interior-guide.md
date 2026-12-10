@@ -4,6 +4,8 @@ Use this guide when building **enclosed interiors**, **gameplay levels** (parkou
 
 ## 1. Enclosed Interior Scenes (`--scene-scale interior`)
 
+For a furnished room, apply [interior art direction](./interior-art-direction.md) between blockout and dressing. Use a named camera inside the intact shell for the entrance review. The automatic front view can land outside a closed room. Use the cutaway to inspect the plan, stairs and furniture spacing. For a sequence of rooms, choose the arrival or reveal point appropriate to each room.
+
 - **Shell & Anti-Light-Leak**: Give exterior/room walls `>= 0.25–0.40 m` thickness and overlap corner joints by `0.05–0.10 m` so oblique seams never leak daylight. Use a dedicated ceiling/roof naming prefix (e.g., `ceiling_`, `roof_`).
 - **Room Clearances**: Ceiling height `>= 2.8–3.5 m` (grand halls `>= 5.0 m`), doorway clearance `>= 2.2 m` tall × `>= 1.4 m` wide, furniture walkways `>= 1.2–1.5 m`.
 - **Room focus.** Give each room a main feature that explains its purpose. Group furnishings around that feature and keep the entrance-to-objective sightline readable. For an escape room, show the interaction area while preserving the intended concealment of the solution.

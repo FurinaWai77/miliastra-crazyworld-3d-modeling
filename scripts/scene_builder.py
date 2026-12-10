@@ -711,61 +711,48 @@ class MiliastraSceneBuilder:
         return out
 
 
-def _stamp_official_appearance(appearance_map: dict[int, Any]) -> int:
-    """Write color/opacity/blend onto the plugin's RNA so `save_pre` keeps them.
-
-    `appearance_map` values are `{rgba, opacity, blend_mode}` (legacy: a bare rgba list => opacity 100).
-    """
+def _stamp_official_appearance(entity_ids: set[int], appearance_map: dict[int, Any]) -> int:
+    """Apply authored appearance to the plugin properties and display preview."""
     import bpy
+    from miliastra_ugc.display_integrity import material_fingerprint
+    from miliastra_ugc.model_property_preview import apply_model_property_preview
     from miliastra_ugc.model_properties import UPDATE_LOCK_PROPERTY
 
     stamped = 0
-    for obj in bpy.data.objects:
+    seen_materials = set()
+    for obj in bpy.context.scene.objects:
         eid = obj.get("gil_entity_id")
-        if eid is None:
+        if eid is None or int(eid) not in entity_ids:
             continue
+        # New display assets may acquire different node socket defaults in this Blender version.
+        display_objects = obj.instance_collection.all_objects if obj.instance_collection else (obj,)
+        for display_obj in display_objects:
+            for slot in display_obj.material_slots:
+                material = slot.material
+                if material and material not in seen_materials and material.get("miliastra_display_material_sha256"):
+                    material["miliastra_display_material_sha256"] = material_fingerprint(material)
+                    seen_materials.add(material)
         spec = appearance_map.get(int(eid))
         if spec is None:
             continue
-        if not isinstance(spec, dict):
-            spec = {"rgba": spec, "opacity": 100.0, "blend_mode": 6700}
-        rgba = spec["rgba"]
-        mp = getattr(obj, "miliastra_model_properties", None)
-        if mp is None:
-            continue
+        mp = obj.miliastra_model_properties
         obj[UPDATE_LOCK_PROPERTY] = True
         try:
             mp.has_appearance = True
-            mp.custom_color_enabled = True
+            mp.custom_color_enabled = spec["custom_color_enabled"]
             mp.override_decor_color = False
-            mp.color = (float(rgba[0]), float(rgba[1]), float(rgba[2]), float(rgba[3]))
+            mp.color = spec["color"]
             mp.opacity = float(spec["opacity"])
             mp.blend_mode = str(int(spec["blend_mode"]))
-            stamped += 1
+            mp.custom_material_enabled = spec["custom_material_enabled"]
+            mp.override_decor_material = False
+            if mp.custom_material_enabled:
+                mp.fill_material = str(spec["fill_material"])
+            stamped += int(mp.custom_color_enabled)
         finally:
-            if UPDATE_LOCK_PROPERTY in obj:
-                del obj[UPDATE_LOCK_PROPERTY]
-        _rebaseline_display_materials(obj)
+            del obj[UPDATE_LOCK_PROPERTY]
+        apply_model_property_preview(obj)
     return stamped
-
-
-def _rebaseline_display_materials(obj) -> None:
-    """Re-register the display-material fingerprint after an official appearance write.
-
-    Without this the plugin's save_pre sync aborts with "base display material changed" (harmless but it
-    skips RNA->scene-text sync, which is what silently dropped opacity before).
-    """
-    try:
-        from miliastra_ugc.display_integrity import material_fingerprint
-    except Exception:
-        return
-    for slot in getattr(obj, "material_slots", []) or []:
-        mat = slot.material
-        if mat is not None and mat.get("miliastra_display_material_sha256"):
-            try:
-                mat["miliastra_display_material_sha256"] = material_fingerprint(mat)
-            except Exception:
-                pass
 
 
 def _build_plugin_free_mesh(pid: int, name: str, bounds_db: BoundsDB):
@@ -801,11 +788,11 @@ def _build_plugin_free_mesh(pid: int, name: str, bounds_db: BoundsDB):
             v3 = bm.verts.new((-0.433, 0.25, 0.5))
             v4 = bm.verts.new((0.433, 0.25, 0.5))
             v5 = bm.verts.new((0.0, -0.5, 0.5))
-            bm.faces.new((v0, v2, v1))
-            bm.faces.new((v3, v4, v5))
-            bm.faces.new((v0, v1, v4, v3))
-            bm.faces.new((v1, v2, v5, v4))
-            bm.faces.new((v2, v0, v3, v5))
+            bm.faces.new((v0, v1, v2))
+            bm.faces.new((v3, v5, v4))
+            bm.faces.new((v0, v3, v4, v1))
+            bm.faces.new((v1, v4, v5, v2))
+            bm.faces.new((v2, v5, v3, v0))
         else:
             geom_kind = "bbox_proxy"
             entry = bounds_db.entries.get(pid)
@@ -1123,11 +1110,11 @@ def build_and_save(
         for ent in builder.entities:
             actual_eid = int(refs[f"e_{ent['local_id']}"])
             local_to_actual[ent["local_id"]] = actual_eid
-            if ent["local_id"] in builder.appearance_map and actual_eid in ent_by_id:
+            if "appearance" in ent and actual_eid in ent_by_id:
                 ent_by_id[actual_eid]["appearance"] = ent["appearance"]
-                actual_app_map[actual_eid] = builder.appearance_map[ent["local_id"]]
+                actual_app_map[actual_eid] = ent["appearance"]
         save_base_scene(base_scene, bpy.context.scene)
-        stamped = _stamp_official_appearance(actual_app_map)
+        stamped = _stamp_official_appearance(set(local_to_actual.values()), actual_app_map)
         bpy.context.view_layer.update()
 
         try:
@@ -1157,12 +1144,22 @@ def build_and_save(
 
     # Appearance readback: what the request carries must equal what the builder asked for.
     out_by_id = {int(e["entity_id"]): e for e in parsed.get("entities", [])}
+    # Blender stores the add-on's opacity percentage as float32.
+    opacity_tol = 4e-6 if use_plugin else 1e-6
     mismatches = []
-    for local_id, spec in builder.appearance_map.items():
+    for ent in builder.entities:
+        spec = ent.get("appearance")
+        if spec is None:
+            continue
+        local_id = ent["local_id"]
         got = (out_by_id.get(local_to_actual.get(local_id, -1)) or {}).get("appearance") or {}
-        if abs(float(got.get("opacity", 100.0)) - float(spec["opacity"])) > 1e-6 or int(got.get("blend_mode", 6700)) != int(spec["blend_mode"]):
-            mismatches.append({"local_id": local_id, "want": [spec["opacity"], spec["blend_mode"]],
-                               "got": [got.get("opacity"), got.get("blend_mode")]})
+        differences = {key: {"want": expected, "got": got.get(key)}
+                       for key, expected in spec.items()
+                       if key not in ("color", "opacity") and got.get(key) != expected}
+        if abs(float(got.get("opacity", 100.0)) - float(spec["opacity"])) > opacity_tol:
+            differences["opacity"] = {"want": spec["opacity"], "got": got.get("opacity")}
+        if differences:
+            mismatches.append({"local_id": local_id, "fields": differences})
     semi = sum(1 for s in builder.appearance_map.values() if s["opacity"] < 100.0)
     if mismatches and strict_appearance:
         raise RuntimeError(f"appearance readback mismatch on {len(mismatches)} entities, e.g. {mismatches[:3]}")

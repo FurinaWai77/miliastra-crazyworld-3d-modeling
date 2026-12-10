@@ -42,7 +42,7 @@
 | `.blend` | Blender 工程，可以继续手动修改 |
 | `.request` | 场景数据，用于重新导出 |
 | `.gia` | 千星奇域模型文件，交付前在本机回读校验 |
-| `preview.html` | 成品场景的离线交互预览。较大的模型需要一并保留导出生成的 `.glb` |
+| `preview.html` | 成品场景的离线交互预览。若导出生成了 `.glb`，打开网页后按提示选择该文件 |
 
 ## 为什么用它
 
@@ -66,6 +66,7 @@
 - **基础图元建模**：用长方体、球体、圆柱等千星原生图元组合出自定义造型，也能与预制件混用。参见 [基础图形与装饰](references/primitive-building-and-dressing.md)、[场景提示词](references/primitive-scene-prompts.md) 和 [Blender 建模示例](references/getting-started.md#build-a-small-scene)。
 - **像素画**：根据文字描述或像素图，用原生图元逐格拼出平面图案，适合做图标、招牌和墙画。参见 [像素画流程](references/2d-primitive-art.md)。
 - **几何拟合**：根据一张参考图，用矩形、圆、椭圆等形状逐层逼近轮廓和色块，再转换成原生图元。参见 [几何拟合流程](references/2d-primitive-art.md#reproducible-bounded-geometric-fitting)。
+- **折叠纸雕**：分层拟合画面，再把背景、地面和竖立主体投影到对应平面，从指定角度复原画面。参见 [折叠纸雕流程](references/folded-painting.md)。
 - **检查与导出**：回读 `.gia` 中的物件、变换和外观字段，确认与场景数据一致。修改已有场景时，可在支持范围内保留原文件结构。参见 [GIA 导出说明](scripts/offline_gia/使用说明.md)。
 
 ## 环境要求
@@ -76,6 +77,7 @@
 | Python 3.10+ | 始终需要 | 导出和回读 `.gia`、搜索预制件 |
 | Blender 4.x / 5.x | 编辑 `.blend` 时 | 建模、测量预制件、渲染预览、几何检查 |
 | 千星素材目录与显示网格 | 使用官方预制件时 | 查找预制件、预览真实外形（使用本机已有文件） |
+| Pillow、NumPy、SciPy、g++ 或 clang++ | 使用折叠纸雕流程时 | 抠图补底、编译椭圆拟合器与拟合画面。按[绘画工作流](references/folded-painting.md)安装所需组件 |
 
 本仓库不含任何游戏模型、贴图、插件或账号数据。
 

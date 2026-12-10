@@ -4,7 +4,7 @@ description: >-
   Build, refine, audit, or export geometry and scene assets for Genshin Impact
   Miliastra Wonderland (千星奇域) using native prefabs or primitives, Blender,
   and .gia. Use this CrazyWorld (疯狂世界) skill for props, pixel or voxel art,
-  buildings, routes, scenic layouts, levels, visual reference matching, prefab
+  paintings, folded paper art, buildings, routes, scenic layouts, levels, architectural art direction, visual reference matching, prefab
   lookup, geometry diagnostics, and GIA export or readback.
   General Blender, Lua, and gameplay-node work belong to their own workflows.
 ---
@@ -24,9 +24,11 @@ Treat requests to reproduce a specific subject's appearance as reference matches
 | Find Miliastra prefabs | `python -B scripts/search_prefabs.py` and the [prefab cheatsheet](./references/prefab-cheatsheet.md) | Python and the prefab catalog. Add Blender and the display meshes to measure or render a prefab. |
 | Export or check a GIA from a `.request` or native components | [Offline GIA commands and compatibility](./scripts/offline_gia/使用说明.md) | Python and the supplied data. `--blend` also needs Blender and a compatible embedded scene snapshot. |
 | Build a hero prop (单件道具), vehicle, sculpture, or furniture | [Prop construction and worked spacecraft](./references/hero-props.md). For furniture and structural joins, use the [measured assembly recipes](./references/prefab-assemblies.md). | Blender for the editable model. Use native display meshes to check unfamiliar prefab shapes. |
+| Build or refine an enclosed interior, its palette or lighting | [Interior art direction](./references/interior-art-direction.md) and [shell, clearances and cutaways](./references/gameplay-and-interior-guide.md). | Save an interior player view during blockout. Check the focal subject and the surfaces carrying the palette in this view before repeating furniture or trim. |
 | Build a building, road, terrain, or gameplay space | [Minimal Blender build](./references/getting-started.md#build-a-small-scene), [scene craftsmanship](./references/scene-craftsmanship.md), and [geometry checks](./references/geometry-and-visual-qa.md). For outdoor circulation, use [roads and terrain](./references/roads-and-terrain.md). | Blender for the editable scene. Use the catalog and native display meshes for real prefab previews. |
 | Build or refine scenery, an overlook, or a photo spot | [Scenic composition](./references/scenic-composition.md) and [native prefab recipes](./references/scenic-prefab-recipes.md). | Use the intended player or photo camera. Use Blender and native display meshes to verify the fitted scene. |
 | Build or refine scenes and props from basic 3D shapes | [Primitive assemblies, variety, and dressing](./references/primitive-building-and-dressing.md). For a brief by scene type, use the [scene prompt library](./references/primitive-scene-prompts.md). | Check assembled silhouettes, detail placement, and the actual export count against the brief. |
+| Fit a painting with opaque ellipses, cut out subjects, build folded paper art, or refit to a lower piece budget | [Painting masks, fitting and folded projection](./references/folded-painting.md) | Fit the cleaned background and masked original subjects separately. Check their composite from the matched camera and physical contact from the side. |
 | Build native pixel, geometric, or voxel art | [2D primitive art](./references/2d-primitive-art.md) or `scripts/voxel_art.py` | Use Blender for geometry previews and editable `.blend` output. A completed native component list can export to GIA with Python alone. |
 
 Check the prerequisites for the selected route using [setup and Blender executable discovery](./references/getting-started.md). Run the matching smoke test when using a new backend or preparing a substantial build. Proceed with the work supported by available tools. Ask only when installation, an unavailable path, or a fallback materially changes the requested result. Identify any bounding-box proxies before relying on visual or placement checks.
@@ -35,6 +37,7 @@ Use the specified artifact types, limits, and export mode. For a one-line reques
 
 ## Build and refine
 
+- For building or streetscape art direction, palette revisions, and visual critique, use [architectural art direction](./references/building-art-direction.md). Define the focal feature, silhouette, material hierarchy, and street-level read from the reference before dressing. When refining an appearance, compare the affected view under fixed lighting and camera settings. See [building cases and a same-geometry color study](./references/building-art-cases.md) for worked examples.
 - **Default to 3D basic primitives for modern-city scenes.** Use native cuboids, cylinders, spheres, and prisms to build the architecture, street surfaces, and infrastructure. Follow explicit material choices and use suitable library assets for specific details when they improve the result. See the [modern-city archetype](./references/region-style-guides.md#7-universal-non-genshin-scene-archetypes).
 - For primitive-built work, vary the whole building or prop assembly before dressing. Repeat compatible structural parts, cluster details by use, and spend the object allowance on details visible from the intended viewpoints. [Primitive assemblies and dressing](./references/primitive-building-and-dressing.md)
 - **Use Miliastra asset-library models first for other styles.** Search the catalog with `scripts/search_prefabs.py` before choosing final geometry. Use basic primitives when explicitly requested or when available models fall short of the required shape, appearance, or fit. Keep suitable prefabs in a mixed build.

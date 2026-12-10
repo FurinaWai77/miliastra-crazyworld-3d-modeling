@@ -14,6 +14,8 @@ When the user requests a 表情包 or sticker without specifying another style, 
 - **Geometric mosaic**: compose the image from colored rectangles, circles/ellipses and triangles, or use a geometric-approximation tool as an intermediate design. Build broad background regions first, then visible details, prioritizing silhouette and focal features under the budget. Overlapping shapes need an intentional depth order; review edge intersections and the result from the intended viewing angle. Fitting software output is only a plan: it is not already a `.gia`.
 - **Hybrid**: pixel grid for small details and larger geometric regions for backgrounds where their styles fit. Distinguish visual quality from exact pixel reconstruction.
 
+For the bundled direction-guided ellipse fitter, foreground masks, reconstructed backgrounds, lower-budget refits, and fold-out placement, use [Painting masks, fitting and folded projection](./folded-painting.md).
+
 ## Reproducible bounded geometric fitting
 
 For a painting, inspect a real reference and crop away surrounding photograph/museum frame as requested. Fit the actual reference pixels at an appropriate available resolution; do not first reduce it to a coarse pixel grid unless that aesthetic is requested. Preserve the original aspect ratio and identify the source and any crop. Original-resolution fitting is an approximation, not a claim of exact painting or in-game fidelity.
