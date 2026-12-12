@@ -81,7 +81,7 @@
 | Python 3.10+ | 始终需要 | 导出和回读 `.gia`、搜索预制件 |
 | Blender 4.x / 5.x | 编辑 `.blend` 时 | 建模、测量预制件、渲染预览、几何检查 |
 | 千星素材目录与显示网格 | 使用官方预制件时 | 查找预制件、预览真实外形（使用本机已有文件） |
-| Pillow | 生成同机位对照图时 | 对照渲染清单，生成彩色、灰阶和同区局部图 |
+| Pillow | [低流量审图](references/geometry-and-visual-qa.md#low-traffic-review)或同机位对照时 | 在本地去重、生成审阅拼图或前后对照图，保留原图 |
 | Pillow、NumPy、SciPy、g++ 或 clang++ | 使用折叠纸雕流程时 | 抠图补底、编译椭圆拟合器与拟合画面。按[绘画工作流](references/folded-painting.md)安装所需组件 |
 
 本仓库不含任何游戏模型、贴图、插件或账号数据。

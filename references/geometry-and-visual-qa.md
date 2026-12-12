@@ -2,6 +2,35 @@
 
 Automated geometry probes and visual inspection are complementary **bug-discovery tools**. Passing a diagnostic probe never replaces visual inspection of multi-angle renders.
 
+## Low-traffic review
+
+把原始资料、完整结果和审阅记录留在本地。先用名称、尺寸、OCR、审计或遮挡数据定位问题。已在会话看过的图直接沿用观察记录。新图优先用下面的本地工具，需要 Pillow。未安装时使用现有缩略图或本地查看器，其他检查照常进行。
+
+1. 每个工程和审阅目的共用一个独立工作目录。读取 `render_manifest.json` 的文件顺序和哈希，或直接列出本地参考图路径。不要遍历整个资源库。
+
+   ```powershell
+   python -B scripts/review_views.py work/renders --out work/review
+   ```
+
+2. 先读 `pending`。大于零时只打开返回的 `sheet`，按 `files_in_order` 从左到右、从上到下查看。本轮最多 8 个不同画面合成一张不超过 768 × 960 的 JPEG。必要时再取一个重点局部。对照前后版本直接用[同机位对照](art-comparisons.md)，无需再发整套原图。调色、透明度、微小碰撞和像素画不能依据有损缩图定论。
+3. 实际看完这一页才记录。保持输入参数与顺序相同，将示例 ID 和结论换成当前结果。不能看图时保留待审状态。若某个细节仍待确认，把视图编号和问题记在笔记中。
+
+   ```powershell
+   python -B scripts/review_views.py work/renders --out work/review --record 0123456789abcdef --note "01–05 布局清楚，06 入口左柱挡住站牌，07 侧面可辨。待核 06 柱脚接缝"
+   ```
+
+4. 有剩余时重复第一条命令。后续阶段换输入目录，沿用同一个 `--out`。按文件 SHA-256 精确去重，改名不重看，重新编码可能再出现。零待审仅表示这些图已有缩图笔记，仍需查看未决项。视角、目标或判断标准变化时，按需另开审阅目录。只交接 `review_notes.json` 内相关的一两条记录及文件路径，勿复制历史图片或整段会话。
+
+**控制其他输出**　Blender 输出重定向到工作日志，先看退出码和简短摘要。失败时只截取相关错误及邻近几行。大型 JSON 在本地选字段，例如下面的 PowerShell 命令。保留原报告，缺项和截断按下节处理。
+
+```powershell
+$audit = Get-Content -Raw -Encoding UTF8 work/audit_report.json | ConvertFrom-Json
+$audit.coverage | ConvertTo-Json -Compress
+$audit.checks.composition.warnings | Group-Object code | Select-Object Name,Count
+```
+
+工具只写本地文件，没有上传动作。`local_sheet_bytes` 是本地拼图长度。统计流量时使用可观测的网络字节增量，排除继承的历史，不能用 token 数、日志或图片大小代替。客户端自动携带的历史内容和网络路由由客户端控制。
+
 ## 1. The Three Verification Tiers (`T1–T3`)
 
 Report the evidence from the stages applicable to the task.

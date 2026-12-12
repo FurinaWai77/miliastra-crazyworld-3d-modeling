@@ -154,4 +154,4 @@ For a macro scene, verify the layout, fitted architecture and detail in three pa
 - Compare the fitted and dressed scenes from the same key views. Confirm the first thing the player sees, the use each prop group communicates, how the areas join, and where the route and sightline stay open. Use `living_detail_ratio` to guide inspection and report the final entity count against the user's cap. [Decoration review](./decoration-review.md#review-each-key-view)
 - Run final full check:
   - `audit_scene.py --checks integrity,grounding,coplanar,clipping,composition` (resolve unexpected grounding and review composition warnings against the brief).
-  - `render_preview.py --lighting dusk` (or scene-appropriate mood) + inspect all standard PNGs + `vista_*.png` + `export_webgl_preview.py`.
+  - Run `render_preview.py --lighting dusk` or the scene-appropriate mood. Cover the standard and named views in [small review batches](geometry-and-visual-qa.md#low-traffic-review), reusing observations for unchanged images. Run `export_webgl_preview.py`.

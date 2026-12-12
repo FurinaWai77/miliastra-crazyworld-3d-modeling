@@ -38,6 +38,55 @@ class ArtToolsTests(unittest.TestCase):
         self.assertIn("frame", last["suggested_roles"])
         self.assertIsNone(last["measurement"])
 
+    @unittest.skipUnless(importlib.util.find_spec("PIL"), "Pillow required for review sheets")
+    def test_review_batches_need_notes_and_reuse_identical_files(self):
+        from PIL import Image
+
+        out = self.root / "review"
+        paths = [self.root / f"{i}.png" for i in range(10)]
+        for i, path in enumerate(paths):
+            Image.new("RGB", (500, 270), (i * 15, 100, 140)).save(path)
+        duplicate = self.root / "copy.png"
+        duplicate.write_bytes(paths[0].read_bytes())
+        cmd = [sys.executable, "-B", str(SCRIPTS / "review_views.py"), *map(str, paths),
+               str(duplicate), "--out", str(out)]
+        first = json.loads(subprocess.check_output(cmd))
+        self.assertEqual((first["images"], first["pending"]), (11, 10))
+        self.assertEqual(len(first["files_in_order"]), 8)
+        with Image.open(first["sheet"]) as sheet:
+            self.assertEqual(sheet.size, (768, 960))
+        self.assertFalse(Path(first["notes"]).exists())
+        self.assertEqual(first, json.loads(subprocess.check_output(cmd)))
+        for extra in (["--record", first["id"]], ["--record", "wrong", "--note", "seen"]):
+            self.assertNotEqual(subprocess.run(cmd + extra, capture_output=True).returncode, 0)
+        self.assertFalse(Path(first["notes"]).exists())
+        ack = ["--record", first["id"], "--note", "Inspect the right edge of 04 at full size"]
+        result = json.loads(subprocess.check_output(cmd + ack))
+        self.assertEqual(result["pending"], 2)
+        self.assertEqual(json.loads(subprocess.check_output(cmd))["files_in_order"], ["8.png", "9.png"])
+        self.assertEqual(json.loads(Path(first["notes"]).read_bytes())[0]["note"], ack[-1])
+        reuse = [sys.executable, "-B", str(SCRIPTS / "review_views.py"), str(duplicate), "--out", str(out)]
+        self.assertNotIn("sheet", json.loads(subprocess.check_output(reuse)))
+        self.assertEqual(duplicate.read_bytes(), paths[0].read_bytes())
+
+    @unittest.skipUnless(importlib.util.find_spec("PIL"), "Pillow required for review sheets")
+    def test_review_rejects_changed_manifest_image_and_stale_sheet(self):
+        from PIL import Image
+        from review_views import review
+
+        out = self.root / "review"
+        path = self.root / "gate.png"
+        Image.new("RGBA", (60, 90), "red").save(path)
+        entry = {"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+        (self.root / "render_manifest.json").write_text(json.dumps({"views": [entry]}), encoding="utf-8")
+        first = review([self.root], out)
+        Image.new("RGBA", (60, 90), "blue").save(path)
+        with self.assertRaisesRegex(ValueError, "no longer matches"):
+            review([self.root], out)
+        with self.assertRaisesRegex(ValueError, "pending sheet"):
+            review([path], out, first["id"], "Old observation")
+        self.assertNotEqual(first["id"], review([path], out)["id"])
+
     @unittest.skipUnless(importlib.util.find_spec("PIL"), "Pillow required for comparison sheets")
     def test_comparison_checks_framing_light_and_file_identity(self):
         from PIL import Image
