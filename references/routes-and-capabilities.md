@@ -7,7 +7,7 @@ Choose the requested operation and artifact first, then choose the modeling appr
 | Operation | Required capabilities | Optional evidence or outputs |
 |---|---|---|
 | Plan a build or draft primitive components | A text assistant and [the supplied example](../examples/no-install/bench.json) | Follow [first run](getting-started.md#first-run) to choose a runtime for actual export. |
-| Search the local Miliastra prefab catalog | Python and `official_prefab_blender_library.json` | Blender plus native display meshes for measured bounds or previews |
+| Search the local Miliastra prefab catalog | Python and [Yuanxing or XingGou](getting-started.md#asset-libraries) | Blender plus the selected library's meshes for measured bounds or previews |
 | Export or compare a `.gia` using `.request` or native components | Python and [the matching input for the selected backend](../scripts/offline_gia/使用说明.md) | Blender if the source is `.blend` or the user wants previews |
 | Make pixel art, a geometric mosaic, or voxels | [Native component mapping](./2d-primitive-art.md) or `scripts/voxel_art.py` | Blender for editable scenes or rendered previews. Python alone can export a prepared component list. |
 | Build a prop, interior, level, or town | Blender and `scene_builder.py`. Add the official catalog and native display meshes when using prefabs. | Choose a GIA backend when the result needs export. Choose views and audit checks that answer the brief. |
@@ -15,6 +15,8 @@ Choose the requested operation and artifact first, then choose the modeling appr
 | Update an existing `.gia` while preserving its structure | Matched baseline GIA, reference request, and readback report. Use Blender when extracting edits from `.blend`. | Verify the scope of supported edits in the [offline GIA guide](../scripts/offline_gia/使用说明.md). |
 
 ## Build with native geometry
+
+When a choice is needed, explain [the two libraries](getting-started.md#asset-libraries) before asking. Prefer Yuanxing for wider ID coverage and optional add-on support. XingGou uses the full ZIP's GLBs and default integer bindings only. Select it explicitly with `MILIASTRA_ASSET_LIBRARY_ROOT` before measuring and building. Use `--backend native --refresh` with a separate bounds file for each library and `use_plugin=False`.
 
 Default to native 3D basic primitives for modern-city scenes. For other styles, start with the Miliastra asset library for props, structures, surfaces, and dressing. Use the [prefab cheatsheet](./prefab-cheatsheet.md) to find candidates and check their pivots. Inspect the important candidates in the intended view before deciding which parts need basic primitives to achieve the requested shape, appearance, or fit. Follow the brief when it specifies geometry, including pixel art or voxel builds that call for primitives. Temporary blockout masses can use primitives.
 

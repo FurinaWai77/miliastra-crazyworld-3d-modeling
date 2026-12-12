@@ -33,9 +33,11 @@ CLASSIC_CAP = 200
 def ensure_miliastra_loaded(host_dir: str | None = None, library_dir: str | None = None):
     """Discover, import, and register miliastra_ugc inside headless Blender."""
     import bpy
-    from doctor import find_miliastra_assets
+    from doctor import XINGGOU_CATALOG, catalog_path, find_miliastra_assets
 
     lib_root, detected_host = find_miliastra_assets(library_dir, host_dir)
+    if lib_root and catalog_path(lib_root).name == XINGGOU_CATALOG:
+        raise ValueError("XingGou requires use_plugin=False and the native measurement backend.")
     if lib_root:
         os.environ["MILIASTRA_ASSET_LIBRARY_ROOT"] = str(lib_root)
     if detected_host and str(detected_host) not in sys.path:
@@ -113,19 +115,26 @@ def pivot_kind(lo_z: float, hi_z: float, tol: float = 0.06) -> str:
 class BoundsDB:
     def __init__(self, measured_path: str | Path | None = None, library_dir: str | None = None):
         self.entries: dict[int, dict[str, Any]] = {}
+        self.names = {}
+        self.xinggou = False
         self._load_catalog(library_dir)
-        self._overlay(_SEED_PATH, "seed")
+        if not self.xinggou:
+            self._overlay(_SEED_PATH, "seed")
         path = measured_path or os.environ.get("MILIASTRA_BOUNDS")
         if path:
             self._overlay(Path(path), "measured")
 
     def _load_catalog(self, library_dir):
         try:
-            from doctor import find_miliastra_assets
+            from doctor import XINGGOU_CATALOG, catalog_path, find_miliastra_assets, read_prefabs
 
             lib_root, _host = find_miliastra_assets(library_dir, None)
-            cat = Path(lib_root) / "official_prefab_blender_library.json"
-            for e in json.loads(cat.read_text(encoding="utf-8"))["prefabs"]:
+            if not lib_root:
+                return
+            cat = catalog_path(lib_root)
+            self.xinggou = cat.name == XINGGOU_CATALOG
+            for e in read_prefabs(cat):
+                self.names[int(e["prefab_id"])] = e.get("name", "")
                 b = (e.get("display") or {}).get("bounds") or {}
                 if b.get("min") and b.get("max"):
                     self.entries[int(e["prefab_id"])] = {
@@ -888,8 +897,8 @@ def build_and_save(
 ) -> dict[str, Any]:
     """Build `.blend` + `.request` (+ optional `.gia`).
 
-    Defaults to `use_plugin=False` (pure Blender + embedded snapshot + `.gia`,
-    loading zero plugins). Native previews use locally installed asset data when available;
+    Defaults to `use_plugin=False` (Blender + embedded snapshot + `.gia`, no miliastra_ugc).
+    XingGou previews use Blender's glTF importer. Native previews use local assets when available;
     missing previews fall back to bounding boxes. `native_preview=False` disables them.
     Pass `use_plugin=True` only for explicit `miliastra_ugc` RNA compatibility.
     Final deliverables must not contain
@@ -940,6 +949,11 @@ def build_and_save(
             if library_root:
                 from offline_asset_preview import NativeAssetPreview
                 native_loader = NativeAssetPreview(library_root)
+                if native_loader.xinggou:
+                    unknown = [pid for pid in native_ids if str(pid) not in native_loader.entries]
+                    if unknown:
+                        raise ValueError(f"No default XingGou template binding for {unknown[:8]}. "
+                                         "Choose a bound model or verify these IDs in the Yuanxing library.")
                 native_errors = native_loader.prepare(native_ids, strict=False)
                 if native_errors:
                     details = "; ".join(f"{key}: {value}" for key, value in list(native_errors.items())[:3])

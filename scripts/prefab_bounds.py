@@ -7,7 +7,7 @@
 
 Output {prefab_id: {name, lo, hi, size, pivot, measurement_backend}} is merged into --out. Keep ONE file per scene
 (parallel Blender builds must not share a cache); scene_builder reads it via bounds_path= / MILIASTRA_BOUNDS.
-Already-measured ids (this file or data/measured_bounds_seed.json) are skipped unless --refresh.
+Already-measured ids are skipped unless --refresh. XingGou does not use the Yuanxing seed.
 """
 from __future__ import annotations
 
@@ -37,13 +37,13 @@ def parse_args():
     ap.add_argument("--out", required=True, help="Per-scene bounds JSON (merged atomically)")
     ap.add_argument("--refresh", action="store_true", help="Re-measure ids that already have measured bounds")
     ap.add_argument("--backend", choices=("native", "plugin"), default="native", help="Use native preview meshes (default) or calibrate via the installed add-on")
-    ap.add_argument("--library", help="Official asset library root")
+    ap.add_argument("--library", help="Yuanxing or XingGou asset library root")
     ap.add_argument("--host-dir", help="Optional resources/host directory for --backend plugin")
     ap.add_argument("--max", type=int, default=400, help="Safety cap on ids per run")
     return ap.parse_args(argv)
 
 
-def collect_ids(args) -> list[int]:
+def collect_ids(args, catalog) -> list[int]:
     ids: list[int] = [int(x) for x in args.ids.replace(" ", "").split(",") if x]
     if args.ids_file:
         text = Path(args.ids_file).read_text(encoding="utf-8")
@@ -54,8 +54,8 @@ def collect_ids(args) -> list[int]:
     if args.query:
         q = args.query.lower()
         n = 0
-        for pid, e in BoundsDB(library_dir=args.library).entries.items():
-            if q in str(pid) or q in e.get("name", "").lower():
+        for pid, name in catalog.names.items():
+            if q in str(pid) or q in name.lower():
                 ids.append(pid)
                 n += 1
                 if n >= args.limit:
@@ -66,9 +66,10 @@ def collect_ids(args) -> list[int]:
 def main():
     args = parse_args()
     out_path = Path(args.out).resolve()
-    ids = collect_ids(args)
+    catalog = BoundsDB(library_dir=args.library)
+    ids = collect_ids(args, catalog)
     known: dict = {}
-    for p in (_SEED_PATH, out_path):
+    for p in ([out_path] if catalog.xinggou else [_SEED_PATH, out_path]):
         if p.is_file():
             known.update(json.loads(p.read_text(encoding="utf-8")))
     if not args.refresh:
@@ -87,7 +88,6 @@ def main():
     bpy.context.view_layer.update()
 
     verts = entity_vertices()
-    catalog = BoundsDB(library_dir=args.library).entries
     measured: dict[str, dict] = {}
     for pid, owner in owners.items():
         v = verts.get(owner)
@@ -96,9 +96,9 @@ def main():
             continue
         lo, hi = bounds_of(v)
         lo, hi = [round(x, 4) for x in lo], [round(x, 4) for x in hi]
-        measured[str(pid)] = {"name": catalog.get(pid, {}).get("name", ""), "lo": lo, "hi": hi,
+        measured[str(pid)] = {"name": catalog.names.get(pid, ""), "lo": lo, "hi": hi,
                               "size": [round(hi[k] - lo[k], 4) for k in range(3)], "pivot": pivot_kind(lo[2], hi[2]),
-                              "measurement_backend": args.backend}
+                              "measurement_backend": "xinggou_glb" if catalog.xinggou else args.backend}
 
     merged = json.loads(out_path.read_text(encoding="utf-8")) if out_path.is_file() else {}
     merged.update(measured)

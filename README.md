@@ -48,6 +48,15 @@
 
 [免安装长凳示例](examples/no-install/bench.json) · [首次使用与缺依赖处理](references/getting-started.md#first-run)
 
+**要用游戏里的建筑、树木和道具？** 已有素材库就告诉 AI 所在目录。新用户可选下面任一种，基础图元可以跳过。
+
+| 素材库 | 如何获取 | 适合什么情况 |
+|---|---|---|
+| [渊星工具箱](https://ugc.seadp.cn/download)（优先） | 按提示登录，找到「千星奇域 UGC 工具」，确认权益并准备 Blender 创作环境 | 要找特定预制件，或需要插件功能。实测版本含 2,950 个预制件 ID |
+| [星构 v0.4.0 完整版](https://github.com/Crazyfourrrrrrrrrrr/XingGou/releases/tag/v0.4.0)（备选） | 下载约 1.51 GB 的 `XingGou-0.4.0-full.zip` 并解压，指定 `XingGou` 目录，无需渊星账号 | 适合使用已有 GLB 素材。2,996 个独立模型中，本技能使用默认绑定游戏 ID 的 2,367 个 |
+
+两套库任选其一。查名称和编号用 Python 3.10+，在本技能中测量和预览模型还需 Blender 4.x / 5.x。[选择、安装和验证素材库](references/getting-started.md#asset-libraries)
+
 生成和验证文件需要能执行命令的助手或本地终端。完整三维场景默认交付以下文件。
 
 | 文件 | 说明 |
@@ -93,11 +102,12 @@
 | 能阅读技能文本的助手 | 构思、配色、拆件或编写图元清单 | 无需安装额外软件，未运行时交付可保存的文本 |
 | Python 3.10+ | 导出、回读或搜索时 | 从清单生成 `.gia` 只需标准库和完整技能文件，不用 pip |
 | Blender 4.x / 5.x | 编辑 `.blend` 时 | 建模、测量预制件、渲染预览、几何检查 |
-| 千星素材目录与显示网格 | 仅在查库、测量和预览对应预制件时 | 查库需要索引，预览真实外形还要对应网格。基础图元不依赖素材库 |
+| [渊星或星构素材库](references/getting-started.md#asset-libraries) | 查官方预制件、测量或预览时 | 渊星使用索引、网格和配套贴图。星构使用 `inventory.json` 与内嵌贴图的 GLB |
+| `miliastra_ugc` 插件 | 仅在显式选用插件模式时 | 默认的原生网格预览、基础图元建模和离线导出均可不启用插件 |
 | Pillow | [低流量审图](references/geometry-and-visual-qa.md#low-traffic-review)或同机位对照时 | 在本地去重、生成审阅拼图或前后对照图，保留原图 |
 | Pillow、NumPy、SciPy、g++ 或 clang++ | 使用折叠纸雕流程时 | 抠图补底、编译椭圆拟合器与拟合画面。按[绘画工作流](references/folded-painting.md)安装所需组件 |
 
-**找不到 `official_prefab_blender_library.json`？** 这是外部素材索引，安装 Blender 或解压 Skill 不会生成它。已有渊星工具箱的 Blender 素材库时，传入实际安装位置。暂时没有素材库仍可做基础图元、导出和回读。[查看路径示例与排查步骤](references/getting-started.md#first-run)
+**找不到 `official_prefab_blender_library.json`？** 这是渊星素材索引，安装 Blender 或解压 Skill 不会生成它。星构用户指定包含 `inventory.json` 的目录即可。没有素材库仍可做基础图元、导出和回读。[查看获取方式、路径示例与排查步骤](references/getting-started.md#asset-libraries)
 
 本仓库不含任何游戏模型、贴图、插件或账号数据。不要只复制 `SKILL.md`，离线导出依赖同目录的脚本和模板。
 

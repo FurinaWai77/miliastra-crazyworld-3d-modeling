@@ -39,10 +39,84 @@ class ColdStartTests(unittest.TestCase):
             rejected = subprocess.run(cmd + missing, env=env, capture_output=True)
             self.assertEqual(rejected.returncode, 2)
             self.assertIn(b"not bundled", rejected.stderr)
+            self.assertIn(b"ugc.seadp.cn/download", rejected.stderr)
+            self.assertIn(b"XingGou", rejected.stderr)
             report = json.loads(subprocess.check_output(check + missing, env=env))
             self.assertEqual(report["prefab_catalog"]["status"], "missing")
             self.assertNotIn("prefab-search", report["available_routes"])
             self.assertIn("static-gia", report["available_routes"])
+
+    def test_xinggou_full_library_filters_local_ids_and_aliases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "星构 便携版"
+            lib = root / "library"
+            lib.mkdir(parents=True)
+            template = dict(internal_name="tree", name="竹子", glb="assets/tree.glb", group="自然")
+            catalog = lib / "inventory.json"
+            rows = [dict(template, id="1001", internal_name="unbound"), dict(template, id=20002184),
+                    dict(template, id=777), dict(template, id=888, internal_name="empty", glb=None)]
+            catalog.write_text(json.dumps(rows), encoding="utf-8")
+            stats = {"assets": [dict(internal_name="tree", dimensions_in_blender=[1, 2, 3])]}
+            (lib / "master-verification.json").write_text(json.dumps(stats), encoding="utf-8")
+            env = dict(os.environ, PYTHONIOENCODING="utf-8", MILIASTRA_ASSET_LIBRARY_ROOT=str(root))
+            cmd = [sys.executable, "-B", str(SCRIPTS / "search_prefabs.py"), "--json"]
+            for arg in ([], ["--library", str(lib)], ["--catalog", str(catalog)]):
+                result = json.loads(subprocess.check_output(cmd + arg, env=env))
+                self.assertEqual(result["total_matches"], 1)
+                hit = result["results"][0]
+                self.assertEqual(hit["prefab_id"], 20002184)
+                self.assertEqual(hit["size_xyz"], [1, 2, 3])
+                self.assertFalse(hit["mesh_file_present"])
+            check = [sys.executable, "-B", str(SCRIPTS / "doctor.py"), "--json", "--skip-blender-probe"]
+            report = json.loads(subprocess.check_output(check, env=env))
+            self.assertEqual(report["prefab_catalog"]["provider"], "xinggou")
+            self.assertEqual(report["native_meshes"]["status"], "missing")
+            self.assertIn("prefab-search", report["available_routes"])
+            self.assertNotIn("blender-ugc-prefab", report["available_routes"])
+            catalog.write_text(json.dumps(rows[:1]), encoding="utf-8")
+            rejected = subprocess.run(cmd, env=env, capture_output=True)
+            self.assertEqual(rejected.returncode, 2)
+            self.assertIn(b"integer game template IDs", rejected.stderr)
+
+    def test_xinggou_import_pivot_and_export(self):
+        blender = find_blender()
+        if not blender or probe_blender_version(blender)[0] != "verified":
+            self.skipTest("Requires Blender 4.x/5.x")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "inventory.json").write_text(json.dumps([
+                dict(id=20002184, internal_name="sample", name="Sample", glb="sample.glb")
+            ]), encoding="utf-8")
+            script = root / "fixture.py"
+            script.write_text("""
+import bpy, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[-1])
+from scene_builder import MiliastraSceneBuilder, build_and_save
+from bl_eval import bounds_of, entity_vertices
+root = Path(__file__).parent
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.mesh.primitive_cube_add(location=(-2, -3, 1))
+bpy.ops.export_scene.gltf(filepath=str(root / 'sample.glb'), export_format='GLB')
+bpy.ops.wm.read_factory_settings(use_empty=True)
+b = MiliastraSceneBuilder('fixture')
+for x in (0, 10):
+    b.add_entity('prop', 20002184, 'sample', x, 0, 0, 1, 1, 1)
+result = build_and_save(b, blend_path=root/'scene.blend', request_path=root/'scene.request',
+                        gia_path=root/'scene.gia')
+assert result['native_asset_entities'] == 2 and result['gia_verified']
+bpy.ops.wm.open_mainfile(filepath=str(root / 'scene.blend'))
+assert len(bpy.context.scene.objects) == 2
+vertices = entity_vertices()
+assert len(vertices) == 2
+print('MINIMA=' + str(sorted(tuple(round(c, 3) for c in bounds_of(v)[0]) for v in vertices.values())))
+""", encoding="utf-8")
+            result = subprocess.run(
+                [blender, "--factory-startup", "--background", "--disable-autoexec", "--python-exit-code", "1",
+                 "--python", str(script), "--", str(SCRIPTS)], timeout=90, capture_output=True,
+                env=dict(os.environ, MILIASTRA_ASSET_LIBRARY_ROOT=tmp))
+            self.assertEqual(result.returncode, 0, (result.stdout + result.stderr)[-1500:])
+            self.assertIn(b"MINIMA=[(1.0, 2.0, 0.0), (11.0, 2.0, 0.0)]", result.stdout)
 
     def test_default_layout_and_unusable_catalog(self):
         with tempfile.TemporaryDirectory() as tmp:

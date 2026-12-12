@@ -45,6 +45,14 @@ def find_blender(explicit: str | None = None) -> str | None:
 
 
 CATALOG_NAME = "official_prefab_blender_library.json"
+XINGGOU_CATALOG = "inventory.json"
+
+
+def catalog_path(root):
+    root = Path(root)
+    if (root / CATALOG_NAME).is_file():
+        return root / CATALOG_NAME
+    return root / XINGGOU_CATALOG
 
 
 def default_asset_roots():
@@ -100,10 +108,12 @@ def find_miliastra_assets(explicit_lib: str | None = None, explicit_host: str | 
     library = None
     if requested:
         path = Path(requested).expanduser()
-        if path.is_file() and path.name.lower() == CATALOG_NAME.lower():
+        if path.is_file() and path.name.lower() in (CATALOG_NAME, XINGGOU_CATALOG):
             library = path.parent
-        elif (path / CATALOG_NAME).is_file():
+        elif catalog_path(path).is_file():
             library = path
+        elif (path / "library" / XINGGOU_CATALOG).is_file():
+            library = path / "library"
         roots = [path]
     else:
         roots = default_asset_roots()
@@ -117,7 +127,9 @@ def find_miliastra_assets(explicit_lib: str | None = None, explicit_host: str | 
             if not host and (build / "resources/host/miliastra_ugc").is_dir():
                 host = build / "resources/host"
 
-    if library and not requested_host:
+    if library and catalog_path(library).name == XINGGOU_CATALOG:
+        host = None
+    elif library and not requested_host:
         host = library.parent.parent.parent / "resources/host"
     lib_root = str(library.resolve()) if library else None
     host_root = str(host.resolve()) if host and (host / "miliastra_ugc").is_dir() else None
@@ -127,14 +139,50 @@ def find_miliastra_assets(explicit_lib: str | None = None, explicit_host: str | 
 def catalog_help(path=None):
     requested = path or os.environ.get("MILIASTRA_ASSET_LIBRARY_ROOT")
     where = f"at {requested}" if requested else "in known YuanxingTools locations"
-    return (f"{CATALOG_NAME} not found {where}. This external catalog is not bundled with the skill. "
-            "Pass --library with the catalog file, its parent folder or the YuanxingTools installation, "
-            "or set MILIASTRA_ASSET_LIBRARY_ROOT. If absent, prepare the Blender asset library first. "
+    return (f"No {CATALOG_NAME} or XingGou library/{XINGGOU_CATALOG} found {where}. "
+            "The external library is not bundled with the skill. "
+            "Use --library or MILIASTRA_ASSET_LIBRARY_ROOT for an existing catalog or installation. "
+            "For prefab work, offer Yuanxing Toolbox (https://ugc.seadp.cn/download, Blender Tools, "
+            "account entitlement required) or XingGou full ZIP (https://github.com/Crazyfourrrrrrrrrrr/XingGou/releases, "
+            "v0.4.0 about 1.51 GB, library/inventory.json, bound GLBs only). "
+            "Explain the choices in references/getting-started.md#asset-libraries before downloading. "
             "Primitive builds and offline GIA export do not require it.")
+
+
+def xinggou_prefabs(path, rows):
+    """Follow XingGou's first integer template per internal model, ignoring local string IDs."""
+    if not isinstance(rows, list):
+        raise ValueError("Expected the inventory.json array from the XingGou full ZIP.")
+    master = path.with_name("master-verification.json")
+    sizes = {}
+    if master.is_file():
+        data = json.loads(master.read_bytes())
+        for stat in data["assets"]:
+            size = stat.get("dimensions_in_blender")
+            if isinstance(size, list) and len(size) == 3:
+                sizes[stat["internal_name"]] = [float(v) for v in size]
+    models = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("Invalid XingGou inventory entry.")
+        pid, name, glb = row.get("id"), row.get("internal_name"), row.get("glb")
+        if type(pid) is not int or pid <= 0 or not glb or not name or name in models:
+            continue
+        if not isinstance(glb, str) or Path(glb).suffix.lower() != ".glb":
+            raise ValueError(f"Invalid GLB path for template {pid}")
+        models[name] = {
+            "prefab_id": pid, "name": row.get("name", ""), "category": row.get("group", ""), "tags": [name],
+            "display": {"file": glb, "root_name": name, "precision": "xinggou_glb", "size_xyz": sizes.get(name)},
+        }
+    if not models:
+        raise ValueError("No GLBs with integer game template IDs in XingGou inventory.json. Local IDs are preview-only.")
+    return list(models.values())
 
 
 def read_prefabs(path: Path):
     data = json.loads(path.read_bytes())
+    if path.name.lower() == XINGGOU_CATALOG:
+        return xinggou_prefabs(path, data)
     prefabs = data.get("prefabs") if isinstance(data, dict) else None
     if not isinstance(prefabs, list) or not prefabs:
         raise ValueError("Expected a non-empty 'prefabs' list. Check library preparation and the selected file.")
@@ -276,7 +324,7 @@ def probe_local_gia_exporter() -> dict:
 def main():
     ap = argparse.ArgumentParser(description="Read-only environment probe for Miliastra 3D modeling.")
     ap.add_argument("--blender", help="Explicit path to Blender executable")
-    ap.add_argument("--library", help="Catalog file, containing library directory or YuanxingTools installation")
+    ap.add_argument("--library", help="Catalog file, library directory or YuanxingTools / XingGou root")
     ap.add_argument("--host-dir", help="Explicit path to resources/host containing miliastra_ugc")
     ap.add_argument("--skip-blender-probe", action="store_true", help="Check files only for native previews and the optional add-on")
     ap.add_argument("--json", action="store_true", help="Emit JSON output")
@@ -313,11 +361,14 @@ def main():
             if (Path(__file__).resolve().parent / "offline_gia" / "offline_blend_extract.py").is_file():
                 report["available_routes"].append("blender-plugin-free-extract")
 
+    xinggou = False
     if lib_root:
-        cat_path = Path(lib_root) / CATALOG_NAME
+        cat_path = catalog_path(lib_root)
+        xinggou = cat_path.name == XINGGOU_CATALOG
         try:
             prefabs = read_prefabs(cat_path)
             report["prefab_catalog"] = {
+                "provider": "xinggou" if xinggou else "yuanxing",
                 "status": "loadable",
                 "library_root": lib_root,
                 "catalog_json": str(cat_path),
@@ -332,7 +383,9 @@ def main():
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
             report["prefab_catalog"] = {"status": "found", "library_root": lib_root, "prefab_count": None, "error": str(exc)}
 
-    if blender_bin and report["blender"]["status"] == "verified" and not args.skip_blender_probe:
+    if xinggou:
+        report["miliastra_ugc"]["status"] = "not_applicable"
+    elif blender_bin and report["blender"]["status"] == "verified" and not args.skip_blender_probe:
         probe = probe_miliastra_in_blender(blender_bin, lib_root, host_root)
         report["miliastra_ugc"]["status"] = probe["status"]
         report["miliastra_ugc"]["details"] = probe["details"]
@@ -360,10 +413,12 @@ def main():
     else:
         meshes = report["native_meshes"]
         if meshes["status"] == "missing" or meshes["present_files"] < meshes["referenced_files"]:
-            report["next_steps"].append("Sync the missing official display mesh files for native prefab previews.")
+            report["next_steps"].append(
+                "Extract the XingGou full ZIP with the original library/assets paths for GLB previews."
+                if xinggou else "Sync geometry files in Yuanxing Toolbox > Blender Tools for native prefab previews.")
         if meshes["error"]:
             report["next_steps"].append("Inspect the native mesh sample error and verify the assets for the prefabs used in your scene.")
-    if not args.skip_blender_probe and report["miliastra_ugc"]["status"] != "loadable":
+    if not xinggou and not args.skip_blender_probe and report["miliastra_ugc"]["status"] != "loadable":
         report["next_steps"].append("Only the optional use_plugin=True RNA workflow needs miliastra_ugc. Native preview uses the local asset library directly.")
     elif report["miliastra_ugc"]["status"] == "loadable" and not (report["miliastra_ugc"]["details"] or {}).get("payload_api_present"):
         report["next_steps"].append("Check the add-on version if you need the optional RNA export workflow.")
@@ -379,7 +434,7 @@ def main():
     print(f"Python         : [{report['python']['status']}] {report['python']['version']}")
     print(f"Blender        : [{report['blender']['status']}] {report['blender']['version'] or ''} ({report['blender']['path'] or 'not found'})")
     cat = report["prefab_catalog"]
-    print(f"Prefab Catalog : [{cat['status']}] source={cat['source']} count={cat.get('prefab_count')} ({cat.get('library_root') or 'not found'})")
+    print(f"Prefab Catalog : [{cat['status']}] provider={cat.get('provider', '-')} source={cat['source']} count={cat.get('prefab_count')} ({cat.get('library_root') or 'not found'})")
     if cat.get("error"):
         print(f"  catalog_err  : {cat['error']}")
     meshes = report["native_meshes"]

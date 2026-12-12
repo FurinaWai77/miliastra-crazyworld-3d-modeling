@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from doctor import CATALOG_NAME, catalog_help, find_miliastra_assets, read_prefabs
+from doctor import catalog_path, catalog_help, find_miliastra_assets, read_prefabs
 
 
 def positive_int(value: str) -> int:
@@ -21,6 +21,8 @@ def positive_int(value: str) -> int:
 
 def parse_bounds(entry: dict):
     disp = entry.get("display") or {}
+    if disp.get("size_xyz"):
+        return {"size": [round(v, 3) for v in disp["size_xyz"]]}, "xinggou_dimensions"
     b = disp.get("bounds")
     if not isinstance(b, dict) or "min" not in b or "max" not in b:
         return None, "unknown"
@@ -64,8 +66,8 @@ ART_ROLES = {
 
 def main():
     ap = argparse.ArgumentParser(description="Search official Miliastra prefab catalog.")
-    ap.add_argument("--catalog", help="Direct path to official_prefab_blender_library.json")
-    ap.add_argument("--library", help="Catalog file, containing library directory or YuanxingTools installation")
+    ap.add_argument("--catalog", help="Direct path to official_prefab_blender_library.json or XingGou inventory.json")
+    ap.add_argument("--library", help="Catalog file, library directory or YuanxingTools / XingGou root")
     ap.add_argument("--query", "-q", default="", help="Case-insensitive keyword matched against name, category, tags, or ID")
     ap.add_argument("--role", choices=sorted(ROLE_KEYWORDS), help="Functional role preset (wall|floor|roof|pillar|stair|door|window|tree|rock|water|light|furniture)")
     ap.add_argument("--id", type=int, help="Exact prefab_id lookup")
@@ -84,7 +86,7 @@ def main():
     if not cat_path:
         lib_root, _ = find_miliastra_assets(args.library, None)
         if lib_root:
-            cat_path = Path(lib_root) / CATALOG_NAME
+            cat_path = catalog_path(lib_root)
 
     if not cat_path or not cat_path.is_file():
         print("ERROR:", catalog_help(args.catalog or args.library), file=sys.stderr)
@@ -92,7 +94,7 @@ def main():
 
     try:
         prefabs = read_prefabs(cat_path)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
         print(f"ERROR: Failed to parse prefab catalog '{cat_path}': {exc}", file=sys.stderr)
         sys.exit(2)
 

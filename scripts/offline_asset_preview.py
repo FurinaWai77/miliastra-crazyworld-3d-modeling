@@ -5,10 +5,12 @@ game assets and does not alter the library. The displayed geometry is the
 library's preview geometry, not a guarantee of in-game appearance/collision.
 """
 from collections import defaultdict
-import json
 from pathlib import Path
 
 import bpy
+from mathutils import Matrix
+
+from doctor import XINGGOU_CATALOG, catalog_path, read_prefabs
 
 
 class NativeAssetPreview:
@@ -16,11 +18,9 @@ class NativeAssetPreview:
 
     def __init__(self, library_root):
         self.root = Path(library_root).expanduser().resolve()
-        catalog_path = self.root / 'official_prefab_blender_library.json'
-        if not catalog_path.is_file():
-            raise FileNotFoundError(f'Native preview catalog not found: {catalog_path}')
-        catalog = json.loads(catalog_path.read_bytes())
-        self.entries = {str(item['prefab_id']): item for item in catalog['prefabs']}
+        catalog = catalog_path(self.root)
+        self.xinggou = catalog.name == XINGGOU_CATALOG
+        self.entries = {str(item['prefab_id']): item for item in read_prefabs(catalog)}
         self.collections = {}
         self.details = {}
 
@@ -46,6 +46,13 @@ class NativeAssetPreview:
             grouped[source_path].append((prefab_id, item))
 
         for source_path, items in grouped.items():
+            if self.xinggou:
+                for prefab_id, item in items:
+                    try:
+                        self._import_xinggou(source_path, prefab_id, item)
+                    except (OSError, RuntimeError, ValueError, AttributeError) as exc:
+                        errors[prefab_id] = f'GLB import failed: {exc}'
+                continue
             selected = []
             try:
                 with bpy.data.libraries.load(str(source_path), link=False) as (source, target):
@@ -87,6 +94,40 @@ class NativeAssetPreview:
         if strict and errors:
             raise ValueError('Native preview unavailable: ' + '; '.join(f'{key}: {value}' for key, value in errors.items()))
         return errors
+
+    def _import_xinggou(self, source_path, prefab_id, item):
+        before = set(bpy.data.objects)
+        prior_collections = set(bpy.data.collections)
+        try:
+            result = bpy.ops.import_scene.gltf(filepath=str(source_path), import_pack_images=True)
+            objects = set(bpy.data.objects) - before
+            if 'FINISHED' not in result or not any(o.type == 'MESH' for o in objects):
+                raise ValueError('No mesh imported. Check the Blender glTF importer and the selected full ZIP.')
+            # XingGou stores (-X,Y,Z). Blender's glTF importer gives (-X,-Z,Y);
+            # the scene builder expects (X,Z,Y). Water retains a sample translation.
+            correction = Matrix.Diagonal((-1.0, -1.0, 1.0, 1.0))
+            correction[0][3] = {10005106: 8.71, 10005107: 8.71, 10005108: 14.239}.get(int(prefab_id), 0)
+            collection = bpy.data.collections.new(f'XingGou_{prefab_id}')
+            for obj in objects:
+                if obj.parent is None:
+                    obj.matrix_basis = correction @ obj.matrix_basis
+                collection.objects.link(obj)
+                for user in list(obj.users_collection):
+                    if user != collection:
+                        user.objects.unlink(obj)
+            images = self._bind_images(collection, prefab_id)
+            self.collections[prefab_id] = collection
+            self.details[prefab_id] = {
+                'prefab_id': prefab_id, 'name': item['name'], 'source_file': str(source_path),
+                'precision': 'xinggou_glb', 'image_count': images,
+            }
+        finally:
+            if prefab_id not in self.collections:
+                for obj in set(bpy.data.objects) - before:
+                    bpy.data.objects.remove(obj, do_unlink=True)
+            for created in set(bpy.data.collections) - prior_collections:
+                if created != self.collections.get(prefab_id):
+                    bpy.data.collections.remove(created)
 
     def attach(self, obj, prefab_id):
         """Attach the cached preview to an existing EMPTY without changing its transform."""

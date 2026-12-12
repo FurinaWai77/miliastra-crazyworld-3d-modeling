@@ -13,15 +13,13 @@
 | 构思、原生图元草稿、手搭步骤 | 能读写文字的助手 | 纯对话也可给方案，按图判断另需看图能力 |
 | 从图元清单或已有 request 导出 GIA 并回读 | 完整技能目录和 Python 3.10+ 标准库 | 保留组件清单。已有组件不需要再搜库 |
 | 编辑、渲染基础图元，生成 WebGL 交互预览 | Blender 4.x / 5.x，可利用其自带 Python | 先导出可用的 GIA 或保留草稿。无须 Node 或插件 |
-| 查本机全量预制件 | Python 和素材目录 JSON | 仅按[案例索引](scenic-prefab-recipes.md)给候选，标记未核实 |
-| 原生预制件测量及真实形状预览 | Blender、目录和对应显示网格 | 有目录可先查 ID。代理只能辅助布局 |
+| 查本机预制件 | Python 3.10+ 和[任选一套库的索引](#asset-libraries) | 仅按[案例索引](scenic-prefab-recipes.md)给候选，标记未核实 |
+| 原生预制件测量及真实形状预览 | Blender 4.x / 5.x、索引及对应的渊星网格或星构 GLB | 有目录可先查 ID。代理只能辅助布局 |
 | 生成审阅拼图、绘画拟合或使用插件 | 仅安装下文列出的对应可选项 | 继续不依赖该工具的步骤 |
 
 ### Agent 如何给选择
 
-先判断当前任务是否受影响。纯图元导出遇到缺库提示可以直接继续。用户指定原生外形而只缺素材时，可以这样问：
-
-> 你的电脑已经能导出 GIA，但我还没找到预制件库，暂时无法核实屋顶的真实形状。你想让我用已有素材路径、带你准备素材库，还是先出免安装的搭建方案？
+先判断当前任务是否受影响。纯图元导出遇到缺库提示可以直接继续。用户指定原生外形而只缺素材时，用[选库提示](#asset-libraries)说明区别。已指定库时直接按对应步骤处理。
 
 只需从图元清单或已有 request 导出 GIA 时，先找现成解释器，确实没有才建议只装 Python。还要 `.blend` 或渲染时，先找 Blender，验证它自带的 Python 能否运行下方导出测试。通过后无需另装 Python。
 
@@ -37,26 +35,70 @@
 4. 只在需要时安装附加功能。拼图用 Pillow。折叠绘画按[绘画指南](folded-painting.md)选 Pillow、NumPy、SciPy 和有 C++17 能力的编译器。优先用项目虚拟环境，如 `python -m venv work/.venv` 后用该环境的解释器执行 `-m pip install Pillow`。插件模式另需与资源匹配的 `miliastra_ugc`。不要把 `bpy`、`mathutils` 当作此次缺库错误的 pip 依赖。
 5. 验证后继续用户原来的任务。命令行和环境变量只影响当前进程及其子进程，换终端需重新指定。只要实际产物通过相应验证即可，无需把所有可选项装齐。
 
-### 找不到 official_prefab_blender_library.json
+## Asset libraries
 
-这个文件是外部素材索引。仅解压技能或安装 Blender 不会生成它。已验证的一种来源是渊星工具箱准备的 Blender 素材环境。使用本人有权使用的安装与资源。没有素材时，先让用户选择是否按其工具提供方的流程准备或同步资源。不要单独下载来路不明的 JSON，也不要用空文件替代素材库。
+### 选库时先向用户说明区别
+
+优先使用用户指定或项目已使用的库。没有指定时，先查现成路径。若确实需要用户选择，给出下载入口、权限要求、体积和任务影响。用下面的说法，按当前机器删掉不适用的选项。
+
+> 为了看清这座建筑的实际形状，需要一套素材库。渊星覆盖的游戏编号更多，需登录工具箱并确认模块权益。星构完整版约 1.51 GB，解压就能用，不需要渊星账号，但本技能只使用已有游戏编号的模型。两种方案在本技能里预览都需要 Blender。你想用已有路径、准备渊星、下载星构，还是先看免安装的布局方案？
+
+| 对比 | [渊星工具箱](https://ugc.seadp.cn/download) | [星构完整版](https://github.com/Crazyfourrrrrrrrrrr/XingGou/releases/tag/v0.4.0) |
+|---|---|---|
+| 适用情况 | 优先选用，特别是指定预制件、需要插件时 | 已有星构包，或希望不依赖渊星账号时 |
+| 准备成本 | 由工具箱管理资源。下载量及账号权益以客户端为准 | v0.4.0 完整 ZIP 约 1.51 GB。源码版没有素材 |
+| 搜索范围 | 实测 1.2.7 索引含 2,950 个 ID，含空模型 | 实测 2,996 个独立 GLB，按星构默认绑定取 2,367 个模型。其余 629 个未默认绑定，不能直接作为游戏预制件导出 |
+| 预览与测量 | Blender 加几何库和贴图。默认无需启用插件 | Blender 加内置 glTF 2.0 导入器。使用 `use_plugin=False`，不支持渊星插件模式 |
+
+两库均为第三方整理。数量会随版本变动，ID 相同也要复核尺寸、方向、材质和支点。**指定 ID 时先查该 ID 是否可用。** 缺项要说明并征求替代选择，不猜编号、不自动下载第二套库。使用本人有权使用的资源，素材保留在本机。
+
+### Yuanxing
+
+**渊星素材库获取步骤（Windows）**
+
+1. 已有渊星素材库时直接[定位并验证](#verify-library)。否则从[渊星工具箱下载页](https://ugc.seadp.cn/download)获取安装器，说明安装位置，获准后安装。按提示登录，找到「千星奇域 UGC 工具」（Blender Tools，模块 `blender`）。
+2. 确认账号有此模块的使用权益。具体领取方式、费用和可用版本以工具箱为准。需要登录、领取或付费时让用户自行处理，不代为购买。
+3. 在该模块按提示准备 Blender 创作环境，同步素材目录、几何库和所需贴图。等环境显示已就绪后再检测。仅解压 Skill、安装 Blender 或下载单独的 JSON 都不能提供完整模型。
+4. `official_prefab_blender_library.json` 提供索引。实测版本的网格文件为 `geometry-0.blend` 到 `geometry-3.blend`，基础贴图位于 `textures-light/`。按本机版本实际引用的文件检查。只缺贴图或网格时优先回工具箱补齐。
+
+### XingGou
+
+**星构素材库获取步骤**
+
+1. 已有完整包时复用。否则先说明约 1.51 GB 的下载和解压位置，获准后从[星构 v0.4.0 发布页](https://github.com/Crazyfourrrrrrrrrrr/XingGou/releases/tag/v0.4.0)选择 `XingGou-0.4.0-full.zip`。对照同页 `XingGou-0.4.0-SHA256SUMS.txt` 校验。不要选 `source.zip`、教程或 GitHub 的源代码包。
+2. 完整解压，保留 `XingGou/library/inventory.json`、`library/assets/` 和可选尺寸统计 `library/master-verification.json` 的相对位置。无需启动星构服务。可以把 `--library` 指向 `XingGou`、`library` 或 `inventory.json`。本技能不会自动扫描整盘寻找星构。
+3. 查库使用 Python 3.10+。星构自带的运行时面向 Windows x64，使用前先验证解释器，也可直接用已有 Python。星构自身的网页预览与本技能生成的 Blender 工程分开。需要本技能测量或预览时，验证 Blender 的 glTF 导入器能加载目标 GLB。
+4. 依据[星构的目录规则](https://github.com/Crazyfourrrrrrrrrrr/XingGou/blob/v0.4.0/core/catalog.py)，同一模型合并别名，取首个整数模板 ID。仅检索这些已绑定记录，不读取个人 `bindings.json`，不把本地字符串 ID 当游戏编号。尺寸统计不能确定支点。插件模式仅限渊星。
+
+### Verify library
+
+**定位已有素材并验证**
 
 1. 运行 `python -B scripts/doctor.py --skip-blender-probe`。默认在用户目录、Windows 本地固定盘和常用应用目录的已知 YuanxingTools 布局中查找，不全盘递归。找不到只说明已查路径没命中。若已知自定义安装位置，直接给 `--library` 传工具安装目录、含 JSON 的文件夹或 JSON 完整路径。
 2. 若用户只知道大致位置，在指定的安装目录内查找文件名。例如 PowerShell 中运行 `Get-ChildItem -LiteralPath 'D:\工具\渊星' -Filter official_prefab_blender_library.json -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 5 -ExpandProperty FullName`。把示例路径换为真实目录。常见相对位置为 `blender/versions/<版本>/<构建>/libraries/<编号>/library/`。
 3. 明确路径的优先级为 `--library`、`MILIASTRA_ASSET_LIBRARY_ROOT`、自动查找。指定错误路径时先更正，或在当前 PowerShell 清除过期值 `Remove-Item Env:MILIASTRA_ASSET_LIBRARY_ROOT -ErrorAction SilentlyContinue` 后再试。跨工具最稳妥的是设置为直接含 JSON 的目录。
 
 ```powershell
-$lib = 'D:\工具\渊星'  # 改为本机实际安装位置或目录文件
+$lib = 'D:\工具\渊星'  # 替换成实际位置。星构示例为 D:\工具\XingGou
 $check = python -B scripts/doctor.py --library "$lib" --json | ConvertFrom-Json
 $check.prefab_catalog
 $check.native_meshes
 if ($check.prefab_catalog.status -eq 'loadable') {
     $env:MILIASTRA_ASSET_LIBRARY_ROOT = $check.prefab_catalog.library_root
-    python -B scripts/search_prefabs.py --query "石阶" --limit 3
+    python -B scripts/search_prefabs.py --id 20002184 --limit 1 --json
 }
 ```
 
-目录为 `missing` 时检查路径。`found` 且带错误时检查文件是否为空、损坏或格式不兼容。`loadable` 说明能查素材。网格文件数不足时按原目录结构同步所需文件。`verified` 仅代表实际载入过一个网格样本，仍要核对场景使用的 ID。只需查目录时无需等网格就绪。
+检查 `prefab_catalog.provider` 是否为所选的 `yuanxing` 或 `xinggou`。目录为 `missing` 时检查路径。`found` 且带错误时检查文件是否为空、损坏或格式不兼容。`loadable` 说明能查素材。`native_meshes.status` 为 `verified` 仅代表载入过一个网格样本。仍要检查目标 ID 的 `mesh_file_present` 并实际测量。星构的文件统计只覆盖默认绑定的 GLB。
+
+测量与建模在同一终端使用上面的 `MILIASTRA_ASSET_LIBRARY_ROOT`。切换库后用 `prefab_bounds.py --backend native --refresh` 重新测量，为每个库使用独立的 `--out` 文件。把测量文件传给 `MiliastraSceneBuilder(bounds_path=...)`。示例的 `20002184` 是竹子，实际使用时换成用户所需 ID。
+
+```powershell
+if ($check.blender.status -eq 'verified' -and $check.prefab_catalog.status -eq 'loadable') {
+    $out = "work/bounds-$($check.prefab_catalog.provider).json"
+    & $check.blender.path --factory-startup --background --disable-autoexec --python-exit-code 1 --python scripts/prefab_bounds.py -- --backend native --ids 20002184 --refresh --out $out
+}
+```
 
 ### 验证纯 Python 交付
 
@@ -78,7 +120,7 @@ python -B scripts/export_gia.py --verify work/bench.gia --compare examples/no-in
 
 For environment diagnosis use `python -B scripts/doctor.py --json`. Add `--skip-blender-probe` to check files without opening a scene in Blender. The report distinguishes `found` files, `loadable` modules or catalog, `verified` executable probes, and `missing` dependencies. For a prefab scene, inspect both `prefab_catalog` and `native_meshes`. A verified mesh probe loads one recorded sample, so also check `present_files` against `referenced_files` and the actual scene's native/proxy counts.
 
-Use `BLENDER_BIN` / `--blender` for a custom Blender path, `MILIASTRA_ASSET_LIBRARY_ROOT` / `--library` for the folder holding `official_prefab_blender_library.json`, and `MILIASTRA_HOST_DIR` / `--host-dir` for the optional `resources/host` with the add-on. When a route's prerequisite is unavailable, use a compatible route for the requested output or clarify a fallback that would change it. Installing software and signing in require authorization.
+Use `BLENDER_BIN` / `--blender` for a custom Blender path, `MILIASTRA_ASSET_LIBRARY_ROOT` / `--library` for the [selected catalog](#asset-libraries), and `MILIASTRA_HOST_DIR` / `--host-dir` for the optional Yuanxing add-on. Confirm any fallback that changes the requested output.
 
 ## Resolve the Blender executable
 

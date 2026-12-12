@@ -110,8 +110,10 @@ def infer_scene_scale(span_m, count):
 
 
 def try_load_miliastra(host_dir: str | None, lib_dir: str | None):
-    from doctor import find_miliastra_assets
+    from doctor import XINGGOU_CATALOG, catalog_path, find_miliastra_assets
     library, _ = find_miliastra_assets(lib_dir, host_dir)
+    if library and catalog_path(library).name == XINGGOU_CATALOG:
+        return None, "XingGou uses the plugin-free preview"
     if library:
         os.environ["MILIASTRA_ASSET_LIBRARY_ROOT"] = library
     if host_dir and host_dir not in sys.path:
@@ -327,20 +329,14 @@ WALKABLE_COLLISION_KW = (
 
 
 def load_catalog_semantics(lib_dir: str | None = None) -> dict[int, str]:
-    """Optional mapping of prefab_id -> 'name category tags' from official_prefab_blender_library.json."""
+    """Optional mapping of prefab_id -> 'name category tags' from the selected library."""
     try:
-        from doctor import find_miliastra_assets
+        from doctor import catalog_path, find_miliastra_assets, read_prefabs
         lib_root, _ = find_miliastra_assets(lib_dir, None)
         if not lib_root:
             return {}
-        cat_path = Path(lib_root) / "official_prefab_blender_library.json"
-        if not cat_path.is_file():
-            return {}
-        raw = json.loads(cat_path.read_bytes())
         out: dict[int, str] = {}
-        for p in raw.get("prefabs", []) if isinstance(raw, dict) else []:
-            if not isinstance(p, dict) or "prefab_id" not in p:
-                continue
+        for p in read_prefabs(catalog_path(lib_root)):
             pid = int(p["prefab_id"])
             parts = [
                 str(p.get("name") or p.get("display_name") or ""),

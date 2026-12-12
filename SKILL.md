@@ -20,6 +20,13 @@ description: >-
 2. **需要成品时只查相关能力。** 纯图元 `.gia` 用完整技能目录和 Python 3.10+ 标准库即可。需要工程或渲染时先找 Blender，优先复用其自带的 Python。查官方预制件需要素材索引，真实外形另需显示网格。环境不明时用可用的 Python 运行 `scripts/doctor.py`。缺依赖时读[首次使用与缺依赖处理](references/getting-started.md#first-run)，勿因缺少 `official_prefab_blender_library.json` 停掉无关任务。
 3. **缺必需项时由 Agent 给出选择。** 说清缺什么、影响哪项交付。给出“先做免安装方案”“只安装本次所需项”“使用已有安装或素材路径”中适用的选项。已有授权按范围执行，未获许可不安装。用户不装时继续可做部分，保留原目标的待办。装好或重定位后复测并接着做原任务。不要把指定预制件悄悄换成图元。
 
+### 预制件素材库 · 渊星优先，星构备选
+
+- **先找已有库。** 用 Python 3.10+ 运行 `python -B scripts/doctor.py --json`，只看 `prefab_catalog` 和 `native_meshes`。已有自定义路径就加 `--library "实际路径"`。查名称和 ID 只需索引，测量和真实外形预览还需要 Blender 4.x / 5.x 与对应网格。
+- **需要用户选库时，先说差别再问。** [渊星工具箱](https://ugc.seadp.cn/download)的「千星奇域 UGC 工具」需要账号权益，使用 Blender 素材，实测索引有 2,950 个 ID，优先用于指定预制件或插件流程。[星构完整版](https://github.com/Crazyfourrrrrrrrrrr/XingGou/releases/tag/v0.4.0)约 1.51 GB，解压可用，无需渊星账号。其 2,996 个 GLB 中，本技能只使用默认绑定游戏 ID 的 2,367 个。星构在本技能中测量或预览也需要 Blender。数量随版本变化。
+- **按选择执行。** 先给已有路径、渊星、星构、免安装方案中适用的选项。按[提示范例与获取步骤](references/getting-started.md#asset-libraries)说明来源、安装位置和权限。缺库时不自动下载或切换。只装 Blender 或 Skill 不会生成素材库。基础图元和已有清单的离线导出可跳过选库。
+- **选定后复测。** 渊星按提示登录并准备 Blender 创作环境。星构选 `full.zip`，用 `--library` 指定解压后的 `XingGou` 目录。确认 `prefab_catalog.provider` 和目标 ID，选库后再测尺寸。只有索引就先查名称，不把代理盒当真实外形。星构用 `use_plugin=False`，禁止把本地字符串编号当游戏 ID。
+
 ## 默认节省上下文与上传流量
 
 - **先在本地筛选。** 先读文件名、尺寸、文字或检查摘要。命令输出留在本地，只回传计数、关键发现和必要报错。避免整份日志、素材库、工程数据、Base64 和内嵌模型的 HTML 进入对话。批量任务本地聚合，等待同一次运行完成。

@@ -99,6 +99,8 @@ def run_blender_smoke(tmp_dir: Path, mode: str, blender_bin: str, library: str |
         try:
             if not lib_root:
                 raise ValueError(catalog_help(library))
+            if not (Path(lib_root) / CATALOG_NAME).is_file():
+                raise ValueError("XingGou uses --mode blender-basic. Use doctor.py for GLB previews.")
             prefabs = read_prefabs(Path(lib_root) / CATALOG_NAME)
             catalog_count = len(prefabs)
         except (OSError, ValueError, KeyError, TypeError) as exc:
