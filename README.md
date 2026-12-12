@@ -5,6 +5,13 @@
 <h1 align="center">疯狂世界 · 千星奇域 3D 建模 Skill</h1>
 
 <p align="center">
+  <a href="assets/gallery/cat-battleship.png"><img src="assets/gallery/cat-battleship.png" width="100%" alt="猫猫战舰"></a><br>
+  <a href="assets/gallery/island-city.png"><img src="assets/gallery/island-city.png" width="49.5%" alt="海岛城邦"></a>
+  <a href="assets/gallery/hilltop-pavilion.png"><img src="assets/gallery/hilltop-pavilion.png" width="49%" alt="吴山天风"></a><br>
+  <a href="assets/gallery/harbour-night.png"><img src="assets/gallery/harbour-night.png" width="100%" alt="维港夜景"></a>
+</p>
+
+<p align="center">
   以疯狂世界之名，用一句话描述你想要的道具、建筑、场景或图案。<br>
   让能读取本地文件并运行命令的 AI 助手，结合《原神》千星奇域（Miliastra Wonderland）的<b>官方预制件和可上色图元</b>，搭出布局合理、轮廓鲜明、细节耐看的 3D 场景或 2D 图案。<br>
   从单件道具到整座小镇，技能会用<b>实测尺寸、可复用组合和多机位检查</b>打磨细节，让街道走得通，构件接得上，场景从不同角度都经得起看。<br>
