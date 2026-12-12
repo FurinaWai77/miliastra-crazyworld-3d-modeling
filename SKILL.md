@@ -4,61 +4,73 @@ description: >-
   Build, refine, audit, or export geometry and scene assets for Genshin Impact
   Miliastra Wonderland (千星奇域) using native prefabs or primitives, Blender,
   and .gia. Use this CrazyWorld (疯狂世界) skill for props, pixel or voxel art,
-  paintings, folded paper art, buildings, routes, scenic layouts, levels, architectural art direction, visual reference matching, prefab
+  paintings, folded paper art, buildings, routes, scenic layouts, levels, art direction, design studies, visual reference matching,
+  read-only scene comparisons, occlusion checks, prefab
   lookup, geometry diagnostics, and GIA export or readback.
   General Blender, Lua, and gameplay-node work belong to their own workflows.
 ---
 
 # 千星奇域 · 疯狂世界 3D 建模
 
-## Required when matching a specific visual target
+先按用户要的结果选路线。只读当前任务需要的章节。脚本路径相对本技能目录，原始输入只读，修改在工作副本上进行。
 
-Treat requests to reproduce a specific subject's appearance as reference matches. Wording such as 还原、复原、复刻、照着这个搭、按图做、仿建、做得跟图里一样 can signal that intent. Apply the [reference match workflow](./references/scene-craftsmanship.md#reference-driven-layouts) to scenes, props, 2D art, and revisions of existing builds, including when a target image is already supplied.
+## 先选动作
 
-**Before blockout or edits, search online and open and inspect the actual reference visuals.** Record the viewed images, sources, and features in `work/reference_checklist.md`. Compare the target with the blockout or existing-build baseline before fitting, and with the corrected final result before handoff. Use the workflow's evidence checks when sources are sparse or access is blocked.
-
-## Choose the route first
-
-| Request | Entry point | Needed for this route |
+| 用户要什么 | 第一步 | 做到哪里 |
 |---|---|---|
-| Find Miliastra prefabs | `python -B scripts/search_prefabs.py` and the [prefab cheatsheet](./references/prefab-cheatsheet.md) | Python and the prefab catalog. Add Blender and the display meshes to measure or render a prefab. |
-| Export or check a GIA from a `.request` or native components | [Offline GIA commands and compatibility](./scripts/offline_gia/使用说明.md) | Python and the supplied data. `--blend` also needs Blender and a compatible embedded scene snapshot. |
-| Build a hero prop (单件道具), vehicle, sculpture, or furniture | [Prop construction and worked spacecraft](./references/hero-props.md). For furniture and structural joins, use the [measured assembly recipes](./references/prefab-assemblies.md). | Blender for the editable model. Use native display meshes to check unfamiliar prefab shapes. |
-| Build or refine an enclosed interior, its palette or lighting | [Interior art direction](./references/interior-art-direction.md) and [shell, clearances and cutaways](./references/gameplay-and-interior-guide.md). | Save an interior player view during blockout. Check the focal subject and the surfaces carrying the palette in this view before repeating furniture or trim. |
-| Build a building, road, terrain, or gameplay space | [Minimal Blender build](./references/getting-started.md#build-a-small-scene), [scene craftsmanship](./references/scene-craftsmanship.md), and [geometry checks](./references/geometry-and-visual-qa.md). For outdoor circulation, use [roads and terrain](./references/roads-and-terrain.md). | Blender for the editable scene. Use the catalog and native display meshes for real prefab previews. |
-| Build or refine scenery, an overlook, or a photo spot | [Scenic composition](./references/scenic-composition.md) and [native prefab recipes](./references/scenic-prefab-recipes.md). | Use the intended player or photo camera. Use Blender and native display meshes to verify the fitted scene. |
-| Build or refine scenes and props from basic 3D shapes | [Primitive assemblies, variety, and dressing](./references/primitive-building-and-dressing.md). For a brief by scene type, use the [scene prompt library](./references/primitive-scene-prompts.md). | Check assembled silhouettes, detail placement, and the actual export count against the brief. |
-| Fit a painting with opaque ellipses, cut out subjects, build folded paper art, or refit to a lower piece budget | [Painting masks, fitting and folded projection](./references/folded-painting.md) | Fit the cleaned background and masked original subjects separately. Check their composite from the matched camera and physical contact from the side. |
-| Build native pixel, geometric, or voxel art | [2D primitive art](./references/2d-primitive-art.md) or `scripts/voxel_art.py` | Use Blender for geometry previews and editable `.blend` output. A completed native component list can export to GIA with Python alone. |
+| 只要构思或拆件估算 | 按[造型语言](references/shape-language.md)从动作推导轮廓与空隙 | 给出可区分的造型、件数估计、删减顺序与待验证项。纯文字方案到此结束 |
+| 只读比较已有工程 | 用[同机位对照](references/art-comparisons.md)检查两份视图，必要时[测遮挡](references/visibility.md) | 在独立目录保存诊断，报告各机位差异及证据，保留输入 |
+| 查素材、选型 | `python -B scripts/search_prefabs.py --query "石阶"`，见[素材速查](references/prefab-cheatsheet.md) | 返回 ID、候选理由、尺寸来源。需要精确贴合时才量网格 |
+| 只导出或检查文件 | [离线 GIA 命令](scripts/offline_gia/使用说明.md)，核对输入与后端 | 比较源数据与实际文件，无需搭场景、搜图或渲染 |
+| 只点评截图 | 打开原图，按下表选题材 | 指出问题所在的具体构件、先改哪一项、在哪个视角复查。无需改文件 |
+| 局部精修 | 先记允许改动的对象与属性，保存修改前的真实视图 | 只改指定范围。只准调色时固定几何与光照，遮挡另列。复查相邻视角及未改对象 |
+| 按图还原、复刻指定外观 | 先执行下方参考匹配，再按题材建模 | 对照目标、白模或修改前、成品，区分看得见的事实与推断 |
+| 原创搭建 | 定主体和观看位置，再按题材选择指南 | 先验证一组，再推广。按请求交付文件 |
 
-Check the prerequisites for the selected route using [setup and Blender executable discovery](./references/getting-started.md). Run the matching smoke test when using a new backend or preparing a substantial build. Proceed with the work supported by available tools. Ask only when installation, an unavailable path, or a fallback materially changes the requested result. Identify any bounding-box proxies before relying on visual or placement checks.
+**参考匹配**　适用于场景、道具、二维和已有模型改造。改动或白模前按[参考图工作流](references/scene-craftsmanship.md#reference-driven-layouts)联网搜索并实际看图，包括已附图的任务。用户指定只用本地图时遵守范围。把主图、补充视角、证据和疑点记入 `work/reference_checklist.md`。三维锁定 `ref_match` 机位，二维锁定裁切。原创搭建有指定题材或风格时，先在允许范围内搜索并查看相应视觉资料，提取能搭出来的关系。
 
-Use the specified artifact types, limits, and export mode. For a one-line request for a finished Miliastra scene, default to a new working folder, an editable `.blend`, a locally verified `.gia` when supported, and an interactive WebGL preview (`preview.html`). Retain the companion `.request` for reproducible export. **Default to at least 500 placed objects for a complete new scene.** Scale up for larger maps and follow explicit scope, entity caps, and target limits. Use `unlimited` as the default add-on payload mode. Clarify before committing to a scope that would materially change the result. See [routes, backend choices, and budgets](./references/routes-and-capabilities.md#budget-and-export-mode). Keep original inputs read-only and revise a working copy.
+**能力不足时**　用[环境检查](references/getting-started.md)确认所需能力，新后端或大型搭建先做对应冒烟测试。不能执行命令时提供方案或待运行脚本。能渲染但不能读图时，保留待审图和可查的数值，视觉结论写待核。缺网格时标识包围盒代理。必要参考不可访问时，先做可独立完成的测量和准备，说明具体缺口。只有缺失信息会改变结果时才询问。
 
-## Build and refine
+## 按题材查阅
 
-- For building or streetscape art direction, palette revisions, and visual critique, use [architectural art direction](./references/building-art-direction.md). Define the focal feature, silhouette, material hierarchy, and street-level read from the reference before dressing. When refining an appearance, compare the affected view under fixed lighting and camera settings. See [building cases and a same-geometry color study](./references/building-art-cases.md) for worked examples.
-- **Default to 3D basic primitives for modern-city scenes.** Use native cuboids, cylinders, spheres, and prisms to build the architecture, street surfaces, and infrastructure. Follow explicit material choices and use suitable library assets for specific details when they improve the result. See the [modern-city archetype](./references/region-style-guides.md#7-universal-non-genshin-scene-archetypes).
-- For primitive-built work, vary the whole building or prop assembly before dressing. Repeat compatible structural parts, cluster details by use, and spend the object allowance on details visible from the intended viewpoints. [Primitive assemblies and dressing](./references/primitive-building-and-dressing.md)
-- **Use Miliastra asset-library models first for other styles.** Search the catalog with `scripts/search_prefabs.py` before choosing final geometry. Use basic primitives when explicitly requested or when available models fall short of the required shape, appearance, or fit. Keep suitable prefabs in a mixed build.
-- **Include models from the editor's dynamic-unit categories** when selecting parts. For fixed geometry, place eligible prefabs directly as static instances by prefab ID using the [plugin-free workflow](./references/routes-and-capabilities.md#use-prefabs-from-dynamic-unit-categories).
-- Measure unfamiliar assets and tight fits with `scripts/prefab_bounds.py`. Pass the [per-scene bounds file](./references/prefab-cheatsheet.md#measure-prefab-bounds-and-silhouettes) to `MiliastraSceneBuilder(bounds_path=...)` before placing prefabs. `b.fit(...)` uses those measurements for the Z anchor of upright or yaw-rotated prefabs. Inspect the actual transformed mesh for tight fits.
-- For buildings, shortlist several archetypes before placement. Default to at most two uses of a building prefab ID, separated in the player's view; give each reuse a visibly different silhouette or facade. Use purposeful repetition for modular structures or functional groups such as terrace seating. Apply the [repetition budget and visual examples](./references/macro-worldbuilding-guide.md#reduce-asset-repetition-降低素材重复度) when reviewing `repeated_building_prefab` and `clone_army_grid`.
-- Use blockout and fit for scenes with meaningful layout, connectivity, or clearance constraints. Read [macro worldbuilding](./references/macro-worldbuilding-guide.md) for multi-building layouts and [interiors and gameplay](./references/gameplay-and-interior-guide.md) for collision, traversal, cutaways, and assemblies.
-- For a multi-zone gameplay map, finish one [representative route segment or room](./references/gameplay-and-interior-guide.md#finish-a-representative-section) before dressing the full map. Check how its structure, materials, and landmarks read from the player's camera.
-- **Prioritize roads and their surroundings**, especially on gameplay maps. Block out the terrain and route network together. Use the [roads and terrain guide](./references/roads-and-terrain.md) to fit grades, bridgeheads, and junctions and review the route in travel order at blockout and before handoff. For an image match, compare road alignment, elevation changes, and roadside details from the matched camera. [Player-route review](./references/geometry-and-visual-qa.md#follow-the-players-route)
-- For scenic maps, overlooks, and photo spots, plan the player views before selecting decoration. Apply [scenic composition and clutter review](./references/scenic-composition.md) to choose a focal subject, group compatible native assets, preserve open views, and compare the fitted and dressed scenes at the same camera.
-- When seeking a construction precedent, choose the [worked case closest to the modeling decision](./references/modeling-cases.md). Reuse its method with dimensions and prefabs measured for the current design.
-- Organize multi-zone build scripts into modular functions (`build_terrain()`, `build_plaza()`, `build_market_zone()`, etc.) and use consistent semantic name prefixes so iterative Visual QA only edits target zones and pairs cleanly with `Untouched-Entity Diff`.
-- For original visual builds guided by a subject or style, search the web and inspect relevant images before blockout. Use the [regional style guides](./references/region-style-guides.md) for scenes inspired by a regional style.
-- For transform or appearance issues, read [backend compatibility](./references/backend-compatibility.md). Respect handedness, rotation order, parent matrices, and shear limits. Keep prefab IDs and the supported fields `color_argb`, `color_rgb`, `opacity`, `blend_mode`, materials, collision, and climbing distinct. Use native geometry for critical fits. With proxies, state what the preview can show.
+混合场景选当前要改的部分为主路线。例如山镇客栈只调大堂配色，先看室内指南。
 
-## Export and verify
+| 题材 | 先读 | 需要时再读 |
+|---|---|---|
+| 单件道具、载具、家具、雕塑 | [勘探艇的轮廓与拆件](references/hero-props.md) | [家具与结构实测组合](references/prefab-assemblies.md) |
+| 建筑、街景、现代城市 | [建筑美术与配色](references/building-art-direction.md) | [同模型配色实验](references/building-art-cases.md) · [多建筑布局与重复](references/macro-worldbuilding-guide.md) |
+| 室内、关卡、可进入的建筑 | [室内主景与配色](references/interior-art-direction.md) | [通路、剖视与样板段](references/gameplay-and-interior-guide.md) |
+| 山水、打卡点、花园 | [观景构图](references/scenic-composition.md) | [原生素材搭配](references/scenic-prefab-recipes.md) |
+| 道路、地形、可玩路线 | [道路与地形](references/roads-and-terrain.md) | [按行进顺序复看](references/geometry-and-visual-qa.md#follow-the-players-route) |
+| 纯图元、限件搭建 | [图元组合与细节](references/primitive-building-and-dressing.md) | [题材提示库](references/primitive-scene-prompts.md) |
+| 原画拟合、抠图补底、折叠纸雕 | [分层拟合与折叠](references/folded-painting.md) | 匹配机位看投影，侧面看接触，降预算先保护识别细节 |
+| 像素画、几何画、体素 | [二维图元](references/2d-primitive-art.md) 或 `scripts/voxel_art.py` | 检查方向、遮盖顺序和合并后件数 |
 
-- For new fixed scenery, default to the plugin-free independent-static backend. Use grouped export for compatible host and decoration hierarchies, or a matched-baseline update to preserve existing IDs, hierarchy, environment, and untouched unknown fields. Confirm supported fields before choosing a backend. The [offline GIA guide](./scripts/offline_gia/使用说明.md) covers rejected inputs, grouped options, snapshot limitations, and baseline files.
-- Check the applicable verification stages. **T1** checks valid source data, **T2** confirms the expected `.gia` was written, and **T3** records binary readback and the geometry/visual checks applicable to the request. Report readback and preview coverage separately. A Blender preview or wire readback establishes local evidence. Report in-game verification separately if performed.
-- For scene builds and edits, run the relevant [audit and render checks](./references/geometry-and-visual-qa.md) and thoroughly self-review multi-angle preview renders (overview, eye-level, rear/side, and detail views). Check terrain distribution, asset repetition, material and color richness, plus grounding, clipping, and coplanar findings. Use `--expected-float` only for documented intentional cases. Iterate and polish until the scene holds up from every angle and rerun the affected checks before handoff. For export-only requests, verify the file without rendering a scene.
-- For dressed scenes, check the focal subject, activity groups, surface transitions, and clear space from the key player views. Apply the [scene dressing review](./references/decoration-review.md#review-each-key-view) before handoff.
-- Deliver the requested files, the chosen mode, and any relevant limitations or unresolved diagnostics. For multi-building scenes, state the number of distinct building prefabs and variants used. Always export and deliver the interactive WebGL preview (`preview.html`, plus its sibling `.glb` if not embedded) on scene handoffs, along with QA renders and the audit report when helpful. Keep intermediate blockout artifacts in the working folder.
+## 美术执行卡
 
-For maintenance, see the [regression tests](./tests/regression/README.md).
+**硬约束 MUST** 包括用户指定的范围、件数、用途、参考和导出能力。**默认 DEFAULT** 用于未指定的选择。**诊断 HEURISTIC** 只提示去哪里看。**示例 EXAMPLE** 中的高度、色值、密度和件数按当前题目重新判断。
+
+开工时简记可改范围与预算、主视点与出现时机、两个识别线索、必须保留的空处。长任务每轮补记证据路径和下一步。例如桥头先见长檐和檐下水带，进亭才见茶席，右侧水面和通路留空。
+
+| 时机 | 做什么 | 看不清时先改什么 |
+|---|---|---|
+| 构思 | 用[造型语言](references/shape-language.md)把使用动作变成大形、开口和节奏。按需查[地区风格](references/region-style-guides.md)或[建模案例](references/modeling-cases.md) | 两版只差颜色时，先换体量关系或空间组织 |
+| 白模 blockout | 参考[最小构建](references/getting-started.md#build-a-small-scene)和[尺度与结构](references/scene-craftsmanship.md)。从脚下地面量眼高，用 `b.add_vista(...)` 定机位。保存后另行渲染 | 看缩图。先查遮挡，再调轮廓与负空间。道路和地形一起定，转弯前能找到下一步。按图任务先比目标 |
+| 贴合 fit | 先做一个窗跨、入口、家具组或完整路线段。正面看用途，侧面看厚度与连接 | 修这一组再复制。保留结构节奏，在决策点改变开口。多区脚本用分区函数与语义前缀 |
+| 配色与布景 | [光影、环境与使用痕迹](references/lighting-and-atmosphere.md)落到具体表面。按[装饰检查](references/decoration-review.md)复看主次和通路 | 临时隐藏最抢眼的一组，固定镜头比较。一次只改一个原因，无效就撤回。见[同机位反例](references/art-comparisons.md) |
+| 收尾 | 重看受影响的主视点、邻近机位、背侧和近景。按图任务再比成品 | 若只在特写或展示光下成立，回到玩家机位检查。达到委托目标即停止加装饰 |
+
+## 素材与预算
+
+- 现代城市默认用原生 3D 基础图元。其他风格先查千星素材库，含[动态单位类别中的可用固定模型](references/routes-and-capabilities.md#use-prefabs-from-dynamic-unit-categories)。形状或用途不符再补图元。服从指定素材。
+- 用 `scripts/prefab_bounds.py` 量陌生或紧配合素材，把本场景测量文件传给 `MiliastraSceneBuilder(bounds_path=...)`。直立或仅偏航时可用 `b.fit(...)` 定高度。倾斜、门洞、支撑看变换后的实际网格。旋转、材质、透明、碰撞及攀爬见[后端兼容](references/backend-compatibility.md)。
+- 同一整栋预制件默认最多用两次，错开视线和轮廓。规则街区可保留有意重复。完整新场景按 500 件起估，按可见需要调整，禁止为凑数填满留白。具体上限、计数范围与 [classic / unlimited 模式](references/routes-and-capabilities.md#budget-and-export-mode)优先。
+
+## 验证与交付
+
+1. 按[检查与渲染命令](references/geometry-and-visual-qa.md)核对 `integrity,grounding,coplanar,clipping,composition`。室内、玩法、单件分别显式传 `--scene-scale interior`、`gameplay`、`prop`。查缺项、截断、代理和意外悬空。只给有意悬浮的对象用 `--expected-float`。
+2. 用 `render_preview.py --require-vista 名称` 确认关键机位出图，实际打开相关图。用 [compare_vistas.py 做定机位对照](references/art-comparisons.md)，或[定位遮挡物](references/visibility.md)。修正后重跑受影响的检查。
+3. 新固定布景默认无插件独立静态导出，默认 `unlimited`。层级与保留原 ID 的修改按[离线 GIA 指南](scripts/offline_gia/使用说明.md)选分组或匹配基线。核对 T1 源数据、T2 文件写入、T3 本地回读及适用检查。**分开报告文件回读、几何检查、看图结论、游戏实测**，缺证据写未检查或不适用。
+4. 完整场景在新工作目录制作，默认保留可编辑 `.blend`、配套 `.request`、支持时经回读的 `.gia`。交付新建或修改的三维场景时附离线 `preview.html` 和未嵌入的同目录 `.glb`。说明实际件数、导出模式、未解决问题，多建筑说明不同整栋素材数和变体。中间白模留在工作目录。
+
+维护本技能时见[回归测试](tests/regression/README.md)。

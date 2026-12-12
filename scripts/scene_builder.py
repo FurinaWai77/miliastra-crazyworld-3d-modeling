@@ -1225,5 +1225,12 @@ def build_and_save(
         summary["gia_sha256"] = v["container"]["sha256"]
         summary["gia_verified"] = bool(v["passed"])
         summary["gia_pack_decorations"] = bool(gia_res.get("pack_decorations", False))
+    # This builder has no evidence from a subsequent audit, image review or game session.
+    summary["verification"] = {
+        "gia_wire_readback": {True: "passed", False: "failed", None: "not_run"}[summary.get("gia_verified")],
+        "geometry_audit": "not_run",
+        "visual_review": "not_run",
+        "in_game": "not_run",
+    }
     print("BUILD_SUMMARY=" + json.dumps(summary, ensure_ascii=False))
     return summary

@@ -14,6 +14,8 @@ Auto-fits 5 standard QA cameras to the scene bounding box (with 3D height awaren
 Restores serialized `.request` appearance colors (`color_rgb` + `opacity`) in-memory without modifying `.blend`.
 """
 import argparse
+from collections import Counter
+import hashlib
 import json
 import math
 import re
@@ -61,6 +63,8 @@ def parse_args():
     ap.add_argument("--no-sightline-adjust", action="store_true",
                     help="Disable automatic camera sightline occlusion avoidance")
     ap.add_argument("--cameras", help="Optional JSON file of signature vistas ([{name, location, target, lens}] or {vistas: [...]}); `<request>.vistas.json` is auto-loaded if present")
+    ap.add_argument("--require-vista", action="append", default=[], metavar="NAME",
+                    help="Require exactly one custom vista with this original name before rendering (repeatable)")
     ap.add_argument("--hide-cutaway", default="", help="Comma-separated name substrings (e.g. ceiling,roof,天花板,屋顶) hidden during overview/top-down views for interior cutaway QA")
     ap.add_argument("--preset", choices=("standard", "prop"), default="standard",
                     help="Camera preset: standard (5 architectural/scene angles) or prop (3/4, front, side, back, bottom + pivot check)")
@@ -536,38 +540,128 @@ def _apply_qa_overlay_materials(scene, buckets: dict[str, set[str]]) -> dict[str
 
 def load_custom_vistas(args) -> list[dict]:
     """Load custom vista cameras from --cameras or companion `<request>.vistas.json`."""
-    cam_path = None
-    explicit = False
-    if args.cameras:
-        cam_path = Path(args.cameras).resolve()
-        explicit = True
-    elif args.request:
-        candidate = Path(args.request).resolve()
-        sidecar = candidate.with_name(candidate.name + ".vistas.json")
-        if sidecar.is_file():
-            cam_path = sidecar
-    if cam_path is None:
-        return []
-    if not cam_path.is_file():
-        if explicit:
-            print(f"ERROR: --cameras file not found: {cam_path}", file=sys.stderr)
-            sys.exit(2)
-        return []
-    data = json.loads(cam_path.read_text(encoding="utf-8"))
-    vistas = data.get("vistas", []) if isinstance(data, dict) else data
-    if not isinstance(vistas, list):
-        return []
-    return [v for v in vistas if isinstance(v, dict) and len(v.get("location", [])) >= 3 and len(v.get("target", [])) >= 3]
+    cam_path = Path(args.cameras).resolve() if args.cameras else None
+    if cam_path is None and args.request:
+        cam_path = Path(str(args.request) + ".vistas.json").resolve()
+    vistas = []
+    if cam_path and (args.cameras or cam_path.exists()):
+        try:
+            data = json.loads(cam_path.read_bytes())
+        except ValueError as exc:
+            raise ValueError(f"{cam_path}: {exc}") from exc
+        rows = data.get("vistas") if isinstance(data, dict) else data
+        if not isinstance(rows, list):
+            raise ValueError(f"{cam_path}: expected a list or an object containing a 'vistas' list")
+        for i, row in enumerate(rows):
+            try:
+                vistas.append(_parse_vista(row, i))
+            except ValueError as exc:
+                raise ValueError(f"{cam_path}: vistas[{i}]: {exc}") from exc
+    required = set(getattr(args, "require_vista", ()))
+    counts = Counter(v["name"] for v in vistas)
+    missing = required - counts.keys()
+    if missing:
+        raise ValueError(f"Missing required vista(s): {sorted(missing)}. Check {cam_path or '--cameras / --request'}.")
+    duplicates = sorted(name for name in required if counts[name] > 1)
+    if duplicates:
+        raise ValueError(f"{cam_path}: duplicate required vista(s): {duplicates}")
+    return vistas
+
+
+def _parse_vista(row, index):
+    if not isinstance(row, dict):
+        raise ValueError("expected a camera object")
+    name = row.get("name", f"vista_{index}")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("name must be a non-empty string")
+    vista = {"name": name}
+    for key in ("location", "target"):
+        xyz = row.get(key)
+        if not isinstance(xyz, list) or len(xyz) != 3 or not all(type(x) in (int, float) and math.isfinite(x) for x in xyz):
+            raise ValueError(f"{name}: {key} must contain three finite coordinates")
+        vista[key] = xyz
+    if vista["location"] == vista["target"]:
+        raise ValueError(f"{name}: location and target must differ")
+    lens = row.get("lens", 35.0)
+    if type(lens) not in (int, float) or not math.isfinite(lens) or lens <= 0:
+        raise ValueError(f"{name}: lens must be finite and positive")
+    vista["lens"] = lens
+    return vista
+
+
+def qa_overlay_coverage(report: dict) -> dict:
+    checks = report["checks"]
+    coverage = report.get("coverage") or {
+        "complete": None, "missing": sorted({"grounding", "clipping", "coplanar"} - checks.keys()),
+        "truncated": None,
+    }
+    return {
+        **coverage,
+        "total_candidate_counts": {
+            key: checks[key].get("total_candidate_count")
+            for key in ("grounding", "clipping", "coplanar") if key in checks
+        },
+    }
+
+
+def _render_settings(scene, args):
+    render = scene.render
+    image = render.image_settings
+    color = scene if image.color_management == "FOLLOW_SCENE" else image
+    view = color.view_settings
+    bg = scene.world.node_tree.nodes.get("Background") if scene.world.node_tree else None
+    lights = []
+    for obj in scene.objects:
+        if obj.type != "LIGHT" or obj.hide_render:
+            continue
+        light = obj.data
+        record = {"type": light.type, "color": list(light.color), "energy": light.energy,
+                  "matrix": [list(row) for row in obj.matrix_world]}
+        for key in ("use_shadow", "angle", "shadow_soft_size", "shape", "size", "size_y",
+                    "spread", "spot_size", "spot_blend"):
+            if hasattr(light, key):
+                record[key] = getattr(light, key)
+        lights.append(record)
+    return {
+        "resolution": [render.resolution_x, render.resolution_y],
+        "pixel_aspect": [render.pixel_aspect_x, render.pixel_aspect_y],
+        "engine": args.engine, "device": args.device if args.engine == "cycles" else "gpu",
+        "samples": scene.cycles.samples if args.engine == "cycles" else scene.eevee.taa_render_samples,
+        "lighting": args.lighting, "lights": lights,
+        "background": [list(bg.inputs[0].default_value), bg.inputs[1].default_value] if bg else list(scene.world.color),
+        "exposure": view.exposure,
+        "color_management": {"view_transform": view.view_transform, "look": view.look, "gamma": view.gamma,
+                             "display_device": color.display_settings.display_device},
+        "color_mode": image.color_mode, "color_depth": image.color_depth,
+        "film_transparent": render.film_transparent, "use_alpha": not args.no_alpha,
+        "frame": scene.frame_current, "blender": bpy.app.version_string,
+    }
 
 
 def main():
     args = parse_args()
+    out_dir = Path(args.out_dir).resolve()
+    manifest_path = out_dir / "render_manifest.json"
+    # A failed rerun must not leave the previous run's manifest next to partial new output.
+    manifest_path.unlink(missing_ok=True)
     blend_p = Path(args.blend).resolve()
     if not blend_p.is_file():
         print(f"ERROR: .blend not found: {blend_p}", file=sys.stderr)
         sys.exit(2)
 
-    out_dir = Path(args.out_dir).resolve()
+    try:
+        vistas = load_custom_vistas(args)
+        if args.qa_overlay:
+            report = json.loads(Path(args.qa_overlay).read_bytes())
+            if not isinstance(report, dict) or not isinstance(report.get("checks"), dict):
+                raise ValueError(f"{args.qa_overlay}: expected an audit report with checks")
+            coverage = qa_overlay_coverage(report)
+            if not coverage["complete"] or coverage["truncated"]:
+                print(f"WARNING: incomplete, unknown or truncated QA coverage: {coverage}", file=sys.stderr)
+            buckets = extract_qa_overlay_targets(report)
+    except (ValueError, OSError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        sys.exit(2)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     bpy.ops.wm.open_mainfile(filepath=str(blend_p))
@@ -703,6 +797,26 @@ def main():
                 backdrop_objs.append((obj, obj.hide_render))
 
     rendered = []
+    records = []
+
+    def render_view(kind, fname, loc, tgt, lens, *, name=None, cutaway=False, mannequin=False):
+        cam_data.lens = lens
+        cam_obj.location = loc
+        cam_obj.rotation_euler = (tgt - loc).to_track_quat("-Z", "Y").to_euler()
+        path = out_dir / fname
+        scene.render.filepath = str(path)
+        if "FINISHED" not in bpy.ops.render.render(write_still=True):
+            raise RuntimeError(f"Render cancelled: {path}")
+        records.append({
+            "kind": kind, "name": name or path.stem, "file": fname,
+            "location": list(cam_obj.location), "target": list(tgt), "lens": cam_data.lens,
+            "cutaway": cutaway_kws if cutaway else [],
+            "hide_backdrop": args.hide_backdrop and kind in ("standard", "prop"),
+            "scale_mannequin": mannequin and args.scale_mannequin,
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        })
+        rendered.append(str(path))
+
     sightline_adjustments = []
     for fname, loc, tgt, lens in views:
         hide_now = bool(cutaway_objs) and fname in ("01_overview_34.png", "05_top_down.png")
@@ -718,13 +832,7 @@ def main():
             final_loc, adj = adjust_camera_sightline(bvh, face_names, loc, tgt, fit_span, fname)
             if adj:
                 sightline_adjustments.append(adj)
-        cam_data.lens = lens
-        cam_obj.location = final_loc
-        cam_obj.rotation_euler = (tgt - final_loc).to_track_quat("-Z", "Y").to_euler()
-        out_p = out_dir / fname
-        scene.render.filepath = str(out_p)
-        bpy.ops.render.render(write_still=True)
-        rendered.append(str(out_p))
+        render_view(args.preset, fname, final_loc, tgt, lens, cutaway=hide_now, mannequin=show_mannequin)
     for obj, orig_hide in cutaway_objs:
         obj.hide_render = orig_hide
     for obj, orig_hide in backdrop_objs:
@@ -732,10 +840,9 @@ def main():
     for mobj in mannequin_objs:
         mobj.hide_render = True
 
-    custom_rendered = []
     used_vista_names = set()
-    for idx, vista in enumerate(load_custom_vistas(args)):
-        raw_name = str(vista.get("name", f"vista_{idx}"))
+    for idx, vista in enumerate(vistas):
+        raw_name = vista["name"]
         safe = re.sub(r"[^0-9A-Za-z_\-\u4e00-\u9fff]+", "_", raw_name).strip("_") or f"vista_{idx}"
         stem = f"vista_{safe}"
         fname = f"{stem}.png"
@@ -744,25 +851,9 @@ def main():
             fname = f"{stem}_{suffix}.png"
             suffix += 1
         used_vista_names.add(fname.casefold())
-        loc = Vector([float(x) for x in vista["location"][:3]])
-        tgt = Vector([float(x) for x in vista["target"][:3]])
-        cam_data.lens = float(vista.get("lens", 35.0))
-        cam_obj.location = loc
-        cam_obj.rotation_euler = (tgt - loc).to_track_quat("-Z", "Y").to_euler()
-        out_p = out_dir / fname
-        scene.render.filepath = str(out_p)
-        bpy.ops.render.render(write_still=True)
-        rendered.append(str(out_p))
-        custom_rendered.append(str(out_p))
+        render_view("vista", fname, Vector(vista["location"]), Vector(vista["target"]), vista["lens"], name=raw_name)
 
-    qa_overlay_counts = None
-    qa_overlay_files = []
     if args.qa_overlay:
-        ov_p = Path(args.qa_overlay).resolve()
-        if not ov_p.is_file():
-            print(f"ERROR: --qa-overlay report not found: {ov_p}", file=sys.stderr)
-            sys.exit(2)
-        buckets = extract_qa_overlay_targets(json.loads(ov_p.read_bytes()))
         qa_overlay_counts = _apply_qa_overlay_materials(scene, buckets)
         ov_views = [
             ("qa_overlay_overview.png", Vector((center.x + fit_span * 0.80, center.y - fit_span * 0.90, z_floor + fit_span * 0.62)), Vector((center.x, center.y, z_mid)), 32.0),
@@ -771,18 +862,13 @@ def main():
         for obj, orig_hide in cutaway_objs:
             obj.hide_render = True
         for fname, loc, tgt, lens in ov_views:
-            cam_data.lens = lens
-            cam_obj.location = loc
-            cam_obj.rotation_euler = (tgt - loc).to_track_quat("-Z", "Y").to_euler()
-            out_p = out_dir / fname
-            scene.render.filepath = str(out_p)
-            bpy.ops.render.render(write_still=True)
-            rendered.append(str(out_p))
-            qa_overlay_files.append(str(out_p))
+            render_view("overlay", fname, loc, tgt, lens, cutaway=bool(cutaway_objs))
         for obj, orig_hide in cutaway_objs:
             obj.hide_render = orig_hide
 
+    manifest = {"version": 1, "settings": _render_settings(scene, args), "views": records}
     summary = {
+        "manifest": str(manifest_path),
         "out_dir": str(out_dir),
         "preset": args.preset,
         "engine": args.engine,
@@ -794,15 +880,17 @@ def main():
         "lighting": args.lighting,
         "scale_mannequin": bool(args.scale_mannequin),
         "sightline_adjustments": sightline_adjustments,
-        "custom_vistas_rendered": len(custom_rendered),
+        "custom_vistas_rendered": len(vistas),
         "bbox_size_m": [round(size.x, 2), round(size.y, 2), round(size.z, 2)],
         "files": rendered,
     }
     if pivot_check is not None:
         summary["pivot_check"] = pivot_check
-    if qa_overlay_counts is not None:
+    if args.qa_overlay:
+        manifest["qa_overlay_coverage"] = summary["qa_overlay_coverage"] = coverage
         summary["qa_overlay_counts"] = qa_overlay_counts
-        summary["qa_overlay_files"] = qa_overlay_files
+        summary["qa_overlay_files"] = [str(out_dir / v["file"]) for v in records if v["kind"] == "overlay"]
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     print("RENDER_PREVIEW_SUMMARY=" + json.dumps(summary, ensure_ascii=False))
 
 

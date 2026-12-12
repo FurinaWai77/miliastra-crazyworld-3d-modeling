@@ -46,6 +46,21 @@ ROLE_KEYWORDS = {
     "furniture": ("桌", "椅", "凳", "床", "柜", "架", "屏风", "箱", "桶", "摊", "table", "chair", "shelf"),
 }
 
+# Curated uses in scenic-prefab-recipes.md and room-entry-example.md.
+# A tag suggests a composition role. It says nothing about collision or fit.
+ART_ROLES = {
+    "ridge": (20003310, 20003303),
+    "landmark": (20002190, 20002114, 20002115),
+    "frame": (20001137, 20002184, 20001198, 20001191, 20003086),
+    "shore": (20002659, 20002634, 20001197, 20002721),
+    "crossing": (20001522, 20002452, 20001850),
+    "overlook": (20001307, 20002128, 20001510),
+    "canopy": (20002182, 20002179, 20001187, 20002337, 20002388, 20002948),
+    "accent": (20001014, 20001172, 20002561),
+    "water": (10005106, 20002118),
+    "threshold": (20002151, 20003086, 20001307),
+}
+
 
 def main():
     ap = argparse.ArgumentParser(description="Search official Miliastra prefab catalog.")
@@ -54,6 +69,8 @@ def main():
     ap.add_argument("--query", "-q", default="", help="Case-insensitive keyword matched against name, category, tags, or ID")
     ap.add_argument("--role", choices=sorted(ROLE_KEYWORDS), help="Functional role preset (wall|floor|roof|pillar|stair|door|window|tree|rock|water|light|furniture)")
     ap.add_argument("--id", type=int, help="Exact prefab_id lookup")
+    ap.add_argument("--art-role", choices=sorted(ART_ROLES), help="Shortlist from the worked scenic and interior examples")
+    ap.add_argument("--bounds", type=Path, help="Add measured size and pivot from prefab_bounds.py; filters still use catalog sizes")
     ap.add_argument("--category", default="", help="Optional substring filter on category")
     ap.add_argument("--min-width", type=float, help="Filter catalog horizontal span max(X,Y) >= value")
     ap.add_argument("--max-width", type=float, help="Filter catalog horizontal span max(X,Y) <= value")
@@ -85,6 +102,15 @@ def main():
         print(f"ERROR: Failed to parse prefab catalog '{cat_path}': {exc}", file=sys.stderr)
         sys.exit(2)
 
+    measured = {}
+    if args.bounds:
+        try:
+            measured = json.loads(args.bounds.read_bytes())
+            if not isinstance(measured, dict) or any(not isinstance(row, dict) for row in measured.values()):
+                raise ValueError("expected a prefab ID to measurement mapping")
+        except (OSError, ValueError) as exc:
+            ap.error(f"cannot read --bounds: {exc}")
+
     prefabs = raw["prefabs"]
     q = args.query.strip().lower()
     cat_q = args.category.strip().lower()
@@ -98,6 +124,8 @@ def main():
         category = str(p.get("category") or p.get("group") or "")
         tags = " ".join(str(t) for t in (p.get("tags") or []))
         if args.id is not None and pid != args.id:
+            continue
+        if args.art_role and pid not in ART_ROLES[args.art_role]:
             continue
         haystack = f"{pid} {name} {category} {tags}".lower()
         if q and q not in haystack:
@@ -129,6 +157,9 @@ def main():
             "mesh_file_present": has_mesh_file,
             "catalog_path": str(cat_path),
         })
+        if args.art_role or args.bounds:
+            results[-1]["suggested_roles"] = [key for key, ids in ART_ROLES.items() if pid in ids]
+            results[-1]["measurement"] = measured.get(str(pid))
 
     shown = results[: args.limit]
     if args.json:
@@ -141,6 +172,11 @@ def main():
         sz = f"{r['size_xyz'][0]}x{r['size_xyz'][1]}x{r['size_xyz'][2]}m" if r["size_xyz"] else "size=unknown"
         cat_txt = f" [{r['category']}]" if r["category"] else ""
         print(f"  {r['prefab_id']} | {r['name']}{cat_txt} | {sz} ({r['bounds_source']})")
+        if args.art_role or args.bounds:
+            m = r["measurement"]
+            evidence = (f"measured_xyz={m.get('size')} pivot={m.get('pivot')} backend={m.get('measurement_backend')}"
+                        if m else "unmeasured")
+            print(f"    suggested_roles={','.join(r['suggested_roles']) or '-'} | {evidence}")
 
 
 if __name__ == "__main__":

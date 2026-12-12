@@ -35,7 +35,7 @@
 
 ---
 
-这是一个通用的 Agent Skill，不绑定任何特定 AI 产品。只要 AI 助手能读取本地文件、运行命令，读完 [SKILL.md](SKILL.md) 后就会根据你的需求选择建模路线，调用 `scripts/` 里的工具完成搭建和检查，最后交付以下文件：
+支持能读本地文件和执行命令的 AI 助手。先读 [SKILL.md](SKILL.md)，按任务选择构思、局部修改、只读诊断或完整搭建。看图能力取决于当前工具，纯文本环境可测量、导出和生成待审图，视觉结论需另行核实。完整场景默认交付以下文件。
 
 | 文件 | 说明 |
 |---|---|
@@ -54,13 +54,17 @@
 - **尺度和细节贴近玩家视角。** 以角色身高为基准控制门洞、街宽和台阶尺寸，在屋檐、街巷和码头补上灯笼、摊位、植被等生活细节。
 - **几何问题排查。** 审查脚本筛出可能悬空、穿模和共面闪烁的位置。用预览复核这些位置，进游戏实测碰撞、攀爬和通行。
 - **多角度渲染复核。** 生成俯视、平视和指定机位的预览图，也可导出离线 WebGL 预览，方便你在交付前亲眼确认。
-- **按图还原先查图、再比对。** 建模前联网搜索并实际查看参考图，记录各图能确认的细节。白模或修改前的模型、交付成品分别与目标图同机位或同裁切对照。[参考图工作流](references/scene-craftsmanship.md#reference-driven-layouts)
+- **按图还原先查图、再比对。** 建模前按允许范围搜集并实际查看参考图，记录各图能确认的细节。白模或修改前的模型、交付成品分别与目标图同机位或同裁切对照。[参考图工作流](references/scene-craftsmanship.md#reference-driven-layouts)
 
 具体规则见 [大场景布局指南](references/macro-worldbuilding-guide.md)、[场景制作规范](references/scene-craftsmanship.md) 和 [几何与视觉检查](references/geometry-and-visual-qa.md)。
 
 ## 功能
 
-完整新场景默认摆放至少 500 个物件，按地图规模增加，并遵守项目上限。现代城市风默认用千星原生的 3D 基础图形搭建。[预算与导出模式](references/routes-and-capabilities.md#budget-and-export-mode)
+完整新场景通常从 500 件估算，按画面、玩法与上限调整。现代城市风默认用千星原生的 3D 基础图形搭建。[预算与导出模式](references/routes-and-capabilities.md#budget-and-export-mode)
+
+[造型设计](references/shape-language.md) · [光影与环境](references/lighting-and-atmosphere.md) · [同机位正反例](references/art-comparisons.md) · [主景遮挡诊断](references/visibility.md)
+
+![同一展馆入口，左侧展板遮住红色圆盘，右侧只移动展板。下两行分别复看灰阶与局部。](assets/gallery/entry.webp)
 
 - **预制件拼装**：从本机的千星素材库挑选官方预制件，按实测尺寸和支点拼出道具、建筑、地形和关卡。参见 [预制件查找与测量](references/prefab-cheatsheet.md)。
 - **基础图元建模**：用长方体、球体、圆柱等千星原生图元组合出自定义造型，也能与预制件混用。参见 [基础图形与装饰](references/primitive-building-and-dressing.md)、[场景提示词](references/primitive-scene-prompts.md) 和 [Blender 建模示例](references/getting-started.md#build-a-small-scene)。
@@ -77,6 +81,7 @@
 | Python 3.10+ | 始终需要 | 导出和回读 `.gia`、搜索预制件 |
 | Blender 4.x / 5.x | 编辑 `.blend` 时 | 建模、测量预制件、渲染预览、几何检查 |
 | 千星素材目录与显示网格 | 使用官方预制件时 | 查找预制件、预览真实外形（使用本机已有文件） |
+| Pillow | 生成同机位对照图时 | 对照渲染清单，生成彩色、灰阶和同区局部图 |
 | Pillow、NumPy、SciPy、g++ 或 clang++ | 使用折叠纸雕流程时 | 抠图补底、编译椭圆拟合器与拟合画面。按[绘画工作流](references/folded-painting.md)安装所需组件 |
 
 本仓库不含任何游戏模型、贴图、插件或账号数据。

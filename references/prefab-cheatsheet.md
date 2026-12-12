@@ -10,6 +10,19 @@ The official catalog (2,950 prefabs) uses generic Chinese names rather than regi
 >
 > **Catalog name & silhouette gotcha**: Official names and AABBs do not always reveal the actual mesh silhouette. In particular, all four triangular gable prefabs (`20001330 石质三角墙`, `20001331 石质三角墙2`, `20001332 石质三角墙3`, `20001368 木质三角墙2`) are empirically **right triangles** (`extruded_right_triangle`, vertical leg at local `+Y`, hypotenuse descending to `-Y`)—not isosceles gables. To build a symmetric Λ-shaped gable without piercing roof tiles, place **two mirrored pieces** whose vertical legs meet on the ridge centerline (`±half_w/2`, yaw `0°` and `180°`). Use `scripts/prefab_shape.py` to inspect silhouettes and curved roof envelopes before tight fits.
 
+## 按画面用途初选素材
+
+从当前目录运行 `python -B scripts/search_prefabs.py --art-role frame --json`。这个小索引从[观景搭配](scenic-prefab-recipes.md)和[机关室](room-entry-example.md)挑选 32 个预制件，只返回本机目录存在的候选。用 `--role` 查通用类别，省略 `--art-role` 搜整个目录。
+
+| 要解决的问题 | `--art-role` | 选材时确认 |
+|---|---|---|
+| 拉开远景、辨认地标 | `ridge`、`landmark` | 比较高宽和支点，风车叶与塔身分件 |
+| 留出视口、做入口 | `frame`、`threshold` | 树冠与门框的实际空隙、台阶高端朝向 |
+| 接岸、跨水、停留 | `shore`、`crossing`、`overlook` | 两端支撑、岸面埋入量、护栏视线 |
+| 组织植物、强调色、水景 | `canopy`、`accent`、`water` | 近景遮挡、灯具挂点、动态效果的验证范围 |
+
+测量后加 `--bounds work/bounds.json` 读取 `measurement.size`、`pivot`、`measurement_backend`。无记录为 `null`。`size_xyz` 与宽高筛选仍按目录元数据。用途来自案例建议，朝向、空隙与真实接触需另看网格。
+
 ## Measure prefab bounds and silhouettes
 
 Use `$skill` and `$blender` from the [small scene example](./getting-started.md#build-a-small-scene). Run measurement and build commands from the same scene working directory. If the catalog is in a custom location, set `MILIASTRA_ASSET_LIBRARY_ROOT` to its library directory before running both commands, so placement and preview resolve the same library. Quote comma-separated `--ids` in PowerShell so commas are not parsed as an array:

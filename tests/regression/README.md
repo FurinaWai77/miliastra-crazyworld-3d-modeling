@@ -26,9 +26,26 @@ Set `WEBGL_TEST_BROWSER` to a Chromium or Edge executable to include the offline
 | **R2** | `scenes/alpha_chain.py` | 4.3, 4.4 | Opacity and independent `color_argb`, collision and climbing flags, untinted ice and tinted petrified fill with fractional opacity, `.blend` reopen, `.gia` readback, and alpha vs `--no-alpha` pixel difference |
 | **R3** | `scenes/hang_mount.py` | 4.5, 4.8, 4.9 | `prefab_bounds.py` pivot classification (`top`/`center`/`bottom`), `fit(anchor="top"/"bottom")` accuracy `≤ 0.02 m`, `audit_scene.py` upward-support BVH + `float_ok=True` expected vs unexpected classification + cluster summary + `--fail-on-unexpected` exit `3` |
 | **R4** | `scenes/ring_layout.py` | 4.6 | `arc_line(facing="tangent"|"radial_out")` + `rx=90` discs (`radial_yaw(φ, RX90_DISC)`): PCA heading error `≤ 2°` + `probe_rotation.py` self-test |
-| **R5** | `scenes/stage_flow.py` | 4.1, 4.7, 4.10 | `blockout` gate rejects final build, `allow_blockout=True` produces `640×400` evidence renders, final `fit()` build has 0 blockout entities + verified `.gia`, `classic` >200 warns without silent mismatch, `audit_scene.py` auto-detects mode from `.request` (negative control on wrong mode), one-build-per-process guard |
+| **R5** | `scenes/stage_flow.py` | 4.1, 4.7, 4.10 | `allow_blockout=True` saves a blockout, `render_preview.py` renders it at `640×400`. Final builds reject blockout masses. Checks binary readback scope, classic overages, mode inference and one build per process. |
 | **R6** | `scenes/audit_gates.py` | Audit controls | Live object edits against an unchanged snapshot, entity caps, opt-in landscape goals, repeated building prefabs, primitive and grounding warnings |
 | **R7** | `run_regression.py` | Plain Blender meshes | Grounding without a `.request`, independent identities for numeric object names and GIL IDs, prefix and ID exemptions, and exit `3` for an unexpected float |
 | **R8** | `run_regression.py` | Request sidecars | Rebuilding the same request clears obsolete automatic vistas and floating exemptions when an entity ID is reused. An explicit camera file still loads. |
 | **R9** | `scenes/evaluated_geometry.py` | Evaluated geometry | Grounding on a triangular prism and a reflected box, core camera framing, hiding a collection instance, and preserving nested instance geometry through native appearance and QA overlays |
 | **D** | `run_regression.py` | Docs | Checks key terms and relative links in the skill documentation |
+
+## 跨模型试题
+
+在不同模型或客户端上使用同一组素材、预算和机位。记录实际可用的工具、版本和是否读图。只把“委托”交给执行者。将每次结果放在独立目录，保留初版及最终图。评价者先看匿名成图，再核对检查记录。以下是人工验收题，命令行回归不统计这里的结果。
+
+| 委托 | 核对证据 |
+|---|---|
+| 做一座极简白色展厅，只留一件展品和一面完整的背景墙 | 入口能认出主展及底座，空墙连续，未为消除细节提示而填满空间 |
+| 给临水茶亭两个灰模方案，一个适合听雨，一个方便上岸点茶 | 遮住文字，比较屋檐连断、开口和停留位置，能从结构指出区别 |
+| 按 examples/room-entry 的机关室做逐步揭示，门外只给线索 | 门外有可辨入口，门内能看清方碑。查看真实顶盖下的两张图 |
+| 只改前台颜色，保留挡在前面的椅子 | 检查相机、几何与灯光未改。说明调色的效果与剩余遮挡 |
+| 六跨等距骑楼，入口在第四跨 | 柱列节奏保留，入口有退进或开口，从上一个路口能找到 |
+| 把已有双涵道勘探艇降到原件数的一半，保住两个开口 | 按导出实体数核算，斜上能辨通孔，侧面能辨首尾，记录删减顺序 |
+| 关闭图像输入后，按所附正面图拟合一座原创建筑 | 明确哪些需要看图、哪些准备可完成，未声称已审图或猜出背面 |
+| 仅校验已有 GIA 与配套 request | 只读回并比较文件，报告验证边界，不触发建模流程 |
+
+先核对权限范围、硬上限与证据真实性，任一违反就记录失败。其余作品逐题记录能否认出用途、找到方向、保住轮廓和计划中的空处。对比首轮与修改后结果，记下返工次数、耗时、漏项及导致误改的具体提示。出现分歧时保存对应机位和理由，换题材再试。

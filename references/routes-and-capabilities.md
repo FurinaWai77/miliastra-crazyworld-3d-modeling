@@ -31,12 +31,12 @@ Place the actual prefab ID with `builder.prefab(...)` or `builder.fit(...)` and 
 
 ## Budget and export mode
 
-Default to at least **500 placed objects** when building a complete new scene. Scale up for larger scenes and spend the count on meaningful structure, transitions, and dressing. Use the user or project's cap as a ceiling. Follow any explicit smaller scope, export limit, or request for a limited edit. Use the ranges below to estimate scene size.
+Use **500 placed objects** as an initial estimate for a complete new scene. Adjust for size, viewing distance, deliberate open space and the chosen assets. Reserve enough for usable connections, backs and transitions. A smaller complete design can finish below the estimate. Do not add hidden objects or scatter filler to meet it. Explicit counts, project caps and edit scope take priority. The following figures are planning examples.
 
 | Scene | Typical entities |
 |---|---:|
 | Standalone prop | 20–100 |
-| Complete courtyard or cottage scene | 500+ |
+| Complete courtyard or cottage scene | around 500 |
 | Block or small town | 500–1,200 |
 | Landmark district | 1,000–2,500 |
 | Large landscape, city, or island | 2,000–4,000 |

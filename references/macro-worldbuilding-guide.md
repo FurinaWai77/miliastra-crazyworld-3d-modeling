@@ -16,7 +16,7 @@ For this harbor brief, inspect these five issues in overview and eye-level views
 
 ---
 
-## Step 0 — Mandatory Spatial Composition Blueprint (Before Writing Entity Code)
+## Terraced harbor example — layout and budget
 
 The following four-part blueprint describes the harbor example:
 
@@ -37,7 +37,7 @@ The following four-part blueprint describes the harbor example:
 
 ---
 
-## Architectural Diversity Pattern: 4–6 Archetypes, NEVER 1 Loop
+## Harbor example — varying building types
 
 **BAD (Produces Clone-Army Grid)**:
 ```python
@@ -71,9 +71,9 @@ street_slots = [
 ```
 
 **Rules for Building Silhouettes**:
-- **Never** leave bare flush walls taller than `3 m` without breakups: add timber pilasters, overhanging eaves (`>= 0.5–0.8 m` past the wall line), belt courses between floors, recessed windows/frames, or cloth awnings.
-- **Vary yaw naturally**: follow terrain contour or plaza curves (`±5° to ±25°`) rather than locking all structures to `0° / 90°`.
-- **Break boxiness**: attach at least 1 asymmetric side wing, front verandah, external stair landing, or 2nd-story cantilevered balcony to primary/secondary buildings.
+- Where a long flat wall loses scale, try a recessed opening, pilaster, awning or projecting eave. Keep deliberate unbroken surfaces, especially behind focal objects.
+- Align buildings to the route or terrain. Preserve regular angles along planned streets. Check corners and stairs after rotating.
+- Where a boxy silhouette hides the building's use, try a porch, side wing, stair landing or balcony.
 
 ---
 
@@ -82,8 +82,8 @@ street_slots = [
 Visible repetition is the fastest way for a scene to look machine-made. A player recognizes a repeated house long before a repeated crate, so buildings carry the strictest budget. Plan variety before placing anything, not as a cleanup pass.
 
 ### Buildings: the strictest budget
-- **Shortlist before placing.** Run `search_prefabs.py` with several queries per style (e.g. `民居`, `商铺`, `塔`, `house`, `shop`, `tower`) and pick at least 4–6 building prefabs or kitbashed archetypes for a town, 2–3 for a cottage-scale cluster. Measure each with `prefab_bounds.py`.
-- **Default cap: one building prefab ID at most twice per scene**, and never as direct neighbors or in the same hero view. More instances are acceptable only when the brief or reference explicitly calls for uniform rows (barracks, a planned terrace street), and the handoff must say so.
+- **Shortlist before placing.** Search by use and shape with `search_prefabs.py`. A varied town might use 4–6 archetypes, a small cluster 2–3. In a planned row, vary the crossing or entrance rather than every bay. Measure unfamiliar or tight fits with `prefab_bounds.py`.
+- **Default for whole buildings.** Try at most two uses of an ID, apart in the player's view. For planned terraces, barracks or deliberate repetitions, preserve the rhythm and record why it serves the brief. Judge built variants by their visible silhouette, entry and material areas.
 - **When the catalog runs short, make variants instead of copies.** Give each reuse a different combination of:
   - an attached annex, side wing, porch, external stair or balcony;
   - a different roof, rooftop element (chimney, banner, water tank, lantern) or eave treatment;
@@ -91,7 +91,7 @@ Visible repetition is the fastest way for a scene to look machine-made. A player
   - a different base: stepped plinth, raised platform or retaining wall that changes its elevation;
   - a 90°/180° rotation that shows a different face, plus a tint within the scene palette (multiply blend keeps material detail).
   Position and yaw jitter alone do **not** count as a variant: a rotated copy still reads as the same house.
-- **Break up sightlines.** When a building must repeat, separate the copies with different buildings, foliage, height changes or street bends so no single camera frames two of them side by side.
+- **Break up sightlines.** For unwanted copies, separate the copies with different buildings, foliage, height changes or street bends so no single camera frames two of them side by side.
 
 ### Props, foliage and rocks
 - Modular structure (fence runs, wall panels, stair treads, roof tiles, lantern strings) may repeat; that is how it is designed to read.
@@ -103,7 +103,7 @@ Repeat a module when its rhythm conveys structure or direction. Test the last in
 
 ![Two eye-level drawings of the same guesthouse porch. In the left view a continuous rail crosses the door. The right view leaves the door bay open for entry.](../assets/route-review/porch-opening.svg)
 
-The two drawings share the camera, door, posts and path. Compare where the rail meets the path in each. A change at one bay gives the repeated railing a clear endpoint. Use this principle for structural parts within a building; the whole-building prefab budget above still applies. Review the result from the previous stop as well as directly in front of the opening. [Player-route review](./geometry-and-visual-qa.md#follow-the-players-route)
+The two drawings share the camera, door, posts and path. Compare where the rail meets the path in each. A change at one bay gives the repeated railing a clear endpoint. Use this principle for structural parts within a building; the whole-building prefab budget above remains a starting point. Review the result from the previous stop as well as directly in front of the opening. [Player-route review](./geometry-and-visual-qa.md#follow-the-players-route)
 
 ### Verify
 - Run `audit_scene.py --checks composition`. Review `repeated_building_prefab` against the building prefab budget above. The report lists `building_prefab_variety` (distinct building prefabs ÷ building instances) and the flagged IDs in `repeated_building_prefabs`. Use `clone_army_grid` to locate repeated individual masses, such as podiums that may support different buildings.

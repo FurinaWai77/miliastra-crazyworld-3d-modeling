@@ -1,6 +1,6 @@
 # Region & Architectural Style Guides (60/30/10 Palette + Silhouette Rules)
 
-Use these palettes, proportions and foliage choices when creating an original scene inspired by a regional or architectural style. Use the **60 / 30 / 10 Color Rule** as a starting point. For architectural work, judge color by its visible area, material role, and placement in the intended view. See [architectural art direction](building-art-direction.md) for alternatives when the reference or brief calls for a different balance.
+These examples describe a style family. A requested hybrid, specific reference or deliberate exception takes priority. Use these palettes, proportions and foliage choices when creating an original scene inspired by a regional or architectural style. Use the **60 / 30 / 10 Color Rule** as a starting point. For architectural work, judge color by its visible area, material role, and placement in the intended view. See [architectural art direction](building-art-direction.md) for alternatives when the reference or brief calls for a different balance.
 - **60% Primary (Terrain / Walls / Roof Field)**: desaturated architectural mass and stone so the eye rests.
 - **30% Secondary (Timber Frames / Plinths / Paths / Trim)**: darker or contrasting structural framing giving depth.
 - **10% Accent (Lantern Glow / Hero Roof Ridge / Banners / Flowers / Boats)**: high-chroma focal punches drawn toward the hero vista.
@@ -17,7 +17,7 @@ Use these palettes, proportions and foliage choices when creating an original sc
   - **Elevated Stone Plinth (`台基`)**: Every major building sits on a chamfered stone foundation `0.45–0.9 m` tall with central front steps and carved stone balustrades.
   - **Hero Landmarks**: 3-tier Harbor Pavilion / Yujing Terrace (`Feiyun`-style octagonal pavilion), Crimson **Paifang** entrance gate (`>= 6 m` tall) straddling the main stone axis, timber sea-cargo crane (`吊车`) + curved merchant junk hulls (`帆船`).
   - **Recommended Prefabs**: Bamboo groves, gnarled cliff pines (`迎客松`), stone lanterns and hexagonal pavilion columns. Use the [prefab cheatsheet](./prefab-cheatsheet.md) to find suitable assets and preview their meshes.
-- **NEVER DO**:
+- **Usually avoid for this style**:
   - Flat European rectangular boxes with 0 roof overhang.
   - Pure neon red roofs everywhere (keep roof fields dark slate/teal or warm bronze-slate; reserve vermilion crimson for pillars, gates, trim).
   - Unconnected flat slab sea without stepped seawall promenade (`码头石坎`).
@@ -34,7 +34,7 @@ Use these palettes, proportions and foliage choices when creating an original sc
   - External timber beams forming X-braces and vertical studs across cream plaster bays.
   - **Hero Landmarks**: Multi-vane wooden **Windmill** (`风车塔`) with tapering cylindrical/octagonal stone base (`12–18 m` tall), Gothic pointed-arch Cathedral spire, concentric cobblestone plaza around a central stone fountain.
   - **Foliage**: Broad leafy green oaks (`#3A6B32`), Cypress clusters along stone retaining walls, trailing ivy on stone arches.
-- **NEVER DO**: Upturned Asian eaves, red Paifang gates, or flat brutalist slab roofs.
+- **Usually avoid for this style**: Upturned Asian eaves, red Paifang gates, or flat brutalist slab roofs.
 
 ---
 
@@ -47,7 +47,7 @@ Use these palettes, proportions and foliage choices when creating an original sc
   - **Battered Ishigaki Stone Base** (sloped inward toward top) supporting overhanging Tenshukaku / Machiya timber eaves with golden ridge ornaments (`鯱`/finials).
   - **Hero Landmarks**: **Torii Gate** (`双柱鸟居` with curved `kasagi` top beam) framing mountain stone stairs, arched wooden **Taiko Drum Bridge**, stacked `tenshu` multi-tier pagoda keep (`>= 2.2x` median roof).
   - **Foliage**: Twisted weeping cherry blossoms (`垂枝樱`), maple red foliage (`枫叶`), mossy coastal pines.
-- **NEVER DO**: Boxy white plaster European arches or flat yellow sandstone desert walls.
+- **Usually avoid for this style**: Boxy white plaster European arches or flat yellow sandstone desert walls.
 
 ---
 
@@ -60,7 +60,7 @@ Use these palettes, proportions and foliage choices when creating an original sc
   - **Teardrop / Onion Leaf Domes** (`P_SPHERE` stretched vertically + pointed spire finial) rather than flat pitched planks.
   - Spiral wooden catwalks & vine suspension bridges wrapping organically around **colossal central tree trunks** (`diameter 4–10 m`) across `3+` vertical canopy levels.
   - **Hero Landmarks**: Akademiya grand tiered dome overlooking cascading water basins, spiraling Sacred Tree walkway.
-- **NEVER DO**: Rigid orthogonal gridded street blocks or grey modern concrete.
+- **Usually avoid for this style**: Rigid orthogonal gridded street blocks or grey modern concrete.
 
 ---
 
@@ -72,7 +72,7 @@ Use these palettes, proportions and foliage choices when creating an original sc
 - **Silhouette & Proportions**:
   - **3–5 story Haussmann blocks** featuring a ground-floor **arched stone colonnade**, mid-level tall French windows with iron balconies, and steep **mansard hip roofs** topped with dormer windows and ornate copper spires.
   - Elevated **Aqueduct / Canal Waterway** slicing asymmetrically through the district with stone lock bridges.
-- **NEVER DO**: Rustic wooden log shacks, irregular jagged mountain shacks, or paper lanterns.
+- **Usually avoid for this style**: Rustic wooden log shacks, irregular jagged mountain shacks, or paper lanterns.
 
 ---
 
@@ -93,7 +93,7 @@ Use these palettes, proportions and foliage choices when creating an original sc
 
 ## 7. Universal Non-Genshin Scene Archetypes
 
-| Archetype | 60 / 30 / 10 Palette | Mandatory Hero Silhouette & Living Detail Checklist | NEVER DO |
+| Archetype | 60 / 30 / 10 Palette | Typical silhouette and activity cues | Usually avoid |
 | :--- | :--- | :--- | :--- |
 | **East Asian Canal Town (江南水乡/古镇)** | Whitewash lime wall `(0.90,0.89,0.85)` + charcoal tile `(0.16,0.18,0.20)` / dark cedar `(0.24,0.16,0.12)` + stone quay / red silk lanterns `(0.84,0.16,0.14)` + willow green | Stepped **Matouqiang (马头墙)** gable end-walls, **single-arch stone humpback bridge**, recessed waterside tea-porches (`美人靠`), black-awning wooden boats (`乌篷船`), drooping riverside willows. | Leaving straight flat concrete canal banks with no bridges or stepped gables. |
 | **Mediterranean Cliff Port** | Sun-bleached white stucco `(0.94,0.92,0.88)` / warm sandstone stairs `(0.76,0.68,0.54)` / cobalt-blue domes & shutters `(0.14,0.36,0.74)` + terracotta `(0.78,0.36,0.22)` | Cascading white cube-terraces climbing a steep coastal slope (`>= 3` tiers), winding narrow cliff staircases, pergolas draped in flowering vines, small dome chapel crowning the crest. | Putting houses on flat sea-level lawn without cliff stairways. |

@@ -2,7 +2,7 @@
 """Modular evaluated-mesh Blender diagnostic CLI for Miliastra 3D scenes.
 
 Run inside headless Blender (single-line, PowerShell & Bash compatible):
-  blender --background --python scripts/audit_scene.py -- --blend scene.blend --request city.request --checks integrity,grounding,coplanar --out report.json
+  blender --background --python scripts/audit_scene.py -- --blend scene.blend --request city.request --out report.json
 
 Diagnostic output surfaces geometric candidates for human/visual review;
 passing probes never replaces visual inspection of multi-angle renders.
@@ -15,6 +15,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from statistics import median
 
 try:
     import bpy
@@ -33,7 +34,8 @@ except Exception:
     matrix_error = None
     objects_missing_export_roles = None
 
-VALID_CHECKS = {"integrity", "grounding", "coplanar", "clipping", "composition"}
+DEFAULT_CHECKS = "integrity,grounding,coplanar,clipping,composition"
+VALID_CHECKS = set(DEFAULT_CHECKS.split(","))
 WATER_KEYWORDS = (
     "水", "海", "湖", "瀑", "溪", "河", "泉", "浪", "潭", "涧", "渠",
     "water", "sea", "lake", "ocean", "waterfall", "cascade", "falls", "river", "stream", "foam", "spray", "canal",
@@ -52,14 +54,15 @@ def is_water_name(name: str) -> bool:
     return any(k in low for k in WATER_KEYWORDS) or bool(WATER_TOKEN_RE.search(low))
 
 
-def parse_args():
-    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+def parse_args(argv=None):
+    if argv is None:
+        argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     ap = argparse.ArgumentParser(description="Modular Blender evaluated-mesh diagnostic for Miliastra 3D scenes.")
     ap.add_argument("--blend", required=True, help="Path to .blend file")
     ap.add_argument("--request", help="Optional path to companion scene request JSON (fails if path does not exist)")
     ap.add_argument("--host-dir", help="Optional resources/host dir containing miliastra_ugc")
     ap.add_argument("--library", help="Optional MILIASTRA_ASSET_LIBRARY_ROOT dir")
-    ap.add_argument("--checks", default="integrity,grounding,coplanar", help="Comma-separated: integrity,grounding,coplanar,clipping,composition")
+    ap.add_argument("--checks", default=DEFAULT_CHECKS, help=f"Comma-separated subset (default: {DEFAULT_CHECKS})")
     ap.add_argument("--scene-scale", choices=("auto", "prop", "cottage", "town", "interior", "gameplay"), default="auto",
                     help="Composition audit scale preset (auto infers prop/cottage/town; use interior or gameplay explicitly)")
     ap.add_argument("--composition-goal", action="append", default=[],
@@ -71,18 +74,39 @@ def parse_args():
     ap.add_argument("--export-mode", default="", help="Optional export mode override for round-trip check")
     ap.add_argument("--gap-threshold", type=float, default=None,
                     help="Positive bottom-gap threshold in meters (default: 0.02 for prop scale, 0.25 otherwise)")
-    ap.add_argument("--max-findings", type=int, default=30, help="Max findings saved per check (default 30)")
+    ap.add_argument("--max-findings", type=int, default=30, help="Max rows per candidate list (default 30)")
     ap.add_argument("--out", help="Optional JSON report output path (if omitted, prints top findings to stdout)")
     ap.add_argument("--expected-float", default="",
                     help="Designed floating/hanging parts: comma list of name prefixes, `id:<prefab_id>` tokens, or `@file.json` "
                          "({name_prefixes, prefab_ids, entity_ids}). `<request>.expected_float.json` (written by scene_builder float_ok=True) is auto-loaded.")
     ap.add_argument("--fail-on-unexpected", action="store_true", help="Exit 3 when unexpected full-float candidates remain")
-    ap.add_argument("--ground-z", type=float, default=0.0, help="World ground plane: entities with no support whose bottom is at/under it count as grounded (default 0.0)")
+    ap.add_argument("--ground-z", type=float, help="Grounding plane (default 0 m) and skyline baseline (default inferred)")
+    ap.add_argument("--detail-ids", type=lambda s: {int(v) for v in s.split(",")},
+                    help="Complete comma-separated set of GIL entity IDs for living_detail_ratio, replacing keyword matches")
     ap.add_argument("--no-world-ground", action="store_true", help="Report unsupported bottoms even at/under the ground plane")
     ap.add_argument("--no-plugin", action="store_true", help="Do not import miliastra_ugc; verify scene objects and transforms against the request and snapshot")
     ap.add_argument("--allow-primitives", action="store_true", help="Suppress excessive_primitives warnings for intentional primitive builds")
     ap.add_argument("--backdrop-prefix", default="", help="Optional comma-separated name prefixes explicitly marking backdrop cliffs/mountains")
-    return ap.parse_args(argv)
+    args = ap.parse_args(argv)
+    if args.max_findings < 0:
+        ap.error("--max-findings must be non-negative")
+    return args
+
+
+def audit_coverage(checks):
+    missing = sorted(VALID_CHECKS - checks.keys())
+    return {
+        "completed": sorted(checks),
+        "missing": missing,
+        "complete": not missing,
+        "truncated": sorted(k for k, data in checks.items() if data.get("candidates_truncated")),
+    }
+
+
+def infer_scene_scale(span_m, count):
+    if span_m < 12.0 and count <= 45:
+        return "prop"
+    return "cottage" if span_m < 28.0 else "town"
 
 
 def try_load_miliastra(host_dir: str | None, lib_dir: str | None):
@@ -677,9 +701,14 @@ def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_f
     return {
         "note": (
             f"Real bottom-vertex BVH probe (up to 9 clustered foot/bottom vertices per entity, gap_threshold={gap_threshold}m). "
-            "Starts below overhead spans; verify candidates visually. Clusters cover ALL candidates; candidate lists are "
-            "truncated to --max-findings with unexpected entries first."
+            "Starts below overhead spans. Each list shows up to --max-findings candidates, unexpected entries first, "
+            "and up to 60 clusters computed across all candidates."
         ),
+        "scene_scale": scene_scale,
+        "gap_threshold_m": gap_threshold,
+        "ground_z_m": ground_z,
+        "total_candidate_count": len(full_floats) + len(overhangs),
+        "candidates_truncated": max(len(full_floats), len(overhangs)) > max_findings,
         "checked_entities": len(bboxes) - skipped_macro,
         "skipped_macro_entities": skipped_macro,
         "world_ground_entities": world_ground,
@@ -776,6 +805,8 @@ def check_coplanar(ent_verts, ent_faces, ent_names, max_findings: int):
             "visible from +1.55m eye height. Not exact 2D triangle clipping; may miss tilted ramps or over-flag concave shapes."
         ),
         "candidate_count": len(pairs),
+        "total_candidate_count": len(pairs),
+        "candidates_truncated": len(pairs) > max_findings,
         "severe_count": len(severe),
         "warnings": coplanar_warnings,
         "coplanar_candidates": pairs[:max_findings],
@@ -857,7 +888,7 @@ def check_clipping(ent_verts, ent_faces, ent_names, max_findings: int, meta=None
         bboxes[key] = (x0, x1, y0, y1, z0, z1)
         cats[key] = c
 
-    keys = sorted(bboxes, key=str)
+    keys = sorted(bboxes, key=lambda k: bboxes[k][0])
     bvhs = {}
 
     def get_bvh(k):
@@ -869,19 +900,24 @@ def check_clipping(ent_verts, ent_faces, ent_names, max_findings: int, meta=None
 
     findings = []
     for i in range(len(keys)):
-        ka = keys[i]
-        ax0, ax1, ay0, ay1, az0, az1 = bboxes[ka]
-        ca = cats[ka]
+        left = keys[i]
+        ax0, ax1, ay0, ay1, az0, az1 = bboxes[left]
         for j in range(i + 1, len(keys)):
-            kb = keys[j]
-            rule = _clip_rule(ca, cats[kb])
-            if not rule:
-                continue
-            bx0, bx1, by0, by1, bz0, bz1 = bboxes[kb]
+            right = keys[j]
+            bx0, bx1, by0, by1, bz0, bz1 = bboxes[right]
+            if bx0 >= ax1:
+                break
             ox = min(ax1, bx1) - max(ax0, bx0)
             oy = min(ay1, by1) - max(ay0, by0)
             oz = min(az1, bz1) - max(az0, bz0)
             if ox < 0.08 or oy < 0.08 or oz < 0.08 or (ox * oy * oz) < 0.015:
+                continue
+
+            # Keep historical pair orientation after the spatial sweep.
+            ka, kb = sorted((left, right), key=str)
+            ca = cats[ka]
+            rule = _clip_rule(ca, cats[kb])
+            if not rule:
                 continue
 
             if rule == "wall_protruding_through_roof":
@@ -928,7 +964,7 @@ def check_clipping(ent_verts, ent_faces, ent_names, max_findings: int, meta=None
                     "tri_hits": len(hits),
                 })
 
-    findings.sort(key=lambda r: (r.get("severity") == "info", -r["overlap_m3"], -r["tri_hits"]))
+    findings.sort(key=lambda r: (r.get("severity") == "info", -r["overlap_m3"], -r["tri_hits"], r["a"][0], r["b"][0]))
     unclassified_ratio = round(1.0 - (len(bboxes) / total_non_macro), 3) if total_non_macro else 0.0
     actionable_count = sum(1 for r in findings if r.get("severity") != "info")
     info_count = len(findings) - actionable_count
@@ -943,36 +979,41 @@ def check_clipping(ent_verts, ent_faces, ent_names, max_findings: int, meta=None
         "unclassified_ratio": unclassified_ratio,
         "candidate_count": actionable_count,
         "info_candidate_count": info_count,
+        "total_candidate_count": len(findings),
+        "candidates_truncated": len(findings) > max_findings,
         "clipping_candidates": findings[:max_findings],
     }
 
 
-def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, scene_scale="auto", max_findings=30, allow_primitives=False, composition_goals=(), catalog_text=None, backdrop_prefixes=()):
+def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, scene_scale="auto",
+                      max_findings=30, allow_primitives=False, composition_goals=(), catalog_text=None,
+                      backdrop_prefixes=(), ground_z=None, detail_ids=None):
     """Macro composition diagnostics: clone-army grids, repeated/adjacent building prefabs, flat skylines, single flat tiers, living-detail sparsity, broken cliffs, primitive stacking."""
     meta = meta or {}
     yaws = yaws or {}
     catalog_text = catalog_text or {}
     rules = rules or {"name_prefixes": [], "prefab_ids": set(), "entity_ids": set()}
 
-    ground_flat_kw = ("地面", "地基", "地板", "广场", "路面", "街道", "道路", "台基", "ground", "floor", "plaza", "road", "street", "terrain", "platform", "slab", "apron", "courtyard")
+    ground_flat_kw = ("地面", "地基", "地板", "广场", "路面", "街道", "道路", "台基", "foundation", "ground", "floor", "plaza", "road", "street", "terrain", "platform", "slab", "apron", "courtyard")
     structural_skip_kw = (
         "栏", "柱", "梁", "椽", "瓦", "门框", "窗", "阶", "梯", "堤", "坝", "码头", "栈桥", "航道", "水渠", "拱",
         "rail", "pillar", "column", "beam", "rafter", "tile", "frame", "stair", "step", "plank", "fence", "post",
         "bridge", "pier", "dock", "wharf", "quay", "seawall", "aqueduct", "viaduct", "dam", "sluice", "arch",
     )
-    detail_kw = (
-        "灯", "树", "花", "草", "竹", "藤", "松", "伞", "棚", "摊", "船", "舟", "旗", "幡", "牌坊",
+    foliage_kw = ("树", "花", "草", "竹", "松", "藤", "灌木", "tree", "pine", "bamboo", "flower", "grass", "vine", "shrub", "bush")
+    detail_kw = foliage_kw + (
+        "灯", "伞", "棚", "摊", "船", "舟", "旗", "幡", "牌坊",
         "匾", "桥", "栈", "桶", "箱", "桌", "椅", "狮", "盆", "罐", "井", "车", "货", "钟", "鼓",
-        "lantern", "lamp", "tree", "pine", "bamboo", "flower", "grass", "vine", "shrub", "bush",
+        "lantern", "lamp",
         "stall", "awning", "canopy", "boat", "ship", "flag", "banner", "arch", "gate", "bridge",
         "pier", "barrel", "crate", "cart", "table", "chair", "sign", "pot", "well", "bell", "statue",
     )
-    foliage_kw = ("树", "花", "草", "竹", "松", "藤", "灌木", "tree", "pine", "bamboo", "flower", "grass", "vine", "shrub", "bush")
     rock_kw = ("山石", "景石", "巨石", "石块", "近石", "岩石", "假山", "rock", "boulder", "crag")
     backdrop_kw = ("山", "崖", "峰", "山麓", "远山", "背景山", "cliff", "mountain", "peak", "ridge", "crag")
     backdrop_exclude_kw = ("山石", "景石", "山墙", "石阶", "石桥", "石墩", "石狮", "假山", "gable")
     bd_prefixes = tuple(p.strip().lower() for p in backdrop_prefixes if p and p.strip())
 
+    detail_sources = collections.Counter()
     boxes = []
     for key, verts in ent_verts.items():
         if not verts:
@@ -1000,7 +1041,13 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
             )
         is_foliage = any(k in lname for k in foliage_kw)
         is_rock = (not is_water) and any(k in lname for k in rock_kw)
-        is_detail = (not is_water) and (is_foliage or any(k in lname for k in detail_kw))
+        is_detail = (not is_water) and any(k in lname for k in detail_kw)
+        if detail_ids is not None:
+            if key in detail_ids:
+                detail_sources["entity_id"] += 1
+        elif is_detail:
+            source = "catalog" if any(k in cat_desc.lower() for k in detail_kw) else "name"
+            detail_sources[source] += 1
         is_expected_float = expected_float_rule(key, name, pid, rules) is not None
         boxes.append({
             "key": key, "name": name, "lname": lname, "pid": pid,
@@ -1012,24 +1059,13 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
             "is_foliage": is_foliage, "is_detail": is_detail, "is_expected_float": is_expected_float,
         })
 
-    if not boxes:
-        return {"scene_scale": "prop", "total_entities": 0, "warning_count": 0, "warnings": []}
-
-    s_lo_x = min(b["lo"][0] for b in boxes)
-    s_hi_x = max(b["hi"][0] for b in boxes)
-    s_lo_y = min(b["lo"][1] for b in boxes)
-    s_hi_y = max(b["hi"][1] for b in boxes)
+    s_lo_x = min((b["lo"][0] for b in boxes), default=0.0)
+    s_hi_x = max((b["hi"][0] for b in boxes), default=0.0)
+    s_lo_y = min((b["lo"][1] for b in boxes), default=0.0)
+    s_hi_y = max((b["hi"][1] for b in boxes), default=0.0)
     scene_span = max(s_hi_x - s_lo_x, s_hi_y - s_lo_y)
 
-    if scene_scale == "auto":
-        if scene_span < 12.0 and len(boxes) <= 45:
-            eff_scale = "prop"
-        elif scene_span < 28.0:
-            eff_scale = "cottage"
-        else:
-            eff_scale = "town"
-    else:
-        eff_scale = scene_scale
+    eff_scale = infer_scene_scale(scene_span, len(boxes)) if scene_scale == "auto" else scene_scale
 
     # 1. Clone-army check: repeated volumetric architectural/building blocks aligned orthogonally
     clone_groups = collections.defaultdict(list)
@@ -1105,20 +1141,22 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
 
     # 2. Skyline ratio check: max architectural roofline vs median roofline
     solid_non_water = [b for b in boxes if not b["is_water"]]
-    base_z = min((b["lo"][2] for b in solid_non_water), default=0.0)
-    arch_tops = sorted(
-        b["hi"][2] - base_z
-        for b in solid_non_water
-        if not b["is_backdrop"] and not b["is_foliage"] and not b["is_ground"] and b["sz"] >= 1.2
-    )
-    all_tops = sorted(b["hi"][2] - base_z for b in solid_non_water if b["sz"] >= 1.0)
-    skyline_ratio = None
-    arch_max_h = round(arch_tops[-1], 2) if arch_tops else (round(all_tops[-1], 2) if all_tops else 0.0)
-    arch_med_h = round(arch_tops[len(arch_tops) // 2], 2) if arch_tops else (round(all_tops[len(all_tops) // 2], 2) if all_tops else 0.0)
-    if arch_tops and arch_med_h > 0.5:
-        skyline_ratio = round(arch_max_h / arch_med_h, 2)
-    elif all_tops and all_tops[len(all_tops) // 2] > 0.5:
-        skyline_ratio = round(all_tops[-1] / all_tops[len(all_tops) // 2], 2)
+    ground_tops = [b["hi"][2] for b in solid_non_water if b["is_ground"] and not b["is_expected_float"]]
+    architecture = [b for b in solid_non_water if not b["is_backdrop"] and not b["is_foliage"]
+                    and not b["is_ground"] and b["sz"] >= 1.2]
+    if ground_z is not None:
+        base_z, base_source = ground_z, "explicit"
+    elif ground_tops:
+        base_z, base_source = median(ground_tops), "ground_top_median"
+    elif architecture:
+        base_z, base_source = median(b["lo"][2] for b in architecture), "architecture_base_median"
+    else:
+        base_z, base_source = 0.0, "world_origin"
+    skyline = architecture or [b for b in solid_non_water if not b["is_ground"] and b["sz"] >= 1.0]
+    heights = [b["hi"][2] - base_z for b in skyline if b["hi"][2] > base_z]
+    arch_max_h = round(max(heights), 2) if heights else 0.0
+    arch_med_h = round(median(heights), 2) if heights else 0.0
+    skyline_ratio = round(arch_max_h / arch_med_h, 2) if arch_med_h > 0.5 else None
 
     # 3. Terrace elevation tiers: significant distinct ground/walkable base Z bands (>= 1.5m apart)
     tier_zs = sorted(
@@ -1137,7 +1175,7 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
         significant_tiers = [round(tiers[0][0], 2)]
 
     # 4. Living detail & foliage ratio
-    detail_count = sum(1 for b in boxes if b["is_detail"])
+    detail_count = sum(detail_sources.values())
     foliage_count = sum(1 for b in boxes if b["is_foliage"])
     living_detail_ratio = round(detail_count / max(len(boxes), 1), 3)
 
@@ -1175,6 +1213,13 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
 
     # Assemble macro composition warnings
     warnings = []
+    if detail_ids is not None:
+        unknown = sorted(detail_ids.difference(b["key"] for b in boxes))
+        if unknown:
+            warnings.append({
+                "code": "unknown_detail_ids", "count": len(unknown), "sample": unknown[:10],
+                "message": "Some --detail-ids did not match evaluated GIL entity IDs. Check visibility and IDs.",
+            })
     if eff_scale == "town":
         ortho_clones = [c for c in clone_clusters if c["aligned_orthogonal_pct"] >= 85.0]
         if ortho_clones:
@@ -1182,15 +1227,15 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
                 "code": "clone_army_grid",
                 "message": (
                     f"{len(ortho_clones)} building/mass group(s) repeat >=4 times with >=85% orthogonal alignment "
-                    f"(largest: {ortho_clones[0]['count']}x {ortho_clones[0]['size_m']}m). Build 4-6 distinct archetypes with varied heights/yaw/wings."
+                    f"(largest: {ortho_clones[0]['count']}x {ortho_clones[0]['size_m']}m). Inspect shared views. Keep intentional rows or vary massing at decision points."
                 ),
             })
-        if "landmark" in composition_goals and len(arch_tops) >= 4 and skyline_ratio is not None and skyline_ratio < 1.8:
+        if "landmark" in composition_goals and architecture and len(heights) >= 4 and skyline_ratio is not None and skyline_ratio < 1.8:
             warnings.append({
                 "code": "flat_skyline",
                 "message": (
                     f"Architectural skyline_ratio is {skyline_ratio} (< 1.8): max height {arch_max_h}m vs median {arch_med_h}m. "
-                    "Add a taller hero landmark (temple, pagoda, gate, tower) rising >= 1.8x above typical roofs."
+                    "Check the ground baseline and landmark silhouette from the intended approach before changing height."
                 ),
             })
         if "terraces" in composition_goals and len(significant_tiers) < 2:
@@ -1207,8 +1252,8 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
             "code": "repeated_building_prefab",
             "message": (
                 f"{len(reused_buildings)} building prefab(s) appear >= 3 times (largest: prefab {top['prefab_id']} x{top['count']}; "
-                f"building variety {building_variety}). Swap in other building prefabs from search_prefabs.py, or kitbash "
-                "distinct variants (annex, wing, porch, roof or facade changes) so no two neighbors read as copies."
+                f"building variety {building_variety}). Check for unintended copies in player views. "
+                "Vary the roof, entrance or massing where the design calls for different buildings."
             ),
         })
     if eff_scale in ("cottage", "town") and adjacent_duplicates:
@@ -1218,7 +1263,7 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
             "message": (
                 f"{len(adjacent_duplicates)} pair(s) of identical building prefab are placed as direct neighbors "
                 f"(closest: prefab {top_adj['prefab_id']} '{top_adj['a']}' & '{top_adj['b']}', edge gap {top_adj['edge_gap_m']}m). "
-                "Separate identical building IDs with different buildings, foliage, or kitbashed variants."
+                "Keep planned repetition. For unwanted duplicates, compare a new facade or a different site."
             ),
         })
     if eff_scale in ("cottage", "town", "interior") and len(boxes) >= 15 and living_detail_ratio < 0.15:
@@ -1226,7 +1271,7 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
             "code": "sparse_living_detail",
             "message": (
                 f"living_detail_ratio is {living_detail_ratio} ({detail_count}/{len(boxes)} props/foliage, < 0.15). "
-                "Add lanterns, stalls, boats, trees, awnings, furniture, or focal clutter."
+                "Check the classification and inspect key views against the intended activity before adding props."
             ),
         })
     if "ridge" in composition_goals and backdrop_status == "fragmented":
@@ -1234,7 +1279,7 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
             "code": "disjointed_backdrop",
             "message": (
                 f"{len(cliffs)} backdrop cliffs/rocks have isolated gaps up to {backdrop_max_gap}m (> 5.0m). "
-                "Overlap jagged crags + foothills + ridge peaks into an enclosing C-shape backdrop."
+                "Check gaps in the target views and preserve intentional openings."
             ),
         })
     prim_cnt = sum(1 for b in boxes if b["pid"] is not None and 10009001 <= int(b["pid"]) <= 10009009)
@@ -1244,16 +1289,20 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
             "code": "excessive_primitives",
             "message": (
                 f"primitive_ratio is {prim_ratio:.0%} ({prim_cnt}/{len(boxes)}, > 60%) on a {eff_scale}-scale scene. "
-                "Replace stacked boxes/cylinders with verified official architectural, rock, and foliage prefabs."
+                "For intentional primitive builds use --allow-primitives. Otherwise check where a prefab improves the silhouette or fit."
             ),
         })
 
     return {
         "scene_scale": eff_scale,
+        "scene_scale_mode": scene_scale,
         "scene_span_m": round(scene_span, 2),
         "total_entities": len(boxes),
         "primitive_ratio": prim_ratio,
         "skyline_ratio": skyline_ratio,
+        "skyline_base_z_m": round(base_z, 3),
+        "skyline_base_source": base_source,
+        "skyline_sample_count": len(heights),
         "arch_max_height_m": arch_max_h,
         "arch_median_height_m": arch_med_h,
         "terrace_tiers": len(significant_tiers),
@@ -1261,11 +1310,19 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
         "living_detail_count": detail_count,
         "foliage_count": foliage_count,
         "living_detail_ratio": living_detail_ratio,
+        "living_detail_method": "entity_ids" if detail_ids is not None else "keyword_heuristic",
+        "living_detail_sources": dict(detail_sources),
+        "living_detail_note": (
+            "Only listed GIL entity IDs count. The ratio measures inventory, not visible detail."
+            if detail_ids is not None else
+            "Catalog or name keywords can miss props or misclassify structures. Renaming can change this estimate."
+        ),
         "backdrop_cliffs": len(cliffs),
         "backdrop_continuity": backdrop_status,
         "backdrop_max_gap_m": backdrop_max_gap,
         "backdrop_worst_pairs": backdrop_worst_pairs,
         "clone_army_count": len(clone_clusters),
+        "candidates_truncated": max(len(reused_buildings), len(adjacent_duplicates), len(clone_clusters)) > max_findings,
         "building_prefab_instances": building_instances,
         "building_prefab_distinct": len(building_reuse),
         "building_prefab_variety": building_variety,
@@ -1291,6 +1348,9 @@ def main():
     unknown = requested - VALID_CHECKS
     if not requested or unknown:
         print(f"ERROR: invalid --checks {sorted(unknown)}; valid choices: {sorted(VALID_CHECKS)}", file=sys.stderr)
+        sys.exit(2)
+    if args.detail_ids is not None and "composition" not in requested:
+        print("ERROR: --detail-ids requires composition in --checks", file=sys.stderr)
         sys.exit(2)
 
     bpy.ops.wm.open_mainfile(filepath=str(blend_p.resolve()))
@@ -1319,25 +1379,22 @@ def main():
         meta = request_meta(args) if (requested & {"grounding", "clipping", "composition"}) else {}
         rules = load_expected_float(args) if (requested & {"grounding", "composition"}) else None
         eff_scale = args.scene_scale
-        if eff_scale == "auto":
+        if "grounding" in requested and eff_scale == "auto":
             all_xs = [v.x for vs in ent_verts.values() for v in vs]
             all_ys = [v.y for vs in ent_verts.values() for v in vs]
             span_m = max((max(all_xs) - min(all_xs)) if all_xs else 0.0, (max(all_ys) - min(all_ys)) if all_ys else 0.0)
-            if span_m < 12.0 and len(ent_verts) <= 45:
-                eff_scale = "prop"
-            elif span_m < 28.0:
-                eff_scale = "cottage"
-            else:
-                eff_scale = "town"
+            eff_scale = infer_scene_scale(span_m, len(ent_verts))
+            del all_xs, all_ys
         eff_gap_threshold = args.gap_threshold if args.gap_threshold is not None else (0.02 if eff_scale == "prop" else 0.25)
         bd_prefixes = [p.strip() for p in (args.backdrop_prefix or "").split(",") if p.strip()]
         if "grounding" in requested:
             report["checks"]["grounding"] = check_grounding(
                 ent_verts, ent_faces, ent_names, eff_gap_threshold, args.max_findings,
                 meta=meta, rules=rules,
-                ground_z=None if args.no_world_ground else args.ground_z,
+                ground_z=None if args.no_world_ground else (args.ground_z or 0.0),
                 scene_scale=eff_scale,
             )
+            report["checks"]["grounding"]["scene_scale_mode"] = args.scene_scale
         if "coplanar" in requested:
             report["checks"]["coplanar"] = check_coplanar(ent_verts, ent_faces, ent_names, args.max_findings)
         if "clipping" in requested:
@@ -1350,8 +1407,11 @@ def main():
                 rules=rules, scene_scale=args.scene_scale, max_findings=args.max_findings,
                 allow_primitives=args.allow_primitives, composition_goals=args.composition_goal,
                 catalog_text=catalog_text, backdrop_prefixes=bd_prefixes,
+                ground_z=args.ground_z, detail_ids=args.detail_ids,
             )
 
+    report["coverage"] = audit_coverage(report["checks"])
+    print("AUDIT_COVERAGE=" + json.dumps(report["coverage"]))
     if args.out:
         Path(args.out).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"AUDIT_REPORT_WRITTEN={args.out}")

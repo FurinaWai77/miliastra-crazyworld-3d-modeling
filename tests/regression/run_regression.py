@@ -224,6 +224,10 @@ def r5(out: Path):
     if txt:
         sc = tags(txt, "SCENE")[0]
         rec("R5.b", "final scene has 0 blockout entities and verified gia", "blockout" not in sc["categories"] and sc["gia_verified"], sc)
+        verification = tags(txt, "BUILD_SUMMARY")[0]["verification"]
+        rec("R5.readback", "building verifies the binary only",
+            verification == {"gia_wire_readback": "passed", "geometry_audit": "not_run",
+                             "visual_review": "not_run", "in_game": "not_run"}, verification)
     ov_dir, txt = stage("over")
     if txt:
         ov = tags(txt, "SCENE")[0]
