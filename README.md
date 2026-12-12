@@ -35,7 +35,13 @@
 
 ---
 
-支持能读本地文件和执行命令的 AI 助手。先读 [SKILL.md](SKILL.md)，按任务选择构思、局部修改、只读诊断或完整搭建。看图能力取决于当前工具，纯文本环境可测量、导出和生成待审图，视觉结论需另行核实。完整场景默认交付以下文件。
+**没装 Python、Blender 或素材库也能开始。** 让 AI 读 [SKILL.md](SKILL.md) 后直接说想做什么。只用文字就能拿到搭建方案和图元清单。需要文件时，Agent 会检查当前任务所需的工具，让你选择免安装方案、补装所需工具或指定已有路径。
+
+> 可以这样说：“帮我用基础图元做一张长凳。先给我能继续导出的 JSON。如果我的电脑缺软件，请告诉我有哪些选择，等我决定再安装。”
+
+[免安装长凳示例](examples/no-install/bench.json) · [首次使用与缺依赖处理](references/getting-started.md#first-run)
+
+生成和验证文件需要能执行命令的助手或本地终端。完整三维场景默认交付以下文件。
 
 | 文件 | 说明 |
 |---|---|
@@ -77,22 +83,26 @@
 
 | 依赖 | 何时需要 | 用途 |
 |---|---|---|
-| 能读写文件、运行命令的 AI 助手 | 始终需要 | 阅读 Skill 并执行建模流程 |
-| Python 3.10+ | 始终需要 | 导出和回读 `.gia`、搜索预制件 |
+| 能阅读技能文本的助手 | 构思、配色、拆件或编写图元清单 | 无需安装额外软件，未运行时交付可保存的文本 |
+| Python 3.10+ | 导出、回读或搜索时 | 从清单生成 `.gia` 只需标准库和完整技能文件，不用 pip |
 | Blender 4.x / 5.x | 编辑 `.blend` 时 | 建模、测量预制件、渲染预览、几何检查 |
-| 千星素材目录与显示网格 | 使用官方预制件时 | 查找预制件、预览真实外形（使用本机已有文件） |
+| 千星素材目录与显示网格 | 仅在查库、测量和预览对应预制件时 | 查库需要索引，预览真实外形还要对应网格。基础图元不依赖素材库 |
 | Pillow | [低流量审图](references/geometry-and-visual-qa.md#low-traffic-review)或同机位对照时 | 在本地去重、生成审阅拼图或前后对照图，保留原图 |
 | Pillow、NumPy、SciPy、g++ 或 clang++ | 使用折叠纸雕流程时 | 抠图补底、编译椭圆拟合器与拟合画面。按[绘画工作流](references/folded-painting.md)安装所需组件 |
 
-本仓库不含任何游戏模型、贴图、插件或账号数据。
+**找不到 `official_prefab_blender_library.json`？** 这是外部素材索引，安装 Blender 或解压 Skill 不会生成它。已有渊星工具箱的 Blender 素材库时，传入实际安装位置。暂时没有素材库仍可做基础图元、导出和回读。[查看路径示例与排查步骤](references/getting-started.md#first-run)
 
-不确定本机环境能走哪些路线？运行诊断：
+本仓库不含任何游戏模型、贴图、插件或账号数据。不要只复制 `SKILL.md`，离线导出依赖同目录的脚本和模板。
+
+已有 Python 时，可以在技能根目录运行诊断。
 
 ```sh
 python -B scripts/doctor.py --json
 ```
 
 ## 安装
+
+**只用聊天窗口**时，把 [SKILL.md](SKILL.md) 和[长凳示例](examples/no-install/bench.json)作为文本提供给助手，就能先拿到搭建步骤或图元 JSON。生成 `.gia` 时再准备完整目录和 Python 3.10+。需要 `.blend` 时可先用 Blender 自带的 Python。
 
 **通用方式**：在 GitHub 页面点击 **Code → Download ZIP** 并解压，或直接 `git clone`。在你使用的 AI 助手中打开该目录，先让它阅读 [SKILL.md](SKILL.md)，再描述需求。适用于 Claude Code、Codex、Cursor、Gemini CLI 等任何能访问本地文件和终端的工具。
 
@@ -112,7 +122,7 @@ python -B scripts/doctor.py --json
 
 ## 快速上手
 
-先在仓库根目录运行一次纯 Python 的导出测试：
+没有软件时从[免安装方案](references/getting-started.md#first-run)开始。有 Python 时可在仓库根目录运行纯 Python 的导出测试。
 
 ```sh
 python -B scripts/smoke_test.py --mode primitive-json

@@ -115,12 +115,12 @@ def main():
 
 
 def load_native_entities(ids, library_dir):
-    from doctor import find_miliastra_assets
+    from doctor import catalog_help, find_miliastra_assets
     from offline_asset_preview import NativeAssetPreview
 
     root, _ = find_miliastra_assets(library_dir)
     if not root:
-        raise SystemExit("Official preview library missing. Set --library or MILIASTRA_ASSET_LIBRARY_ROOT.")
+        raise SystemExit(catalog_help(library_dir))
     bpy.ops.wm.read_factory_settings(use_empty=True)
     preview = NativeAssetPreview(root)
     errors = preview.prepare(ids, strict=False)

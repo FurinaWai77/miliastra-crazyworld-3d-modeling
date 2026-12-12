@@ -36,7 +36,7 @@ def ensure_miliastra_loaded(host_dir: str | None = None, library_dir: str | None
     from doctor import find_miliastra_assets
 
     lib_root, detected_host = find_miliastra_assets(library_dir, host_dir)
-    if lib_root and not os.environ.get("MILIASTRA_ASSET_LIBRARY_ROOT"):
+    if lib_root:
         os.environ["MILIASTRA_ASSET_LIBRARY_ROOT"] = str(lib_root)
     if detected_host and str(detected_host) not in sys.path:
         sys.path.insert(0, str(detected_host))

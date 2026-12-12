@@ -5,14 +5,20 @@ description: >-
   Miliastra Wonderland (千星奇域) using native prefabs or primitives, Blender,
   and .gia. Use this CrazyWorld (疯狂世界) skill for props, pixel or voxel art,
   paintings, folded paper art, buildings, routes, scenic layouts, levels, art direction, design studies, visual reference matching,
-  read-only scene comparisons, occlusion checks, prefab
-  lookup, geometry diagnostics, and GIA export or readback.
+  read-only scene comparisons, occlusion checks, prefab lookup, first-time
+  setup, missing asset catalogs, geometry diagnostics, and GIA export or readback.
   General Blender, Lua, and gameplay-node work belong to their own workflows.
 ---
 
 # 千星奇域 · 疯狂世界 3D 建模
 
 先按用户要的结果选路线。只读当前任务需要的章节。脚本路径相对本技能目录，原始输入只读，修改在工作副本上进行。
+
+## 新手入口 · 没装软件也能开始
+
+1. **先看交付目标。** 构思、搭建步骤、配色、件数估算和[基础图元 JSON 草稿](examples/no-install/bench.json)只需读写文字。直接做，不运行安装或环境检查。用米制中心点，Y 向上，参见[尺寸与后续导出](references/getting-started.md#first-run)。不能写文件就输出可保存的文本。说明尚未执行或验证的部分。
+2. **需要成品时只查相关能力。** 纯图元 `.gia` 用完整技能目录和 Python 3.10+ 标准库即可。需要工程或渲染时先找 Blender，优先复用其自带的 Python。查官方预制件需要素材索引，真实外形另需显示网格。环境不明时用可用的 Python 运行 `scripts/doctor.py`。缺依赖时读[首次使用与缺依赖处理](references/getting-started.md#first-run)，勿因缺少 `official_prefab_blender_library.json` 停掉无关任务。
+3. **缺必需项时由 Agent 给出选择。** 说清缺什么、影响哪项交付。给出“先做免安装方案”“只安装本次所需项”“使用已有安装或素材路径”中适用的选项。已有授权按范围执行，未获许可不安装。用户不装时继续可做部分，保留原目标的待办。装好或重定位后复测并接着做原任务。不要把指定预制件悄悄换成图元。
 
 ## 默认节省上下文与上传流量
 
@@ -26,7 +32,7 @@ description: >-
 |---|---|---|
 | 只要构思或拆件估算 | 按[造型语言](references/shape-language.md)从动作推导轮廓与空隙 | 给出可区分的造型、件数估计、删减顺序与待验证项。纯文字方案到此结束 |
 | 只读比较已有工程 | 用[同机位对照](references/art-comparisons.md)检查两份视图，必要时[测遮挡](references/visibility.md) | 在独立目录保存诊断，报告各机位差异及证据，保留输入 |
-| 查素材、选型 | `python -B scripts/search_prefabs.py --query "石阶"`，见[素材速查](references/prefab-cheatsheet.md) | 返回 ID、候选理由、尺寸来源。需要精确贴合时才量网格 |
+| 查素材、选型 | 有目录用 `python -B scripts/search_prefabs.py --query "石阶"`。无目录先查[随附素材速查](references/prefab-cheatsheet.md) | 标明案例候选或本机实查、尺寸来源。精确贴合需量网格 |
 | 只导出或检查文件 | [离线 GIA 命令](scripts/offline_gia/使用说明.md)，核对输入与后端 | 比较源数据与实际文件，无需搭场景、搜图或渲染 |
 | 只点评截图 | 优先看会话中已有的图，必要时查看局部，按下表选题材 | 指出问题所在的具体构件、先改哪一项、在哪个视角复查。无需改文件 |
 | 局部精修 | 先记允许改动的对象与属性，保存修改前的真实视图 | 只改指定范围。只准调色时固定几何与光照，遮挡另列。复查相邻视角及未改对象 |
@@ -68,7 +74,7 @@ description: >-
 
 ## 素材与预算
 
-- 现代城市默认用原生 3D 基础图元。其他风格先查千星素材库，含[动态单位类别中的可用固定模型](references/routes-and-capabilities.md#use-prefabs-from-dynamic-unit-categories)。形状或用途不符再补图元。服从指定素材。
+- 现代城市默认用原生 3D 基础图元。其他风格有库时先查千星素材库，含[动态单位类别中的可用固定模型](references/routes-and-capabilities.md#use-prefabs-from-dynamic-unit-categories)。形状或用途不符再补图元。无库且未限定素材、图元能满足交付时直接用图元。服从指定素材。
 - 用 `scripts/prefab_bounds.py` 量陌生或紧配合素材，把本场景测量文件传给 `MiliastraSceneBuilder(bounds_path=...)`。直立或仅偏航时可用 `b.fit(...)` 定高度。倾斜、门洞、支撑看变换后的实际网格。旋转、材质、透明、碰撞及攀爬见[后端兼容](references/backend-compatibility.md)。
 - 同一整栋预制件默认最多用两次，错开视线和轮廓。规则街区可保留有意重复。完整新场景按 500 件起估，按可见需要调整，禁止为凑数填满留白。具体上限、计数范围与 [classic / unlimited 模式](references/routes-and-capabilities.md#budget-and-export-mode)优先。
 

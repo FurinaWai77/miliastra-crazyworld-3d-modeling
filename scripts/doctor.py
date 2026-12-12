@@ -7,6 +7,7 @@ states: found | loadable | verified | missing.
 """
 import argparse
 import glob
+import importlib.util
 import json
 import os
 import platform
@@ -43,54 +44,103 @@ def find_blender(explicit: str | None = None) -> str | None:
     return None
 
 
-def find_miliastra_assets(explicit_lib: str | None = None, explicit_host: str | None = None):
-    lib_candidates = []
-    host_candidates = []
-    if explicit_lib:
-        lib_candidates.append(Path(explicit_lib))
-    if os.environ.get("MILIASTRA_ASSET_LIBRARY_ROOT"):
-        lib_candidates.append(Path(os.environ["MILIASTRA_ASSET_LIBRARY_ROOT"]))
-    if explicit_host:
-        host_candidates.append(Path(explicit_host))
-    if os.environ.get("MILIASTRA_HOST_DIR"):
-        host_candidates.append(Path(os.environ["MILIASTRA_HOST_DIR"]))
+CATALOG_NAME = "official_prefab_blender_library.json"
 
-    roots = [Path.home()]
+
+def default_asset_roots():
+    yield Path.home()
     if platform.system() == "Windows":
-        for drv in ("C:", "D:", "E:", "F:"):
-            p = Path(f"{drv}/")
-            if p.exists():
-                roots.append(p)
-        local_app = os.environ.get("LOCALAPPDATA")
-        if local_app:
-            roots.append(Path(local_app))
+        import ctypes
+
+        for name in ("LOCALAPPDATA", "APPDATA", "ProgramFiles", "ProgramFiles(x86)"):
+            if os.environ.get(name):
+                yield Path(os.environ[name])
+        if os.environ.get("LOCALAPPDATA"):
+            yield Path(os.environ["LOCALAPPDATA"]) / "Programs"
+        # Only check fixed volumes. Avoid probing mapped drives or removable media.
+        for drive in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+            root = Path(f"{drive}:/")
+            if ctypes.windll.kernel32.GetDriveTypeW(str(root)) == 3:
+                yield root
     else:
-        roots.extend([Path("/opt"), Path.home() / ".local/share"])
+        yield Path("/opt")
+        yield Path.home() / ".local/share"
 
-    seen = set()
-    for r in roots:
-        for rel in (
-            "YuanxingTools/YuanxingTools/blender/versions",
-            "YuanxingTools/blender/versions",
-        ):
-            base = r / rel
-            if base.is_dir():
-                for lib_json in sorted(base.glob("*/*/libraries/0/library/official_prefab_blender_library.json"), reverse=True):
-                    lib_dir = lib_json.parent
-                    if str(lib_dir) not in seen:
-                        seen.add(str(lib_dir))
-                        lib_candidates.append(lib_dir)
-                for host_dir in sorted(base.glob("*/*/resources/host"), reverse=True):
-                    if (host_dir / "miliastra_ugc").is_dir():
-                        host_candidates.append(host_dir)
 
-    lib_root = next((p.resolve() for p in lib_candidates if (p / "official_prefab_blender_library.json").is_file()), None)
-    if lib_root and not host_candidates:
-        inferred = lib_root.parent.parent.parent / "resources/host"
-        if (inferred / "miliastra_ugc").is_dir():
-            host_candidates.append(inferred)
-    host_root = next((p.resolve() for p in host_candidates if (p / "miliastra_ugc").is_dir()), None)
-    return (str(lib_root) if lib_root else None), (str(host_root) if host_root else None)
+def version_folders(root: Path, *, explicit: bool):
+    """Known YuanxingTools layouts, including a user-selected install or blender directory."""
+    if explicit:
+        yield root / "blender/versions"
+        if root.name.lower() == "blender":
+            yield root / "versions"
+        elif root.name.lower() == "versions":
+            yield root
+    for prefix in (root / "YuanxingTools", root / "YuanxingTools/YuanxingTools"):
+        yield prefix / "blender/versions"
+
+
+def installed_builds(roots, *, explicit: bool):
+    for root in roots:
+        for base in version_folders(root, explicit=explicit):
+            if not base.is_dir():
+                continue
+            try:
+                versions = sorted(base.iterdir(), key=lambda p: tuple(map(int, re.findall(r"\d+", p.name))), reverse=True)
+                for version in versions:
+                    if version.is_dir():
+                        yield from sorted(version.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True)
+            except OSError:
+                continue
+
+
+def find_miliastra_assets(explicit_lib: str | None = None, explicit_host: str | None = None):
+    requested = explicit_lib or os.environ.get("MILIASTRA_ASSET_LIBRARY_ROOT")
+    requested_host = explicit_host or os.environ.get("MILIASTRA_HOST_DIR")
+    host = Path(requested_host).expanduser() if requested_host else None
+    library = None
+    if requested:
+        path = Path(requested).expanduser()
+        if path.is_file() and path.name.lower() == CATALOG_NAME.lower():
+            library = path.parent
+        elif (path / CATALOG_NAME).is_file():
+            library = path
+        roots = [path]
+    else:
+        roots = default_asset_roots()
+
+    if library is None:
+        for build in installed_builds(roots, explicit=bool(requested)):
+            catalogs = sorted(p for p in build.glob(f"libraries/*/library/{CATALOG_NAME}") if p.is_file())
+            if catalogs:
+                library = catalogs[0].parent
+                break
+            if not host and (build / "resources/host/miliastra_ugc").is_dir():
+                host = build / "resources/host"
+
+    if library and not requested_host:
+        host = library.parent.parent.parent / "resources/host"
+    lib_root = str(library.resolve()) if library else None
+    host_root = str(host.resolve()) if host and (host / "miliastra_ugc").is_dir() else None
+    return lib_root, host_root
+
+
+def catalog_help(path=None):
+    requested = path or os.environ.get("MILIASTRA_ASSET_LIBRARY_ROOT")
+    where = f"at {requested}" if requested else "in known YuanxingTools locations"
+    return (f"{CATALOG_NAME} not found {where}. This external catalog is not bundled with the skill. "
+            "Pass --library with the catalog file, its parent folder or the YuanxingTools installation, "
+            "or set MILIASTRA_ASSET_LIBRARY_ROOT. If absent, prepare the Blender asset library first. "
+            "Primitive builds and offline GIA export do not require it.")
+
+
+def read_prefabs(path: Path):
+    data = json.loads(path.read_bytes())
+    prefabs = data.get("prefabs") if isinstance(data, dict) else None
+    if not isinstance(prefabs, list) or not prefabs:
+        raise ValueError("Expected a non-empty 'prefabs' list. Check library preparation and the selected file.")
+    if any(not isinstance(p, dict) or not str(p.get("prefab_id")).isdecimal() or int(p["prefab_id"]) < 1 for p in prefabs):
+        raise ValueError("Catalog contains an invalid or missing prefab_id.")
+    return prefabs
 
 
 def probe_blender_version(blender_bin: str) -> tuple[str, str | None]:
@@ -226,7 +276,7 @@ def probe_local_gia_exporter() -> dict:
 def main():
     ap = argparse.ArgumentParser(description="Read-only environment probe for Miliastra 3D modeling.")
     ap.add_argument("--blender", help="Explicit path to Blender executable")
-    ap.add_argument("--library", help="Explicit path to official prefab library root")
+    ap.add_argument("--library", help="Catalog file, containing library directory or YuanxingTools installation")
     ap.add_argument("--host-dir", help="Explicit path to resources/host containing miliastra_ugc")
     ap.add_argument("--skip-blender-probe", action="store_true", help="Check files only for native previews and the optional add-on")
     ap.add_argument("--json", action="store_true", help="Emit JSON output")
@@ -246,7 +296,11 @@ def main():
         "miliastra_ugc": {"status": "missing", "host_dir": host_root, "details": None, "error": None},
         "gia_binary_export": local_gia,
         "optional_node": {"status": "found" if shutil.which("node") else "missing", "path": shutil.which("node")},
-        "available_routes": ["primitive-json"] + (["plugin-free-gia", "static-gia"] if local_gia["status"] == "verified" else [])
+        "optional_tools": {
+            "python_modules_found": {name: importlib.util.find_spec(name) is not None for name in ("PIL", "numpy", "scipy")},
+            "painting_compiler": shutil.which("g++") or shutil.which("clang++"),
+        },
+        "available_routes": ["text-plan", "primitive-json"] + (["plugin-free-gia", "static-gia"] if local_gia["status"] == "verified" else [])
         + (["grouped-compatibility"] if local_gia.get("grouped_compatibility", {}).get("status") == "verified" else []),
         "next_steps": [],
     }
@@ -260,20 +314,19 @@ def main():
                 report["available_routes"].append("blender-plugin-free-extract")
 
     if lib_root:
-        cat_path = Path(lib_root) / "official_prefab_blender_library.json"
+        cat_path = Path(lib_root) / CATALOG_NAME
         try:
-            data = json.loads(cat_path.read_bytes())
-            if not isinstance(data, dict) or not isinstance(data.get("prefabs"), list):
-                raise ValueError("Catalog JSON missing top-level 'prefabs' list.")
+            prefabs = read_prefabs(cat_path)
             report["prefab_catalog"] = {
                 "status": "loadable",
                 "library_root": lib_root,
                 "catalog_json": str(cat_path),
-                "prefab_count": len(data["prefabs"]),
+                "prefab_count": len(prefabs),
                 "error": None,
             }
             preview_bin = blender_bin if report["blender"]["status"] == "verified" and not args.skip_blender_probe else None
-            report["native_meshes"] = probe_native_meshes(Path(lib_root), data["prefabs"], preview_bin)
+            report["native_meshes"] = probe_native_meshes(Path(lib_root), prefabs, preview_bin)
+            report["available_routes"].append("prefab-search")
             if report["native_meshes"]["status"] == "verified":
                 report["available_routes"].append("blender-plugin-free-native-preview")
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
@@ -298,8 +351,12 @@ def main():
 
     if report["blender"]["status"] != "verified":
         report["next_steps"].append("Point BLENDER_BIN (or --blender) to Blender 4.x/5.x for 3D scene editing, extraction, diagnostics, and rendering.")
-    if report["prefab_catalog"]["status"] != "loadable":
-        report["next_steps"].append("Set MILIASTRA_ASSET_LIBRARY_ROOT (or --library) to the official library for default 3D modeling.")
+    source = "MILIASTRA_ASSET_LIBRARY_ROOT" if os.environ.get("MILIASTRA_ASSET_LIBRARY_ROOT") else "auto"
+    report["prefab_catalog"]["source"] = "--library" if args.library else source
+    if not lib_root:
+        report["next_steps"].append(catalog_help(args.library))
+    elif report["prefab_catalog"]["status"] != "loadable":
+        report["next_steps"].append("The catalog was found but could not be loaded. Check prefab_catalog.error and prepare the library again.")
     else:
         meshes = report["native_meshes"]
         if meshes["status"] == "missing" or meshes["present_files"] < meshes["referenced_files"]:
@@ -322,7 +379,7 @@ def main():
     print(f"Python         : [{report['python']['status']}] {report['python']['version']}")
     print(f"Blender        : [{report['blender']['status']}] {report['blender']['version'] or ''} ({report['blender']['path'] or 'not found'})")
     cat = report["prefab_catalog"]
-    print(f"Prefab Catalog : [{cat['status']}] count={cat.get('prefab_count')} ({cat.get('library_root') or 'not found'})")
+    print(f"Prefab Catalog : [{cat['status']}] source={cat['source']} count={cat.get('prefab_count')} ({cat.get('library_root') or 'not found'})")
     if cat.get("error"):
         print(f"  catalog_err  : {cat['error']}")
     meshes = report["native_meshes"]
@@ -337,6 +394,10 @@ def main():
         print(f"  probe_err    : {ugc['error']}")
     print(f"GIA Export     : [{report['gia_binary_export']['status']}] {report['gia_binary_export']['note']}")
     print(f"Node (optional): [{report['optional_node']['status']}]")
+    tools = report["optional_tools"]
+    print("Optional art   : " + ", ".join(f"{key}={'found' if found else 'missing'}"
+                                          for key, found in tools["python_modules_found"].items())
+          + f", compiler={tools['painting_compiler'] or 'missing'}")
     print(f"Ready Routes   : {', '.join(report['available_routes'])}")
     print("Next Steps:")
     for step in report["next_steps"]:

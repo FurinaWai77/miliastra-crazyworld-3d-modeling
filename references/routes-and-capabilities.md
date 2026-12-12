@@ -6,6 +6,7 @@ Choose the requested operation and artifact first, then choose the modeling appr
 
 | Operation | Required capabilities | Optional evidence or outputs |
 |---|---|---|
+| Plan a build or draft primitive components | A text assistant and [the supplied example](../examples/no-install/bench.json) | Follow [first run](getting-started.md#first-run) to choose a runtime for actual export. |
 | Search the local Miliastra prefab catalog | Python and `official_prefab_blender_library.json` | Blender plus native display meshes for measured bounds or previews |
 | Export or compare a `.gia` using `.request` or native components | Python and [the matching input for the selected backend](../scripts/offline_gia/使用说明.md) | Blender if the source is `.blend` or the user wants previews |
 | Make pixel art, a geometric mosaic, or voxels | [Native component mapping](./2d-primitive-art.md) or `scripts/voxel_art.py` | Blender for editable scenes or rendered previews. Python alone can export a prepared component list. |

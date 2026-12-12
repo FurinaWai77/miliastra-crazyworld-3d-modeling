@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from doctor import find_miliastra_assets
+from doctor import CATALOG_NAME, catalog_help, find_miliastra_assets, read_prefabs
 
 
 def positive_int(value: str) -> int:
@@ -65,7 +65,7 @@ ART_ROLES = {
 def main():
     ap = argparse.ArgumentParser(description="Search official Miliastra prefab catalog.")
     ap.add_argument("--catalog", help="Direct path to official_prefab_blender_library.json")
-    ap.add_argument("--library", help="Path to library root containing official_prefab_blender_library.json")
+    ap.add_argument("--library", help="Catalog file, containing library directory or YuanxingTools installation")
     ap.add_argument("--query", "-q", default="", help="Case-insensitive keyword matched against name, category, tags, or ID")
     ap.add_argument("--role", choices=sorted(ROLE_KEYWORDS), help="Functional role preset (wall|floor|roof|pillar|stair|door|window|tree|rock|water|light|furniture)")
     ap.add_argument("--id", type=int, help="Exact prefab_id lookup")
@@ -80,25 +80,19 @@ def main():
     ap.add_argument("--json", action="store_true", help="Emit JSON output")
     args = ap.parse_args()
 
-    cat_path = Path(args.catalog) if args.catalog else None
+    cat_path = Path(args.catalog).expanduser() if args.catalog else None
     if not cat_path:
         lib_root, _ = find_miliastra_assets(args.library, None)
         if lib_root:
-            cat_path = Path(lib_root) / "official_prefab_blender_library.json"
+            cat_path = Path(lib_root) / CATALOG_NAME
 
     if not cat_path or not cat_path.is_file():
-        print(
-            "ERROR: official_prefab_blender_library.json not found. "
-            "Pass --catalog/--library or set MILIASTRA_ASSET_LIBRARY_ROOT.",
-            file=sys.stderr,
-        )
+        print("ERROR:", catalog_help(args.catalog or args.library), file=sys.stderr)
         sys.exit(2)
 
     try:
-        raw = json.loads(cat_path.read_bytes())
-        if not isinstance(raw, dict) or not isinstance(raw.get("prefabs"), list):
-            raise ValueError("Expected top-level JSON object containing a 'prefabs' list.")
-    except Exception as exc:
+        prefabs = read_prefabs(cat_path)
+    except (OSError, ValueError) as exc:
         print(f"ERROR: Failed to parse prefab catalog '{cat_path}': {exc}", file=sys.stderr)
         sys.exit(2)
 
@@ -111,15 +105,12 @@ def main():
         except (OSError, ValueError) as exc:
             ap.error(f"cannot read --bounds: {exc}")
 
-    prefabs = raw["prefabs"]
     q = args.query.strip().lower()
     cat_q = args.category.strip().lower()
 
     results = []
     for p in prefabs:
-        if not isinstance(p, dict):
-            continue
-        pid = int(p.get("prefab_id", 0))
+        pid = int(p["prefab_id"])
         name = str(p.get("name") or p.get("display_name") or "")
         category = str(p.get("category") or p.get("group") or "")
         tags = " ".join(str(t) for t in (p.get("tags") or []))

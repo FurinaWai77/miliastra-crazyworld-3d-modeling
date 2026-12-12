@@ -110,8 +110,10 @@ def infer_scene_scale(span_m, count):
 
 
 def try_load_miliastra(host_dir: str | None, lib_dir: str | None):
-    if lib_dir:
-        os.environ["MILIASTRA_ASSET_LIBRARY_ROOT"] = lib_dir
+    from doctor import find_miliastra_assets
+    library, _ = find_miliastra_assets(lib_dir, host_dir)
+    if library:
+        os.environ["MILIASTRA_ASSET_LIBRARY_ROOT"] = library
     if host_dir and host_dir not in sys.path:
         sys.path.insert(0, host_dir)
     try:

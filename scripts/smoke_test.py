@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from doctor import find_blender, find_miliastra_assets, probe_blender_version
+from doctor import CATALOG_NAME, catalog_help, find_blender, find_miliastra_assets, probe_blender_version, read_prefabs
 from export_gia import export_request_to_gia
 
 
@@ -90,19 +90,16 @@ def run_primitive_smoke(tmp_dir: Path) -> dict:
     }
 
 
-def run_blender_smoke(tmp_dir: Path, mode: str, blender_bin: str, lib_root: str | None, host_root: str | None) -> dict:
+def run_blender_smoke(tmp_dir: Path, mode: str, blender_bin: str, library: str | None, host_dir: str | None) -> dict:
     require_ugc = mode == "blender-ugc"
     catalog_count = None
+    lib_root = host_root = None
     if require_ugc:
+        lib_root, host_root = find_miliastra_assets(library, host_dir)
         try:
             if not lib_root:
-                raise ValueError("Prefab catalog not found. Set MILIASTRA_ASSET_LIBRARY_ROOT or pass --library.")
-            path = Path(lib_root) / "official_prefab_blender_library.json"
-            prefabs = json.loads(path.read_bytes())["prefabs"]
-            if not isinstance(prefabs, list) or not prefabs:
-                raise ValueError("Expected a non-empty 'prefabs' list.")
-            if not all(isinstance(prefab, dict) and prefab.get("prefab_id") for prefab in prefabs):
-                raise ValueError("Prefab catalog contains an entry without a prefab_id.")
+                raise ValueError(catalog_help(library))
+            prefabs = read_prefabs(Path(lib_root) / CATALOG_NAME)
             catalog_count = len(prefabs)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             return {"mode": mode, "passed": False, "errors": [f"Prefab catalog check failed: {exc}"]}
@@ -332,16 +329,14 @@ def main():
     ap = argparse.ArgumentParser(description="Single-object cold-start smoke test.")
     ap.add_argument("--mode", choices=("auto", "primitive-json", "blender-basic", "blender-ugc"), default="auto")
     ap.add_argument("--blender", help="Path to Blender executable")
-    ap.add_argument("--library", help="Path to official prefab library root")
+    ap.add_argument("--library", help="Catalog file, containing library directory or YuanxingTools installation for blender-ugc")
     ap.add_argument("--host-dir", help="Path to resources/host containing miliastra_ugc")
     ap.add_argument("--json", action="store_true", help="Emit JSON output")
     args = ap.parse_args()
 
-    blender_bin = find_blender(args.blender)
-    lib_root, host_root = find_miliastra_assets(args.library, args.host_dir)
-
     mode = args.mode
-    if mode != "primitive-json" and blender_bin:
+    blender_bin = None if mode == "primitive-json" else find_blender(args.blender)
+    if blender_bin:
         status, version = probe_blender_version(blender_bin)
         if status != "verified":
             if mode != "auto" or args.blender or os.environ.get("BLENDER_BIN"):
@@ -358,7 +353,7 @@ def main():
             if not blender_bin:
                 print(f"ERROR: --mode {mode} requested but Blender was not found.", file=sys.stderr)
                 sys.exit(2)
-            res = run_blender_smoke(tmp, mode, blender_bin, lib_root, host_root)
+            res = run_blender_smoke(tmp, mode, blender_bin, args.library, args.host_dir)
 
     if args.json:
         print(json.dumps(res, ensure_ascii=False, indent=2))
