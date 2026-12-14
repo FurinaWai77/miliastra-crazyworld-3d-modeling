@@ -1,4 +1,6 @@
 """Composition controls and complete/partial evaluated audit reports."""
+import contextlib
+import io
 import json
 import subprocess
 import sys
@@ -102,6 +104,49 @@ class AuditCoverageTests(unittest.TestCase):
         names = {1: "倚山坊·山窗", 2: "Bridge", 3: "远山·西"}
         meshes = {i: [(i, 0, 0), (i+3, 3, 5)] for i in names}
         self.assertEqual(audit.check_composition(meshes, names)["backdrop_cliffs"], 1)
+
+    def test_grounding_option_ranges(self):
+        args = ["--blend", "test.blend"]
+        for option in ("--ground-z", "--gap-threshold"):
+            values = ["nan", "inf", "-inf"]
+            if option == "--gap-threshold":
+                values.extend(["-0.01", "0"])
+            for value in values:
+                with self.subTest(option=option, value=value), contextlib.redirect_stderr(io.StringIO()) as err:
+                    with self.assertRaises(SystemExit) as exc:
+                        audit.parse_args([*args, f"{option}={value}"])
+                    self.assertEqual(exc.exception.code, 2)
+                    self.assertIn(f"{option} must be finite", err.getvalue())
+        parsed = audit.parse_args([*args, "--ground-z=-4", "--gap-threshold=0.01"])
+        self.assertEqual((parsed.ground_z, parsed.gap_threshold), (-4, 0.01))
+
+    def test_world_ground_respects_threshold_and_five_cm_cap(self):
+        blender = find_blender()
+        if not blender:
+            self.skipTest("Requires Blender")
+        program = f"""import sys,bpy
+sys.path.insert(0, {str(SCRIPTS)!r})
+import audit_scene as audit
+for plane in (0.0, 100.0):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for i, gap_mm in enumerate((-10, 0, 10, 11, 20, 21, 40, 50, 51)):
+        bpy.ops.mesh.primitive_cube_add(size=.5, location=(2*i, 0, plane + .25 + gap_mm/1000))
+        bpy.context.object.name = str(gap_mm)
+    v,f,n = audit.extract_evaluated_meshes(bpy.context.scene)
+    for threshold, expected in ((.01, [11,20,21,40,50,51]), (.02, [21,40,50,51]), (.25, [51])):
+        g = audit.check_grounding(v, f, n, threshold, 50, ground_z=plane)
+        actual = sorted(int(r["name"]) for r in g["full_float_candidates"])
+        assert actual == expected, (plane, threshold, actual)
+        assert g["world_ground_entities"] == len(n) - len(expected), g
+        assert g["world_ground_tolerance_m"] == min(threshold, .05), g
+    g = audit.check_grounding(v, f, n, .02, 50, ground_z=None)
+    assert g["world_ground_entities"] == 0 and g["full_float_count"] == len(n), g
+    assert g["world_ground_tolerance_m"] is None, g
+"""
+        p = subprocess.run([blender, "--background", "--factory-startup", "--disable-autoexec",
+                            "--python-exit-code", "1", "--python-expr", program],
+                           capture_output=True, timeout=90)
+        self.assertEqual(p.returncode, 0, (p.stdout+p.stderr)[-1400:])
 
     def test_water_is_not_a_foundation(self):
         blender = find_blender()

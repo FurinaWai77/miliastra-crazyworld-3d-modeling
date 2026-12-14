@@ -4,6 +4,8 @@ Automated geometry probes and visual inspection are complementary **bug-discover
 
 ## Low-traffic review
 
+审计与查重报告使用独立的 `.json`，网页预览用 `.html`。输出避开工程、请求文件、相机、悬空豁免清单及其硬链接。使用 `--no-embed` 时会自动生成同名 `.glb`，无需再给 `--glb-out` 指定相同位置。
+
 把原始资料、完整结果和审阅记录留在本地。先用名称、尺寸、OCR、审计或遮挡数据定位问题。已在会话看过的图直接沿用观察记录。新图优先用下面的本地工具，需要 Pillow。未安装时使用现有缩略图或本地查看器，其他检查照常进行。
 
 1. 每个工程和审阅目的共用一个独立工作目录。读取 `render_manifest.json` 的文件顺序和哈希，或直接列出本地参考图路径。不要遍历整个资源库。
@@ -72,9 +74,10 @@ Pass `--allow-primitives` when auditing a primitive-built modern city or another
    - Evaluates visible instances into world-space triangles via Blender's `depsgraph`. **Only upward-facing triangles (`normal.z > 0.1`) enter the support BVH**, preventing an entity's own bottom face or overhead undersides from creating coplanar ray-hit ties on objects resting flush on a floor slab.
    - Clusters each object's **true lowest mesh vertices** (`v.z <= z_min + 0.05 m`) on a `0.2 m` XY grid (up to 9 real foot/bottom sample points—avoiding blind AABB corner probes on L-shaped or multi-leg meshes).
    - Starts downward rays at `sample_z + 0.05 m` (**strictly below overhead bridge girders/arches**, skipping self, continuing below water surfaces for solid foundations and allowing water contact for boats and aquatic plants), classifying hits into `solid`, `water`, or `none`.
-   - Separates **`full_float_candidates`** (`min_gap > threshold`) from **`partial_overhang_candidates`** (`max_gap > threshold` while some points are supported), reports `skipped_macro_entities` (`> 80 m` sea/sky/terrain volumes), and counts unsupported entities whose bottom sits at/below `--ground-z` (default `0.0`; disable with `--no-world-ground`) in `world_ground_entities`.
+   - Separates **`full_float_candidates`** (no support or `min_gap > threshold`) from **`partial_overhang_candidates`** (some points are supported and others miss or exceed the threshold). `skipped_macro_entities` includes objects wider or deeper than 80 m or thinner than 5 cm.
+   - When no probe finds support, the implicit ground plane at `--ground-z` (default 0 m) counts bottoms at or below the plane, or within `min(gap_threshold_m, 0.05 m)` above it, in `world_ground_entities`. The upper boundary is inclusive with allowance for Blender coordinate rounding. For example, a 4 cm gap is flagged at prop scale and accepted at the default town threshold. Solid objects over water still need actual support. Check `world_ground_tolerance_m` in the report or disable this fallback with `--no-world-ground` (tolerance becomes `null`).
    - **Designed floating/hanging annotations, clustering & abuse guard**: Declare only genuinely hanging/mounted/floating-by-design parts with `float_ok=True` in `scene_builder` (auto-loaded via `<request>.expected_float.json`) or `--expected-float "island_,id:20001172,@expected.json"`. Each candidate records `expected` and `rule`; `full_float_clusters` / `partial_overhang_clusters` aggregate **all** candidates by name stem + count + bottom Z range; candidate lists put unexpected entries first. Totals include every candidate; `--max-findings` caps the displayed list. `audit_scene.py` tracks `expected_float_ratio` and emits `excessive_expected_float` (at least five exemptions and `> 15%` for `prop`/`cottage`/`gameplay`, or `> 35%` for `town`/`interior` with the same minimum) and `structural_expected_float` (`>= 3` grounded structural/terrain entities such as piers, roads, rocks, trees, roofs exempted) so bulk auto-tagging cannot silently whitewash floating props or unverified supports. Treat `expected_float` as an unverified author declaration—never as a substitute for visual inspection. Pass `--fail-on-unexpected` to exit `3` when `unexpected_full_float_count > 0`.
-   - **Limits**: Discrete vertex sampling can still miss narrow mid-span gaps. Default `--gap-threshold` is auto-selected (`0.02 m` when `--scene-scale prop` or inferred `prop`, `0.25 m` otherwise); pass `--gap-threshold` explicitly to override.
+   - **Limits**: Discrete vertex sampling can still miss narrow mid-span gaps. Default `--gap-threshold` is auto-selected (`0.02 m` when `--scene-scale prop` or inferred `prop`, `0.25 m` otherwise). Set a finite positive `--gap-threshold` to override. `--ground-z` accepts any finite height.
 3. **`coplanar` (Horizontal-Slab Candidate Pre-Filter)**:
    - Identifies nearly flat upward-facing surfaces (`normal.z > 0.85`, upward-vertex vertical span `<= 0.15 m`) whose top planes lie within `0.012 m` and whose horizontal XY bounding boxes overlap by `>= 0.5 m²`, then casts an eye-height (`+1.55 m`) downward visibility ray at the overlap centroid to filter buried pairs. Emits a `severe_coplanar_zfight` warning when `dz <= 0.005 m` and `aabb_overlap_xy_m2 >= 1.0 m²`.
    - **Explicit Limits**: This fast pre-filter uses horizontal AABB overlap of upward-facing vertices—**not** exact 2D polygon triangle clipping. It may produce false positives on concave/L-shaped meshes and will miss steeply tilted coplanar ramps (`span > 0.15 m`). Treat its output strictly as a shortlist for visual inspection or targeted triangle-pair intersection checks.
@@ -137,6 +140,10 @@ Render and inspect the views relevant to the changed geometry or requested compa
    - Confirm `WEBGL_PREVIEW_SUMMARY.embedded` is true. Open a copy of the final HTML alone via `file://` in an offline WebGL 2 browser. Inspect the actual scene and compare it with the approved views. Exercise orbit, zoom and camera presets. File selection, missing assets, empty views, unusable controls or material errors that change the intended appearance require correction and another test before delivery.
 
    - Overview, Eye-Level, Rear and Top presets use the model's bounds in world space. The viewer also offers lighting presets, a ground grid and auto-rotation. Meshes include any bounding-box proxies present in the `.blend`.
+
+### 草顶与岩壁
+
+有草顶岩台时，在网页和工程中对照同一片树林的坡面与侧壁。能旋转和切换机位只证明交互可用。若草顶和岩壁在网页里都呈灰色，检查原生材质的混合遮罩、顶点色和颜色贴图。按坡向近似混合时先核实导出网格的局部朝向及实例变换，用实际朝上的面验证，避免把岩底染绿。只在预览端修复显示差异，再独立离线打开复看，记录近似范围。
 
 ### Follow the player's route
 

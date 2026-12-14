@@ -36,6 +36,8 @@ def parse_args():
 
 def main():
     args = parse_args()
+    from output_paths import validate_outputs
+    validate_outputs([], [(args.out, (".png",))])
     ids = [x.strip() for x in args.ids.split(",") if x.strip()]
     if not ids or len(ids) > 25:
         print("ERROR: Provide between 1 and 25 comma-separated prefab IDs.", file=sys.stderr)

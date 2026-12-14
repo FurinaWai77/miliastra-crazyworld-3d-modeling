@@ -68,7 +68,7 @@ def main():
     ap = argparse.ArgumentParser(description="Search official Miliastra prefab catalog.")
     ap.add_argument("--catalog", help="Direct path to official_prefab_blender_library.json or XingGou inventory.json")
     ap.add_argument("--library", help="Catalog file, library directory or YuanxingTools / XingGou root")
-    ap.add_argument("--query", "-q", default="", help="Case-insensitive keyword matched against name, category, tags, or ID")
+    ap.add_argument("--query", "-q", action="append", default=[], help="Match name, category, tags or ID, repeat for any keyword")
     ap.add_argument("--role", choices=sorted(ROLE_KEYWORDS), help="Functional role preset (wall|floor|roof|pillar|stair|door|window|tree|rock|water|light|furniture)")
     ap.add_argument("--id", type=int, help="Exact prefab_id lookup")
     ap.add_argument("--art-role", choices=sorted(ART_ROLES), help="Shortlist from the worked scenic and interior examples")
@@ -107,10 +107,11 @@ def main():
         except (OSError, ValueError) as exc:
             ap.error(f"cannot read --bounds: {exc}")
 
-    q = args.query.strip().lower()
+    queries = {q.strip().lower() for q in args.query if q.strip()}
     cat_q = args.category.strip().lower()
 
     results = []
+    seen = set()
     for p in prefabs:
         pid = int(p["prefab_id"])
         name = str(p.get("name") or p.get("display_name") or "")
@@ -121,7 +122,7 @@ def main():
         if args.art_role and pid not in ART_ROLES[args.art_role]:
             continue
         haystack = f"{pid} {name} {category} {tags}".lower()
-        if q and q not in haystack:
+        if queries and not any(q in haystack for q in queries):
             continue
         if args.role and not any(kw in haystack for kw in ROLE_KEYWORDS[args.role]):
             continue
@@ -138,6 +139,9 @@ def main():
             continue
         if args.max_height is not None and (height is None or height > args.max_height):
             continue
+        if len(queries) > 1 and pid in seen:
+            continue
+        seen.add(pid)
         display = p.get("display") or {}
         blend_rel = display.get("file") or display.get("blend_file") or p.get("blend_file")
         has_mesh_file = bool(blend_rel and (cat_path.parent / blend_rel).is_file()) if blend_rel else None

@@ -30,6 +30,8 @@ class ArtToolsTests(unittest.TestCase):
         bounds.write_text(json.dumps({"20001307": measurement}), encoding="utf-8")
         cmd = [sys.executable, "-B", str(SCRIPTS / "search_prefabs.py"), "--catalog", str(catalog), "--json"]
         self.assertEqual(json.loads(subprocess.check_output(cmd))["total_matches"], 4)
+        union = json.loads(subprocess.check_output(cmd + ["-q", "1307", "--query", "20003", "-q", "3303"]))
+        self.assertEqual([r["prefab_id"] for r in union["results"]], [20001307, 20003086, 20003303])
         data = json.loads(subprocess.check_output(cmd + ["--art-role", "threshold", "--bounds", str(bounds)]))
         self.assertEqual([r["prefab_id"] for r in data["results"]], [20001307, 20003086])
         first, last = data["results"]

@@ -23,6 +23,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from output_paths import scene_inputs, validate_outputs
 
 try:
     import bpy
@@ -651,6 +652,8 @@ def main():
     args = parse_args()
     out_dir = Path(args.out_dir).resolve()
     manifest_path = out_dir / "render_manifest.json"
+    sources = scene_inputs(args.blend, args.request, args.cameras, args.qa_overlay)
+    validate_outputs(sources, [(manifest_path, (".json",))])
     # A failed rerun must not leave the previous run's manifest next to partial new output.
     manifest_path.unlink(missing_ok=True)
     blend_p = Path(args.blend).resolve()
@@ -816,6 +819,7 @@ def main():
         cam_obj.location = loc
         cam_obj.rotation_euler = (tgt - loc).to_track_quat("-Z", "Y").to_euler()
         path = out_dir / fname
+        validate_outputs(sources, [(path, (".png",))])
         scene.render.filepath = str(path)
         if "FINISHED" not in bpy.ops.render.render(write_still=True):
             raise RuntimeError(f"Render cancelled: {path}")

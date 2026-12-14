@@ -21,6 +21,7 @@ from export_gia import decode_gia_bytes
 from geometric_art import parse_shapes
 from offline_gia.offline_blend_extract import GIL_AXIS_SWAP
 from scene_builder import MiliastraSceneBuilder, P_CYL, build_and_save
+from output_paths import validate_art_outputs
 
 
 def main():
@@ -95,6 +96,8 @@ def main():
         if plane == "upright":
             support[tag]["bottom_minus_baseline_px"] = bottom-baseline
     out = args.out_dir.resolve()
+    sources = [args.manifest, *(args.manifest.parent / layer["shapes"] for layer in spec["layers"])]
+    validate_art_outputs(sources, out, args.name, "geometry")
     blend = out / (args.name + ".blend")
     gia = out / (args.name + ".gia")
     bpy.context.preferences.filepaths.save_version = 0

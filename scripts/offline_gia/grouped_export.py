@@ -190,6 +190,10 @@ def main():
     ap.add_argument('--environment-source',type=Path);ap.add_argument('--environment-reference',type=Path)
     ap.add_argument('--baseline-report',type=Path)
     args=ap.parse_args()
+    sys.path.insert(0, str(ROOT.parent))
+    from output_paths import validate_outputs
+    validate_outputs([args.request, args.environment_source, args.environment_reference, args.baseline_report],
+                     [(args.out, ('.gia',))])
     build(json.loads(args.request.read_bytes()),args.out,env_source=args.environment_source,
           reference=args.environment_reference,baseline_report=args.baseline_report)
 

@@ -26,6 +26,12 @@ Use the [reference-driven workflow](./scene-craftsmanship.md#reference-driven-la
 - **Section the critical joints.** Inspect a longitudinal profile through slope toes, crests, and bridge approaches for gaps, abrupt height steps, and grade changes. At the narrowest bend, steep sections, and merges, take a cross-section perpendicular to travel. Measure the supported top width and the usable width between finished rails, rocks, walls, and planting. Check cross-slope, shoulder bearing, retaining geometry, and water level where applicable. For a bridge, inspect the deck meeting each landing, the approach opening, and how the span meets its supports.
 - **Check the traffic the map is built for.** Set width, slope, turning space, and sight distance for the intended camera and character or vehicle. Inspect a representative fitted section before copying its construction across the map. Remeasure the dressed route and check local collision settings. The player reviews traversal and collisions in the game.
 
+## 栏杆接缝
+
+1. 沿外沿画出连续走线，标明阶口、登船口等有意留空处。桥端、岸台、转角与阶顶用同一个接点定位，能共柱时只放一根柱和一盏柱灯。先试拼两段斜栏和一段平栏，包含收口柱，再铺全线。
+2. 侧看扶手上沿，量同一条边两端的水平距离和高差。直线斜栏仅偏航和缩放时，令实际高差为原件端点高差乘竖向缩放，实际水平距离为原件端点水平距离乘纵向缩放。两者之比应与目标坡度一致。段间有搭接时，在同一接缝截面比较两条上沿的高度。包围盒总高包含栏身，不能当成爬升量。带转折的构件直接量变换后的接点。
+3. 沿每条走线逐接点核对。直拼处查上沿错台、横向偏移和断缝，接柱处查两侧横杆是否都伸入同一柱身。即使两段底梁相交或都碰到路面，扶手仍可能断开。批量生成时保留相邻构件编号和计划开口，定位漏段。用掠视近景看通长上沿，反向走过桥头和阶口，核对通行净宽。
+
 ## Dress the route by ground type and decision point
 
 - Place native rocks and vegetation in groups that follow water edges, exposed rock, terraces, or forest edges. Match rock layers and slope direction across the road cut. Seat bridgeheads, retaining walls, and rail ends into the landforms visible from the path.

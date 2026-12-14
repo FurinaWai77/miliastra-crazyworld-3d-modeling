@@ -33,6 +33,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
+from output_paths import validate_outputs
 
 # ---------------------------------------------------------------------------
 # Binary container constants (Miliastra Wonderland .gia format)
@@ -1246,8 +1247,7 @@ def export_request_to_gia(
 ) -> dict[str, Any]:
     """Write and verify independent static entities by default; grouped/preserving routes remain available."""
     out_p = Path(output_path).resolve()
-    if out_p.suffix.lower() != ".gia":
-        raise ValueError(f"Output path must end with .gia: {out_p}")
+    validate_outputs([source_gia, env_source, env_reference, baseline_report], [(output_path, (".gia",))])
     if out_p.exists() and not overwrite:
         raise FileExistsError(f"Output .gia already exists (pass overwrite=True): {out_p}")
 
@@ -1258,8 +1258,6 @@ def export_request_to_gia(
         if not env_reference or not baseline_report:
             raise ValueError("Preserving --source-gia mode requires --reference and --baseline-report.")
         source_path = Path(source_gia).resolve()
-        if out_p == source_path:
-            raise ValueError("Output .gia must differ from the baseline GIA")
         _, preserving_export = _import_offline_gia()
         source_bytes, reference_entities, id_map = _load_preserving_baseline(
             source_path, env_reference, baseline_report, input_data,
@@ -1603,6 +1601,10 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     if not args.out:
         ap.error("--out is required when exporting .gia")
+    try:
+        validate_outputs([args.blend, args.request, args.components], [(args.out, (".gia",))])
+    except ValueError as exc:
+        ap.error(str(exc))
 
     preview = {}
     if args.request:

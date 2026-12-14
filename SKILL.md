@@ -64,7 +64,7 @@ description: >-
 | 建筑、街景、现代城市 | [建筑美术与配色](references/building-art-direction.md) | [同模型配色实验](references/building-art-cases.md) · [多建筑布局与重复](references/macro-worldbuilding-guide.md) |
 | 室内、关卡、可进入的建筑 | [室内主景与配色](references/interior-art-direction.md) | [通路、剖视与样板段](references/gameplay-and-interior-guide.md) |
 | 山水、打卡点、花园 | [观景构图](references/scenic-composition.md) | [原生素材搭配](references/scenic-prefab-recipes.md) |
-| 道路、地形、可玩路线 | [道路与地形](references/roads-and-terrain.md) | [按行进顺序复看](references/geometry-and-visual-qa.md#follow-the-players-route) |
+| 道路、地形、可玩路线 | [道路与地形](references/roads-and-terrain.md) · [栏杆接缝](references/roads-and-terrain.md#栏杆接缝) | [按行进顺序复看](references/geometry-and-visual-qa.md#follow-the-players-route) |
 | 纯图元、限件搭建 | [图元组合与细节](references/primitive-building-and-dressing.md) | [题材提示库](references/primitive-scene-prompts.md) |
 | 原画拟合、抠图补底、折叠纸雕 | [分层拟合与折叠](references/folded-painting.md) | 匹配机位看投影，侧面看接触，降预算先保护识别细节 |
 | 像素画、几何画、体素 | [二维图元](references/2d-primitive-art.md) 或 `scripts/voxel_art.py` | 检查方向、遮盖顺序和合并后件数 |
@@ -87,9 +87,10 @@ description: >-
 
 - 现代城市默认用原生 3D 基础图元。其他风格有库时先查千星素材库，含[动态单位类别中的可用固定模型](references/routes-and-capabilities.md#use-prefabs-from-dynamic-unit-categories)。非道路部位形状或用途不符时可按约束补图元。默认用库的任务缺库时，按上方选库流程询问，用户同意后才可改用纯图元。服从指定素材。
 - **素材库场景的道路 MUST**：只要整图以素材库搭建，所有道路的铺设和连接都用库内原生素材，包括支路、路基、桥面、缓坡、阶口、转角、路缘和隐蔽接缝。禁止用体素或基础图元铺路、补角、垫碰撞或藏在饰面下。小坡用斜坡件，转角参考[全原生石板接角](examples/native-corner/build.py)的 20001307 和 20001331，按两侧铺材调色过渡。详见[道路与地形](references/roads-and-terrain.md)。纯图元任务或用户明确允许道路混用时按指定范围执行。
-- **植被先选绿地再落根。** 所有地栽须核对[植被落点与素材编号](references/planting.md)。优先用草顶平台 `20001041`、`20001038` 或圆形绿地 `20002822`。根盘须在裸露草土面内，避开裸岩、石边、道路和台阶。批量前及交稿前按独立清单给审计传 `--request 文件 --expected-plants N`，检查 `grounding.planting_candidates`，逐区记录植物与承托素材编号，修正并复看。
+- **植被先选绿地再落根。** 所有地栽须核对[植被落点与素材编号](references/planting.md)。[自然林地](references/planting.md#自然林地与城区树池)优先共用连片草顶岩台（如 `20001040`、`20001041`、`20001038`），铺装区可用圆形绿地 `20002822`。根盘须在裸露草土面内，避开裸岩、石边、道路和台阶。批量前及交稿前按独立清单给审计传 `--request 文件 --expected-plants N`，检查 `grounding.planting_candidates`，逐区记录植物与承托素材编号，修正并复看。
 - **城区布景**：从玩家实际视角分配预算。优先打磨原型主街和俯瞰可见街坊，远端减细节。硬铺空地优先考虑建筑与街铺，植被按地域和生长条件布置并关闭碰撞。见[街区空地与植被](references/building-art-direction.md#街区空地与植被)。
 - 用 `scripts/prefab_bounds.py` 量陌生或紧配合素材，把本场景测量文件传给 `MiliastraSceneBuilder(bounds_path=...)`。直立或仅偏航时可用 `b.fit(...)` 定高度。倾斜、门洞、支撑看变换后的实际网格。旋转、材质、透明、碰撞及攀爬见[后端兼容](references/backend-compatibility.md)。
+- **成组布景。** 先定[街区特征与建筑分层](references/macro-worldbuilding-guide.md#街区辨识与建筑分层)，[按用途和安装位置选型](references/decoration-review.md#按用途和安装位置选型)。反复使用摊位、座位等组合时，保留组号和主件，按玩家路线做[摆法与视野查重](references/dressing-repetition.md)和[三项复核](references/decoration-review.md#成组摆法与三项复核)。保留原型和识路所需的规律。
 - **多建筑必须按整栋查重。** 批量铺楼前先并排看相邻楼的白模，检查体量、屋脊、入口和开间。拼装楼按[整栋复核](references/macro-worldbuilding-guide.md#assembled-building-review)统一楼号，在贴合后、布景前及交稿前核对覆盖与候选。换色、换招牌、旋转或加减一层都不能单独证明已经形成不同建筑。复刻保留原型有据可查的重复，不为打散重复改变原型布局。
 - 同一整栋预制件默认最多用两次，错开视线和轮廓。规则街区可保留有意重复。完整新场景按 500 件起估，按可见需要调整，禁止为凑数填满留白。具体上限、计数范围与 [classic / unlimited 模式](references/routes-and-capabilities.md#budget-and-export-mode)优先。
 

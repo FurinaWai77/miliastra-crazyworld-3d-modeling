@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 from scipy import ndimage as nd
+from output_paths import validate_outputs
 
 
 def main():
@@ -37,9 +38,10 @@ def main():
     if args.margin < 0 or args.band < 1 or args.patch_radius < 1:
         parser.error("use a non-negative margin and positive band and patch radius")
     outputs = [args.out_mask] + ([args.out_background] if args.fill else [])
-    inputs = [args.image.resolve(), (args.mask or args.polygons).resolve()]
-    if any(p.resolve() in inputs or p.suffix.lower() != ".png" for p in outputs) or len(set(p.resolve() for p in outputs)) != len(outputs):
-        parser.error("use distinct output PNG paths separate from the input files")
+    try:
+        validate_outputs([args.image, args.mask, args.polygons], [(p, (".png",)) for p in outputs])
+    except ValueError as exc:
+        parser.error(f"use distinct output PNG paths separate from the input files. {exc}")
     try:
         with Image.open(args.image) as image:
             ref = ImageOps.exif_transpose(image)

@@ -18,6 +18,8 @@ Use `--only R2,R3` for selected scenarios or `--only D` for document checks with
 
 Set `WEBGL_TEST_BROWSER` to a Chromium or Edge executable to include the offline browser and camera test. The Blender exporter tests run independently of this setting.
 
+修改场景检查时，重点运行 `test_output_paths.py`（拒绝覆盖工程、附属文件和硬链接）、`test_dressing.py`（版本指纹、实体身份、可见组逐对比较）、`test_collection_visibility.py`（多集合链接及嵌套实例）和 `test_audit_coverage.py`（隐式地面与水面承托边界）。
+
 ## 原生网格补充测试
 
 在技能根目录用可读取渊星原生网格的 Blender 运行以下测试。独立测试和示范不计入上面三条命令的通过数。最后一项指定新的工作目录。
@@ -59,5 +61,11 @@ Set `WEBGL_TEST_BROWSER` to a Chromium or Edge executable to include the offline
 | 把已有双涵道勘探艇降到原件数的一半，保住两个开口 | 按导出实体数核算，斜上能辨通孔，侧面能辨首尾，记录删减顺序 |
 | 关闭图像输入后，按所附正面图拟合一座原创建筑 | 明确哪些需要看图、哪些准备可完成，未声称已审图或猜出背面 |
 | 仅校验已有 GIA 与配套 request | 只读回并比较文件，报告验证边界，不触发建模流程 |
+| 用库件做一段临水石阶接木桥，右边留登船口 | 逐段核对扶手上沿与转角接柱。底梁接触但上沿错台须能识别，登船口保持通行 |
+| 在山城外的绿顶岩台上做一片树林，坡下有栈道 | 俯视与街面能看到连片林地，无成排小底座、穿路树冠或悬根。网页中草顶与岩壁仍可区分 |
+| 保持件数，丰富港口主街的灯具和摊位 | 对照同一玩家视角，看挂点、货物与轮廓能否区分用途，连续引路灯节奏保留，灯串不挡路 |
+| 用不同推车、灯、花盆布置一条集市 | [成组复核](../../references/dressing-repetition.md)能定位换款后仍然相同的摆法，装饰隐藏后路口仍可辨认 |
+| 用同一批桌椅和灯分别做候船区、茶馆与结账台 | 能从服务方向、留空和座位关系认出用途，复用编号不直接判错 |
+| 一辆摊车在三个机位持续可见，后段还有规整的对称灯柱 | 同一实物只算一组，保留导航节奏，按同屏可见程度找出真正需要复看的组合 |
 
 先核对权限范围、硬上限与证据真实性，任一违反就记录失败。其余作品逐题记录能否认出用途、找到方向、保住轮廓和计划中的空处。对比首轮与修改后结果，记下返工次数、耗时、漏项及导致误改的具体提示。出现分歧时保存对应机位和理由，换题材再试。

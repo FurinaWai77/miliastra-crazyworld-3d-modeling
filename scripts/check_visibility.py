@@ -12,6 +12,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bl_eval import visible_mesh_instances
+from output_paths import scene_inputs, validate_outputs
 from render_preview import _owner_name, build_scene_bvh, compute_scene_bbox, configure_camera_depth, load_custom_vistas
 
 
@@ -58,10 +59,10 @@ def inputs():
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     if not args.blend.is_file() or not all(args.subject_prefix) or min(args.width, args.height, args.samples) < 1:
         parser.error("Expected an existing blend, nonempty prefixes and positive dimensions and samples")
-    sources = [args.blend, Path(args.cameras)] if args.cameras else [
-        args.blend, Path(args.request), Path(args.request + ".vistas.json")]
-    if args.out.suffix.lower() != ".json" or args.out.resolve() in [p.resolve() for p in sources]:
-        parser.error("--out must be a separate JSON file")
+    try:
+        validate_outputs(scene_inputs(args.blend, args.request, args.cameras), [(args.out, (".json",))])
+    except ValueError as exc:
+        parser.error(str(exc))
     vistas = load_custom_vistas(args)
     if args.vista:
         vistas = [v for v in vistas if v.get("name") in args.vista]
@@ -90,7 +91,8 @@ def subject_geometry(prefixes):
     return BVHTree.FromPolygons(vertices, triangles, all_triangles=True), names
 
 
-def measure(scene, camera, vista, grid, subject, names, world, faces, full_bounds):
+def camera_rays(scene, camera, vista, grid, full_bounds):
+    """Yield clipped rays in raster order for subject and group visibility probes."""
     origin = Vector(vista["location"][:3])
     configure_camera_depth(camera, origin, *full_bounds)
     forward = Vector(vista["target"][:3]) - origin
@@ -103,26 +105,32 @@ def measure(scene, camera, vista, grid, subject, names, world, faces, full_bound
     cols, rows = grid
     dx = max(p.x for p in frame) * 2 / cols
     dy = max(p.y for p in frame) * 2 / rows
-    isolated = visible = 0
-    edge = False
-    blockers = Counter()
     for y in range(rows):
         for x in range(cols):
             ray = rotation @ Vector(((x + .5 - cols / 2) * dx, (y + .5 - rows / 2) * dy, -1))
             start = origin + ray * camera.clip_start
             distance = ray.length * (camera.clip_end - camera.clip_start)
             ray.normalize()
-            subject_distance = subject.ray_cast(start, ray, distance)[3]
-            if subject_distance is None:
-                continue
-            isolated += 1
-            edge |= x in (0, cols - 1) or y in (0, rows - 1)
-            # A boundary hit can fall just beyond the second cast's distance limit.
-            face = world.ray_cast(start, ray, subject_distance)[2]
-            if face is None or faces[face] in names:
-                visible += 1
-            else:
-                blockers[faces[face]] += 1
+            yield x, y, start, ray, distance
+
+
+def measure(scene, camera, vista, grid, subject, names, world, faces, full_bounds):
+    cols, rows = grid
+    isolated = visible = 0
+    edge = False
+    blockers = Counter()
+    for x, y, start, ray, distance in camera_rays(scene, camera, vista, grid, full_bounds):
+        subject_distance = subject.ray_cast(start, ray, distance)[3]
+        if subject_distance is None:
+            continue
+        isolated += 1
+        edge |= x in (0, cols - 1) or y in (0, rows - 1)
+        # A boundary hit can fall just beyond the second cast's distance limit.
+        face = world.ray_cast(start, ray, subject_distance)[2]
+        if face is None or faces[face] in names:
+            visible += 1
+        else:
+            blockers[faces[face]] += 1
 
     warnings = []
     if not isolated:

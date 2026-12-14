@@ -18,6 +18,7 @@ import json
 import math
 import sys
 import tempfile
+from contextlib import contextmanager
 from html import escape
 from pathlib import Path
 from urllib.parse import quote
@@ -26,8 +27,9 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from bl_eval import visible_mesh_instances
+from bl_eval import render_visible_viewport, visible_mesh_instances
 from render_preview import load_custom_vistas
+from output_paths import scene_inputs, validate_outputs
 from native_appearance import apply_native_appearance, clone_collection_with_materials
 
 FILL_PREVIEW_RGB = {6710: 0x81BDD9, 6711: 0x818183}
@@ -53,6 +55,11 @@ def parse_args():
         ap.error("--ground-z must be finite")
     if args.eye_vista is not None and not args.eye_vista.strip():
         ap.error("--eye-vista must be nonempty")
+    try:
+        validate_outputs(scene_inputs(args.blend, args.request, args.cameras),
+                         [(args.out, (".html", ".htm")), (args.glb_out, (".glb",))])
+    except ValueError as exc:
+        ap.error(str(exc))
     return args
 
 
@@ -479,6 +486,25 @@ animate();
 """
 
 
+@contextmanager
+def visible_instance_children():
+    """glTF checks direct membership only when traversing an instance's subcollections."""
+    roots = {obj.instance_collection for obj in bpy.data.objects
+             if obj.instance_type == "COLLECTION" and obj.instance_collection and not obj.hide_viewport}
+    parents = roots.union(child for root in roots for child in root.children_recursive)
+    detached = []
+    try:
+        for parent in parents:
+            for child in list(parent.children):
+                if child.hide_viewport:
+                    parent.children.unlink(child)
+                    detached.append((parent, child))
+        yield
+    finally:
+        for parent, child in detached:
+            parent.children.link(child)
+
+
 def main():
     args = parse_args()
     blend_p = Path(args.blend).resolve()
@@ -503,17 +529,8 @@ def main():
             sys.exit(2)
         meta = apply_request_appearance_colors(req_p)
 
-    # The exporter and bounds scan both evaluate the viewport dependency graph.
-    # Mirror render-only visibility there so disabled collection instances are excluded too.
-    for datablocks in (bpy.data.collections, bpy.data.objects):
-        for item in datablocks:
-            if item.hide_render:
-                item.hide_viewport = True
-    bpy.context.view_layer.update()
-    bounds = compute_scene_bounds()
-
-    # Export GLB
-    with tempfile.TemporaryDirectory() as td:
+    with render_visible_viewport(), visible_instance_children(), tempfile.TemporaryDirectory() as td:
+        bounds = compute_scene_bounds()
         tmp_glb = Path(td) / "scene.glb"
         bpy.ops.export_scene.gltf(
             filepath=str(tmp_glb),
@@ -532,18 +549,21 @@ def main():
         glb_bytes = tmp_glb.read_bytes()
 
     glb_mb = len(glb_bytes) / (1024 * 1024)
+    embed = not args.no_embed and (args.embed_limit_mb is None or glb_mb <= args.embed_limit_mb)
+    sidecar = out_html.with_suffix(".glb")
+    if not embed:
+        validate_outputs(scene_inputs(args.blend, args.request, args.cameras, out_html, args.glb_out),
+                         [(sidecar, (".glb",))])
     if args.glb_out:
         glb_dest = Path(args.glb_out).resolve()
         glb_dest.parent.mkdir(parents=True, exist_ok=True)
         glb_dest.write_bytes(glb_bytes)
         print(f"GLB_WRITTEN={glb_dest} ({glb_mb:.2f} MB)")
 
-    embed = not args.no_embed and (args.embed_limit_mb is None or glb_mb <= args.embed_limit_mb)
     if embed:
         glb_b64 = base64.b64encode(glb_bytes).decode("ascii")
         glb_url = ""
     else:
-        sidecar = out_html.with_suffix(".glb")
         sidecar.write_bytes(glb_bytes)
         glb_b64 = ""
         glb_url = quote(sidecar.name)

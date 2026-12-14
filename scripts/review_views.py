@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageOps
+from output_paths import validate_outputs
 
 
 def digest(data):
@@ -43,8 +44,10 @@ def review(paths, out, record=None, note=None):
     notes = json.loads(ledger.read_bytes()) if ledger.exists() else []
     seen = {key for item in notes for key in item["hashes"]}
     files = {}
+    sources = [path / "render_manifest.json" for path in paths if path.is_dir()]
     total = 0
     for path, expected in inputs(paths):
+        sources.append(path)
         key = digest(path.read_bytes())
         if expected is not None and key != expected:
             raise ValueError(f"{path} no longer matches render_manifest.json")
@@ -60,6 +63,7 @@ def review(paths, out, record=None, note=None):
 
     token = digest("".join(batch).encode())[:16]
     sheet = out / f"review-{token}.jpg"
+    validate_outputs(sources, [(ledger, (".json",)), (sheet, (".jpg",))])
     if record:
         if record != token or not batch or not sheet.is_file():
             raise ValueError("No matching pending sheet. Recheck the inputs and the sheet ID.")

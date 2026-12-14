@@ -12,6 +12,7 @@ import time
 
 import numpy as np
 from PIL import Image, ImageOps
+from output_paths import validate_outputs
 
 
 def main():
@@ -32,10 +33,11 @@ def main():
         parser.error("budget, candidates and max-side must be positive; seed must fit uint32")
     if args.refine_passes < 0:
         parser.error("refine-passes must be nonnegative")
-    inputs = {p.resolve() for p in (args.image, args.mask) if p is not None}
-    outputs = [p.resolve() for p in (args.output, args.preview, args.report) if p is not None]
-    if inputs.intersection(outputs) or len(set(outputs)) != len(outputs):
-        parser.error("use distinct output paths separate from the input files")
+    try:
+        validate_outputs([args.image, args.mask], [(args.output, (".json",)), (args.preview, (".png",)),
+                                                   (args.report, (".json",))])
+    except ValueError as exc:
+        parser.error(f"use distinct output paths separate from the input files. {exc}")
     started = time.perf_counter()
     with Image.open(args.image) as src:
         reference = ImageOps.exif_transpose(src).convert("RGB")

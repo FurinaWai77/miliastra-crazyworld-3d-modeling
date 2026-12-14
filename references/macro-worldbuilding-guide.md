@@ -47,8 +47,8 @@ for r in range(3):
         build_house(b, x=c * 8.0, y=r * 10.0, w=6.0, d=5.0, h=4.0, yaw=0.0)
 ```
 
-**GOOD (Kitbashed Archetype Catalog + Jitter Along Street Tangent)**:
-Define **4–6 distinct architectural archetypes** differing in floor count, footprint shape (L-shape, wing, colonnade, corner tower), roof tiering, and accent palette:
+**Example of matching buildings to street frontage**
+Here the bend, courtyard and shore suggest different footprints, entries and roof forms.
 
 ```python
 ARCHETYPES = {
@@ -59,7 +59,7 @@ ARCHETYPES = {
     "storage_shed":   {"w": 3.8, "d": 4.2, "h": 2.9, "floors": 1, "wing": None,    "awning": False, "roof_tiers": 1},
 }
 
-# Place along a gently curving street tangent with subtle yaw variation and alternating types
+# Fit the frontage to the street tangent and the entrance to the approach.
 street_slots = [
     (-24.0, 2.0,  -8.0, "narrow_shop"),
     (-17.5, 3.4,  -4.0, "corner_inn"),
@@ -79,7 +79,13 @@ street_slots = [
 
 ## Reduce Asset Repetition (降低素材重复度)
 
-Visible repetition is the fastest way for a scene to look machine-made. A player recognizes a repeated house long before a repeated crate, so buildings carry the strictest budget. Plan variety before placing anything, not as a cleanup pass.
+### 街区辨识与建筑分层
+
+白模时为主要街区各记一句「人从哪里来、在这里做什么、哪里要留空」。远看山脊、屋面和空地，中看街墙退进、连廊和路口，近看入口与使用痕迹。用相近的铺材、梁柱和檐口统一地域风格，让相邻街区在交界处共用部分特征。复刻以原图为准，只有缺少依据的部分才按用途推演。
+
+- **先定基座和首层。** 顺坡处理台基，按来路选内退、侧入、转角开口或架空。临水仓库可让卸货口直对栈桥，巷口茶楼可把茶座退进檐下。把搬运带、入座空间与连续步道画出来，保留便于识路的入口规律。
+- **再定上层和屋面。** 对照首层承托与邻楼轮廓，选收分、阳台、侧翼或外梯，再定屋脊方向和檐线。可共用上层构造，让首层随地块变化。先并排验证相邻楼，复查跨层支撑、门前净空和屋檐冲突。仅换门灯或添一层不足以区分整栋。
+- **沿路分配细节。** 优先打磨玩家接近时看得清的入口、转角和停留处。广场和通路留出完整空面，远处成组处理屋顶与林带。固定件数时从远处不可辨的小件调剂，保留必要承托与导航线索。
 
 ### Buildings: the strictest budget
 - **Shortlist before placing.** Search by use and shape with `search_prefabs.py`. A varied town might use 4–6 archetypes, a small cluster 2–3. In a planned row, vary the crossing or entrance rather than every bay. Measure unfamiliar or tight fits with `prefab_bounds.py`.
@@ -109,7 +115,8 @@ Visible repetition is the fastest way for a scene to look machine-made. A player
 
 Use arc_line over 0–360° or 360–0° for a full ring of evenly spaced instances. Partial arcs include both endpoints. Do not add a closing copy at the start of a full ring.
 - Modular structure (fence runs, wall panels, stair treads, roof tiles, lantern strings) may repeat; that is how it is designed to read.
-- For freestanding props, trees and rocks, alternate 2–3 prefab IDs per role, vary yaw freely, vary uniform scale within about ±15%, and cluster them in uneven groups instead of evenly spaced rows.
+- 人工布景按服务面、挂点和来路定位置与朝向。批量前[比较整组摆法](./decoration-review.md#成组摆法与三项复核)，同屏与沿路多次出现的组合可用[布景查重](./dressing-repetition.md)定位。避免按序号循环配套，整组旋转后同样的左右关系依然可辨。
+- 山石沿地层和坡向衔接，按[林带与可种面](./planting.md#自然林地与城区树池)安排疏密。仅在朝向、承托和尺寸允许的范围内随机变化。
 
 ### Repetition at a route decision
 

@@ -28,6 +28,7 @@ except ImportError:  # Allow importing pure-Python helpers outside Blender for u
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from assembly_repetition import assembly_repetition
+from output_paths import scene_inputs, validate_outputs
 from planting import BEDS, check_planting, is_rooted
 
 try:
@@ -82,7 +83,8 @@ def parse_args(argv=None):
                     help="Omit a named Blender-only reference from plugin-free roundtrip checks (repeatable)")
     ap.add_argument("--export-mode", default="", help="Optional export mode override for round-trip check")
     ap.add_argument("--gap-threshold", type=float, default=None,
-                    help="Positive bottom-gap threshold in meters (default: 0.02 for prop scale, 0.25 otherwise)")
+                    help="Positive bottom-gap threshold in meters (default: 0.02 for prop scale, 0.25 otherwise, "
+                         "capped at 0.05 for the implicit ground plane)")
     ap.add_argument("--max-findings", type=int, default=30, help="Max rows per candidate list (default 30)")
     ap.add_argument("--out", help="Optional JSON report output path (if omitted, prints top findings to stdout)")
     ap.add_argument("--expected-float", default="",
@@ -97,6 +99,10 @@ def parse_args(argv=None):
     ap.add_argument("--allow-primitives", action="store_true", help="Suppress excessive_primitives warnings for intentional primitive builds")
     ap.add_argument("--backdrop-prefix", default="", help="Optional comma-separated name prefixes explicitly marking backdrop cliffs/mountains")
     args = ap.parse_args(argv)
+    if args.gap_threshold is not None and (not math.isfinite(args.gap_threshold) or args.gap_threshold <= 0):
+        ap.error("--gap-threshold must be finite and positive")
+    if args.ground_z is not None and not math.isfinite(args.ground_z):
+        ap.error("--ground-z must be finite")
     if args.expected_plants is not None:
         if args.expected_plants < 0 or "grounding" not in {c.strip().lower() for c in args.checks.split(",")}:
             ap.error("--expected-plants must be non-negative and requires grounding")
@@ -105,6 +111,11 @@ def parse_args(argv=None):
             ap.error("--expected-assemblies must be non-negative and requires composition")
     if args.max_findings < 0:
         ap.error("--max-findings must be non-negative")
+    exemptions = [t[1:] for t in map(str.strip, args.expected_float.split(",")) if t.startswith("@")]
+    try:
+        validate_outputs(scene_inputs(args.blend, args.request, *exemptions), [(args.out, (".json",))])
+    except ValueError as exc:
+        ap.error(str(exc))
     return args
 
 
@@ -667,6 +678,14 @@ def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_f
     overhangs = []
     skipped_keys = []
     world_ground = 0
+    ground_tolerance = None
+    ground_limit = None
+    if ground_z is not None:
+        ground_tolerance = min(gap_threshold, 0.05)
+        ground_limit = ground_z + ground_tolerance
+        # Blender stores world coordinates as float32. Allow rounding at the
+        # inclusive boundary and a micrometre for transforms near the origin.
+        ground_limit += max(1e-6, abs(ground_limit) * 2**-24)
 
     for key, (x0, x1, y0, y1, z0, z1) in bboxes.items():
         w, d, h = x1 - x0, y1 - y0, z1 - z0
@@ -714,7 +733,7 @@ def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_f
 
         valid = [g for g in gaps if g is not None]
         miss_cnt = sum(1 for g in gaps if g is None)
-        if not valid and ground_z is not None and z0 <= ground_z + 0.05:
+        if not valid and ground_limit is not None and z0 <= ground_limit:
             if key not in aquatic and key not in water and key not in through_water:
                 for wet in water:
                     if wet not in bboxes:
@@ -812,6 +831,7 @@ def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_f
         "scene_scale": scene_scale,
         "gap_threshold_m": gap_threshold,
         "ground_z_m": ground_z,
+        "world_ground_tolerance_m": ground_tolerance,
         "total_candidate_count": len(full_floats) + len(overhangs) + planting["planting_candidate_count"],
         "candidates_truncated": max(len(full_floats), len(overhangs), planting["planting_candidate_count"]) > max_findings,
         "evaluated_entity_count": len(bboxes),

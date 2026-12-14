@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from scene_builder import MiliastraSceneBuilder, build_and_save
+from output_paths import validate_art_outputs
 
 
 def parse_voxels(doc: dict) -> dict[tuple[int, int, int], tuple[int, int, int]]:
@@ -125,6 +126,7 @@ def main() -> None:
         )
 
     out = Path(args.out_dir)
+    validate_art_outputs([args.input], out, args.name, "voxel")
     out.mkdir(parents=True, exist_ok=True)
     result = build_and_save(
         builder,

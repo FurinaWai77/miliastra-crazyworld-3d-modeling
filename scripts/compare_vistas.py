@@ -6,14 +6,19 @@ import json
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
+from output_paths import validate_outputs
 
 
-def read_view(directory, name, output):
+def read_view(directory, name, output=None):
     manifest = json.loads((directory / "render_manifest.json").read_text(encoding="utf-8"))
     if manifest["version"] != 1:
         raise ValueError(f"{directory}: unsupported render manifest version")
-    if any((directory / v["file"]).resolve() == output for v in manifest["views"]):
-        raise ValueError("--out must not overwrite a source render")
+    if output is not None:
+        sources = [directory / "render_manifest.json", *(directory / v["file"] for v in manifest["views"])]
+        try:
+            validate_outputs(sources, [(output, (".jpg", ".jpeg", ".png", ".webp"))])
+        except ValueError as exc:
+            raise ValueError(f"Invalid comparison output for source renders. {exc}") from exc
     matches = [v for v in manifest["views"] if v["kind"] == "vista" and v["name"] == name]
     if len(matches) != 1:
         raise ValueError(f"{directory}: expected one named vista {name!r}, found {len(matches)}")
@@ -29,7 +34,6 @@ def read_view(directory, name, output):
 
 
 def compare(before, after, name, out, crop=None, lighting_study=False):
-    out = out.resolve()
     left, first, a = read_view(before, name, out)
     right, last, b = read_view(after, name, out)
     changed = [k for k in ("location", "target", "lens", "cutaway", "hide_backdrop", "scale_mannequin")

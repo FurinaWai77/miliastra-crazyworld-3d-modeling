@@ -928,10 +928,14 @@ def build_and_save(
             "build_and_save supports ONE build per Blender process (the plugin refuses to replace restored project "
             "entities). Run each .blend build in its own `blender --background --python ...` process."
         )
-    _BUILDS += 1
-
+    from output_paths import validate_outputs
     blend_p = Path(blend_path).resolve()
     req_p = Path(request_path).resolve()
+    expected_float_p = req_p.with_name(req_p.name + ".expected_float.json")
+    vistas_p = req_p.with_name(req_p.name + ".vistas.json")
+    validate_outputs([], [(blend_path, (".blend",)), (request_path, (".request", ".json")),
+                          (gia_path, (".gia",)), (expected_float_p, (".json",)), (vistas_p, (".json",))])
+    _BUILDS += 1
     local_to_actual: dict[int, int] = {}
     bbox_proxy_count = 0
     native_asset_count = 0
@@ -1182,7 +1186,6 @@ def build_and_save(
     if mismatches and strict_appearance:
         raise RuntimeError(f"appearance readback mismatch on {len(mismatches)} entities, e.g. {mismatches[:3]}")
 
-    expected_float_p = req_p.with_name(req_p.name + ".expected_float.json")
     if builder.expected_float:
         expected_float_p.write_text(
             json.dumps({"entity_ids": sorted(local_to_actual[i] for i in builder.expected_float)}), encoding="utf-8"
@@ -1190,7 +1193,6 @@ def build_and_save(
     else:
         expected_float_p.unlink(missing_ok=True)
 
-    vistas_p = req_p.with_name(req_p.name + ".vistas.json")
     if builder.vistas:
         vistas_p.write_text(json.dumps({"vistas": builder.vistas}, ensure_ascii=False, indent=2), encoding="utf-8")
     else:

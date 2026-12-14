@@ -83,6 +83,9 @@ def main():
     parser.add_argument('--ignore-object', action='append', default=[],
                         help='Explicitly omit a named Blender-only reference object; repeat as needed')
     args = parser.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from output_paths import validate_outputs
+    validate_outputs([bpy.data.filepath], [(args.out, ('.request', '.json'))])
     if any(name == 'miliastra_ugc' or name.startswith('miliastra_ugc.') for name in sys.modules):
         raise RuntimeError('miliastra_ugc was loaded; restart with --factory-startup --disable-autoexec')
     scene = bpy.context.scene

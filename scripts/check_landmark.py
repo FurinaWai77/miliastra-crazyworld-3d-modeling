@@ -66,7 +66,7 @@ def check(path, stage):
         for current in stages:
             record = view[current]
             require(text(record["review"]), f"{name}/{current}: missing review")
-            settings, shot, image = read_view(root / spec[current], name, path.resolve())
+            settings, shot, image = read_view(root / spec[current], name)
             image.close()
             require(shot["sha256"] == record["sha256"], f"{name}/{current}: review hash mismatch")
             renders.add(shot["sha256"])
