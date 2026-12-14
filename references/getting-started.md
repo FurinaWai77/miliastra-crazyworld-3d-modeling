@@ -19,7 +19,7 @@
 
 ### Agent 如何给选择
 
-先判断当前任务是否受影响。纯图元导出遇到缺库提示可以直接继续。用户指定原生外形而只缺素材时，用[选库提示](#asset-libraries)说明区别。已指定库时直接按对应步骤处理。
+先判断当前任务是否受影响。纯图元导出遇到缺库提示可以直接继续。需要或默认使用素材库而未检测到可用库时，按[选库提示](#asset-libraries)询问用户并推荐渊星。已指定库时直接按对应步骤处理。
 
 只需从图元清单或已有 request 导出 GIA 时，先找现成解释器，确实没有才建议只装 Python。还要 `.blend` 或渲染时，先找 Blender，验证它自带的 Python 能否运行下方导出测试。通过后无需另装 Python。
 
@@ -39,9 +39,9 @@
 
 ### 选库时先向用户说明区别
 
-优先使用用户指定或项目已使用的库。没有指定时，先查现成路径。若确实需要用户选择，给出下载入口、权限要求、体积和任务影响。用下面的说法，按当前机器删掉不适用的选项。
+用户指定的库或路径优先。未指定时先检测现有库，渊星优先，星构备选。需要或默认使用素材库时，若已查路径没有命中、索引不可用或任务所需网格缺失，先核对已知路径。仍无可用库，必须向用户提问并等待选择。渊星列为首选并标明推荐，已指定库时直接询问该库的路径或修复方式。未经同意不下载、不切换、不改用纯图元。
 
-> 为了看清这座建筑的实际形状，需要一套素材库。渊星覆盖的游戏编号更多，需登录工具箱并确认模块权益。星构完整版约 1.51 GB，解压就能用，不需要渊星账号，但本技能只使用已有游戏编号的模型。两种方案在本技能里预览都需要 Blender。你想用已有路径、准备渊星、下载星构，还是先看免安装的布局方案？
+> 已检查的路径里没有找到本次可用的素材库。推荐渊星工具箱，覆盖的游戏 ID 更多，需登录并确认「千星奇域 UGC 工具」权益。备选星构完整版约 1.51 GB，无需渊星账号。你想准备渊星（推荐）、提供已有素材库路径，还是使用星构完整版？
 
 | 对比 | [渊星工具箱](https://ugc.seadp.cn/download) | [星构完整版](https://github.com/Crazyfourrrrrrrrrrr/XingGou/releases/tag/v0.4.0) |
 |---|---|---|
@@ -145,7 +145,7 @@ python -B scripts/smoke_test.py --mode blender-basic
 python -B scripts/smoke_test.py --mode blender-ugc
 ```
 
-Use `--mode auto` for broad environment checks. Export probes use asymmetric sample data and verify static and grouped wire readback. Blender-based probes additionally check parent-child transforms and save/reopen behavior. Use `doctor.py` to check native display meshes. Verify the user's scene and any requested in-game behavior separately.
+Use `--mode auto` for broad environment checks. Export probes use asymmetric sample data and verify static and grouped wire readback. Blender-based probes additionally check parent-child transforms and save/reopen behavior. Use `doctor.py` to check native display meshes. Verify the user's scene locally. The player reviews in-game behavior.
 
 ## Build a small scene
 
@@ -184,4 +184,4 @@ Open `model.blend` to inspect the block. The readback compares `model.gia` again
 
 ## Project layout
 
-Keep input files read-only, store build scripts, bounds caches and intermediate checks in a working folder, and put only requested final files in the deliverables folder. Reuse the project's existing layout when available.
+Keep inputs read-only. Keep the request, scripts, bounds, audit evidence and other supporting files in the working folder. Follow the [scene delivery rules](../SKILL.md#验证与交付). Reuse the project's existing layout when available.

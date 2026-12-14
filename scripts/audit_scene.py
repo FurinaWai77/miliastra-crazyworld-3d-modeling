@@ -27,6 +27,9 @@ except ImportError:  # Allow importing pure-Python helpers outside Blender for u
     BVHTree = None
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from assembly_repetition import assembly_repetition
+from planting import BEDS, check_planting
+
 try:
     from offline_gia.offline_blend_extract import entity_local_matrix, matrix_error, mismatched_special_roots, objects_missing_export_roles
 except Exception:
@@ -65,6 +68,8 @@ def parse_args(argv=None):
     ap.add_argument("--checks", default=DEFAULT_CHECKS, help=f"Comma-separated subset (default: {DEFAULT_CHECKS})")
     ap.add_argument("--scene-scale", choices=("auto", "prop", "cottage", "town", "interior", "gameplay"), default="auto",
                     help="Composition audit scale preset (auto infers prop/cottage/town; use interior or gameplay explicitly)")
+    ap.add_argument("--expected-assemblies", type=int,
+                    help="Number of multi-part buildings expected in composition (named building·body, building·roof, etc.)")
     ap.add_argument("--composition-goal", action="append", default=[],
                     choices=("landmark", "terraces", "ridge"),
                     help="Check an intended dominant skyline, stepped ground, or continuous ridge (repeatable)")
@@ -88,6 +93,9 @@ def parse_args(argv=None):
     ap.add_argument("--allow-primitives", action="store_true", help="Suppress excessive_primitives warnings for intentional primitive builds")
     ap.add_argument("--backdrop-prefix", default="", help="Optional comma-separated name prefixes explicitly marking backdrop cliffs/mountains")
     args = ap.parse_args(argv)
+    if args.expected_assemblies is not None:
+        if args.expected_assemblies < 0 or "composition" not in {c.strip().lower() for c in args.checks.split(",")}:
+            ap.error("--expected-assemblies must be non-negative and requires composition")
     if args.max_findings < 0:
         ap.error("--max-findings must be non-negative")
     return args
@@ -558,7 +566,8 @@ def classify_support(name: str) -> str:
     return "water" if is_water_name(name) else "solid"
 
 
-def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_findings: int, meta=None, rules=None, ground_z=0.0, scene_scale="auto"):
+def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_findings: int, meta=None, rules=None, ground_z=0.0, scene_scale="auto",
+                    catalog_text=None, bed_inverse=None):
     """True bottom-vertex downward BVH probe starting below overhead spans."""
     g_verts, g_faces, face_owner = [], [], []
     bboxes = {}
@@ -696,7 +705,16 @@ def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_f
                 f"(e.g. {', '.join(r['name'] for r in suspicious_expected[:4])}). Fix real support instead of mass-exempting."
             ),
         })
+    del bvh  # Release the full tree before indexing non-foliage surfaces.
+    planting = check_planting(ent_verts, bboxes, ent_names, meta, catalog_text or {},
+                              (g_verts, g_faces, face_owner), bed_inverse or {}, max_findings)
+    if planting["planting_review_count"]:
+        grounding_warnings.append({
+            "code": "planting_surface_review",
+            "message": f"{planting['planting_review_count']} plants need root and planting surface review.",
+        })
     return {
+        **planting,
         "note": (
             f"Real bottom-vertex BVH probe (up to 9 clustered foot/bottom vertices per entity, gap_threshold={gap_threshold}m). "
             "Starts below overhead spans. Each list shows up to --max-findings candidates, unexpected entries first, "
@@ -705,8 +723,8 @@ def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_f
         "scene_scale": scene_scale,
         "gap_threshold_m": gap_threshold,
         "ground_z_m": ground_z,
-        "total_candidate_count": len(full_floats) + len(overhangs),
-        "candidates_truncated": max(len(full_floats), len(overhangs)) > max_findings,
+        "total_candidate_count": len(full_floats) + len(overhangs) + planting["planting_candidate_count"],
+        "candidates_truncated": max(len(full_floats), len(overhangs), planting["planting_candidate_count"]) > max_findings,
         "checked_entities": len(bboxes) - skipped_macro,
         "skipped_macro_entities": skipped_macro,
         "world_ground_entities": world_ground,
@@ -985,7 +1003,7 @@ def check_clipping(ent_verts, ent_faces, ent_names, max_findings: int, meta=None
 
 def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, scene_scale="auto",
                       max_findings=30, allow_primitives=False, composition_goals=(), catalog_text=None,
-                      backdrop_prefixes=(), ground_z=None, detail_ids=None):
+                      backdrop_prefixes=(), ground_z=None, detail_ids=None, expected_assemblies=None):
     """Macro composition diagnostics: clone-army grids, repeated/adjacent building prefabs, flat skylines, single flat tiers, living-detail sparsity, broken cliffs, primitive stacking."""
     meta = meta or {}
     yaws = yaws or {}
@@ -1291,7 +1309,10 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
             ),
         })
 
+    assemblies, assembly_warnings = assembly_repetition(boxes, ent_verts, meta, max_findings, expected_assemblies)
+    warnings.extend(assembly_warnings)
     return {
+        **assemblies,
         "scene_scale": eff_scale,
         "scene_scale_mode": scene_scale,
         "scene_span_m": round(scene_span, 2),
@@ -1320,7 +1341,8 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
         "backdrop_max_gap_m": backdrop_max_gap,
         "backdrop_worst_pairs": backdrop_worst_pairs,
         "clone_army_count": len(clone_clusters),
-        "candidates_truncated": max(len(reused_buildings), len(adjacent_duplicates), len(clone_clusters)) > max_findings,
+        "candidates_truncated": max(len(reused_buildings), len(adjacent_duplicates), len(clone_clusters),
+                                    assemblies["assembly_repetition_count"]) > max_findings,
         "building_prefab_instances": building_instances,
         "building_prefab_distinct": len(building_reuse),
         "building_prefab_variety": building_variety,
@@ -1386,11 +1408,18 @@ def main():
         eff_gap_threshold = args.gap_threshold if args.gap_threshold is not None else (0.02 if eff_scale == "prop" else 0.25)
         bd_prefixes = [p.strip() for p in (args.backdrop_prefix or "").split(",") if p.strip()]
         if "grounding" in requested:
+            bed_inverse = {}
+            for obj in scene.objects:
+                if "gil_entity_id" not in obj:
+                    continue
+                key, _ = root_entity_key(obj)
+                if int(meta.get(key, (0,))[0] or 0) in BEDS and obj.matrix_world.determinant():
+                    bed_inverse[key] = obj.matrix_world.inverted()
             report["checks"]["grounding"] = check_grounding(
                 ent_verts, ent_faces, ent_names, eff_gap_threshold, args.max_findings,
                 meta=meta, rules=rules,
                 ground_z=None if args.no_world_ground else (args.ground_z or 0.0),
-                scene_scale=eff_scale,
+                scene_scale=eff_scale, catalog_text=catalog_text, bed_inverse=bed_inverse,
             )
             report["checks"]["grounding"]["scene_scale_mode"] = args.scene_scale
         if "coplanar" in requested:
@@ -1405,7 +1434,7 @@ def main():
                 rules=rules, scene_scale=args.scene_scale, max_findings=args.max_findings,
                 allow_primitives=args.allow_primitives, composition_goals=args.composition_goal,
                 catalog_text=catalog_text, backdrop_prefixes=bd_prefixes,
-                ground_z=args.ground_z, detail_ids=args.detail_ids,
+                ground_z=args.ground_z, detail_ids=args.detail_ids, expected_assemblies=args.expected_assemblies,
             )
 
     report["coverage"] = audit_coverage(report["checks"])
@@ -1415,7 +1444,7 @@ def main():
         print(f"AUDIT_REPORT_WRITTEN={args.out}")
 
     summary = {
-        k: {sk: sv for sk, sv in v.items() if not sk.endswith("_candidates") and not sk.endswith("_clusters")}
+        k: {sk: sv for sk, sv in v.items() if not sk.endswith(("_candidates", "_clusters")) and sk != "assembly_names"}
         for k, v in report["checks"].items()
     }
     print("AUDIT_SUMMARY=" + json.dumps(summary, ensure_ascii=False))

@@ -57,7 +57,7 @@ assert all(abs(a - b) < 1e-6 for a, b in zip(terrace["ports"]["west"], (x, y, z)
 
 ## 实测与复核
 
-图中 19 个实例均加载了本地资产库的原生展示网格，包围盒代理为 0。三组共用 6 种 ID。占地来自 Blender 5.3 的求值顶点，图中的影棚地面仅用于呈现接触阴影。通行尺寸是展示网格的几何净距；游戏内角色移动和碰撞仍需在编辑器内试走。
+图中 19 个实例均加载了本地资产库的原生展示网格，包围盒代理为 0。三组共用 6 种 ID。占地来自 Blender 5.3 的求值顶点，图中的影棚地面仅用于呈现接触阴影。通行尺寸是展示网格的几何净距；游戏内角色移动和碰撞由玩家自行审核。
 
 [组合代码](../examples/kits/assemblies.py) · [六种原生网格的局部边界](../examples/kits/bounds.json) · [渲染脚本](../examples/kits/render_kits.py)
 

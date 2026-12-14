@@ -36,7 +36,7 @@ Use the [scene dressing review](./decoration-review.md) to repeat activity kits 
 
 1. Save a readable overview and the intended eye-level or photo view before and after the key changes. Note assemblies visible together, their intended shared rhythm, and the main difference in form. Check both an approach and a side view where needed.
 2. At the same camera, inspect enclosure and opening sizes, depth at street level, repeated whole groups, and competition from dressing. Fix important clutter, support, and clearance problems. Rerender the affected views with [visual QA](./geometry-and-visual-qa.md#3-visual-verification-protocol).
-3. Use the composition audit for candidate repeated masses and prefab reuse. Its prefab reuse reports cover whole prefab IDs. Inspect assemblies of many primitive parts through the saved views. For an intentionally primitive scene use `--allow-primitives` and continue the applicable geometry and export checks.
+3. Use the composition audit for candidate repeated masses and prefab reuse. For multi-part buildings, use the [assembled building review](./macro-worldbuilding-guide.md#assembled-building-review) alongside the prefab ID checks. Compare all groups in the saved views. For an intentionally primitive scene use `--allow-primitives` and continue the applicable geometry and export checks.
 
 ## A modern street corner to practice on
 

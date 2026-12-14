@@ -23,8 +23,8 @@ description: >-
 ### 预制件素材库 · 渊星优先，星构备选
 
 - **先找已有库。** 用 Python 3.10+ 运行 `python -B scripts/doctor.py --json`，只看 `prefab_catalog` 和 `native_meshes`。已有自定义路径就加 `--library "实际路径"`。查名称和 ID 只需索引，测量和真实外形预览还需要 Blender 4.x / 5.x 与对应网格。
-- **需要用户选库时，先说差别再问。** [渊星工具箱](https://ugc.seadp.cn/download)的「千星奇域 UGC 工具」需要账号权益，使用 Blender 素材，实测索引有 2,950 个 ID，优先用于指定预制件或插件流程。[星构完整版](https://github.com/Crazyfourrrrrrrrrrr/XingGou/releases/tag/v0.4.0)约 1.51 GB，解压可用，无需渊星账号。其 2,996 个 GLB 中，本技能只使用默认绑定游戏 ID 的 2,367 个。星构在本技能中测量或预览也需要 Blender。数量随版本变化。
-- **按选择执行。** 先给已有路径、渊星、星构、免安装方案中适用的选项。按[提示范例与获取步骤](references/getting-started.md#asset-libraries)说明来源、安装位置和权限。缺库时不自动下载或切换。只装 Blender 或 Skill 不会生成素材库。基础图元和已有清单的离线导出可跳过选库。
+- **默认优先渊星。** 用户明确指定的库或路径优先。未指定时，两库都能满足任务就用渊星。只有星构可用且满足要求时才用星构作备选。已选库不擅自切换。
+- **未检测到可用素材库，必须先问用户。** 适用于需要或默认使用素材库的任务。说明检测结果，首项明确列出「准备渊星工具箱（推荐）」，再给「提供已有库路径」「使用星构完整版」等适用选项。按[选库提示](references/getting-started.md#asset-libraries)简述覆盖范围、账号权益和下载条件。收到答复前只做不依赖素材库的工作，禁止自动下载安装、改用图元或用代理盒交稿。纯图元任务和已有清单的离线导出无需选库。
 - **选定后复测。** 渊星按提示登录并准备 Blender 创作环境。星构选 `full.zip`，用 `--library` 指定解压后的 `XingGou` 目录。确认 `prefab_catalog.provider` 和目标 ID，选库后再测尺寸。只有索引就先查名称，不把代理盒当真实外形。星构用 `use_plugin=False`，禁止把本地字符串编号当游戏 ID。
 
 ## 默认节省上下文与上传流量
@@ -39,14 +39,18 @@ description: >-
 |---|---|---|
 | 只要构思或拆件估算 | 按[造型语言](references/shape-language.md)从动作推导轮廓与空隙 | 给出可区分的造型、件数估计、删减顺序与待验证项。纯文字方案到此结束 |
 | 只读比较已有工程 | 用[同机位对照](references/art-comparisons.md)检查两份视图，必要时[测遮挡](references/visibility.md) | 在独立目录保存诊断，报告各机位差异及证据，保留输入 |
-| 查素材、选型 | 有目录用 `python -B scripts/search_prefabs.py --query "石阶"`。无目录先查[随附素材速查](references/prefab-cheatsheet.md) | 标明案例候选或本机实查、尺寸来源。精确贴合需量网格 |
+| 查素材、选型 | 有目录用 `python -B scripts/search_prefabs.py --query "石阶"`。缺库先询问并推荐渊星，等待时可查[随附素材速查](references/prefab-cheatsheet.md) | 标明案例候选或本机实查、尺寸来源。精确贴合需量网格 |
 | 只导出或检查文件 | [离线 GIA 命令](scripts/offline_gia/使用说明.md)，核对输入与后端 | 比较源数据与实际文件，无需搭场景、搜图或渲染 |
 | 只点评截图 | 优先看会话中已有的图，必要时查看局部，按下表选题材 | 指出问题所在的具体构件、先改哪一项、在哪个视角复查。无需改文件 |
 | 局部精修 | 先记允许改动的对象与属性，保存修改前的真实视图 | 只改指定范围。只准调色时固定几何与光照，遮挡另列。复查相邻视角及未改对象 |
-| 按图还原、复刻指定外观 | 先执行下方参考匹配，再按题材建模 | 对照目标、白模或修改前、成品，区分看得见的事实与推断 |
+| 搭建已有地标、按图还原、复刻指定外观 | 先执行下方参考匹配，再按题材建模 | 对照目标、白模或修改前、成品，区分看得见的事实与推断 |
 | 原创搭建 | 定主体和观看位置，再按题材选择指南 | 先验证一组，再推广。按请求交付文件 |
 
+**已有地标默认复刻。** 会话中要搭建的是有可查实景图、截图或影像的具体地点、街区、建筑或景区时，现实地点和游戏场景均按复刻标准执行。即使用户只说“做一个璃月港”，未附图、未写“复刻”，也走参考匹配。仅借用风格或明确要求原创时（如“做一个璃月风格的原创港口”）走原创路线。指定局部改造时只改指定部分，其余保留原型关系。件数和素材限制不改变任务类型。
+
 **参考匹配**　适用于场景、道具、二维和已有模型改造。改动或白模前按[参考图工作流](references/scene-craftsmanship.md#reference-driven-layouts)联网搜索并实际看图，包括已附图的任务。用户指定只用本地图时遵守范围。把主图、补充视角、证据和疑点记入 `work/reference_checklist.md`。三维锁定 `ref_match` 机位，二维锁定裁切。原创搭建有指定题材或风格时，先在允许范围内搜索并查看相应视觉资料，提取能搭出来的关系。
+
+**参考图来源**　遵守用户指定的联网和来源范围。允许联网时，优先用中文检索，尽量从米游社、B站、原神官方提瓦特地图（大陆版）和 B站 BWIKI 获取全部参考。按[参考图工作流](references/scene-craftsmanship.md#reference-driven-layouts)选源和控制流量。大陆来源足够时停止检索，仅在仍缺关键证据时少量补查境外来源。
 
 **能力不足时**　用[环境检查](references/getting-started.md)确认所需能力，新后端或大型搭建先做对应冒烟测试。不能执行命令时提供方案或待运行脚本。能渲染但不能读图时，保留待审图和可查的数值，视觉结论写待核。缺网格时标识包围盒代理。必要参考不可访问时，先做可独立完成的测量和准备，说明具体缺口。只有缺失信息会改变结果时才询问。
 
@@ -74,22 +78,38 @@ description: >-
 | 时机 | 做什么 | 看不清时先改什么 |
 |---|---|---|
 | 构思 | 用[造型语言](references/shape-language.md)把使用动作变成大形、开口和节奏。按需查[地区风格](references/region-style-guides.md)或[建模案例](references/modeling-cases.md) | 两版只差颜色时，先换体量关系或空间组织 |
-| 白模 blockout | 参考[最小构建](references/getting-started.md#build-a-small-scene)和[尺度与结构](references/scene-craftsmanship.md)。从脚下地面量眼高，用 `b.add_vista(...)` 定机位。保存后另行渲染 | 看缩图。先查遮挡，再调轮廓与负空间。道路和地形一起定，转弯前能找到下一步。按图任务先比目标 |
+| 白模 blockout | 参考[最小构建](references/getting-started.md#build-a-small-scene)和[尺度与结构](references/scene-craftsmanship.md)。从脚下地面量眼高，用 `b.add_vista(...)` 定机位。保存后另行渲染 | 看缩图。先查遮挡，再调轮廓与负空间。道路和地形一起定，转弯前能找到下一步。地标复刻须先通过[白模布局核对](references/scene-craftsmanship.md#landmark-layout-check)，再做贴合与装饰 |
 | 贴合 fit | 先做一个窗跨、入口、家具组或完整路线段。正面看用途，侧面看厚度与连接 | 修这一组再复制。保留结构节奏，在决策点改变开口。多区脚本用分区函数与语义前缀 |
 | 配色与布景 | [光影、环境与使用痕迹](references/lighting-and-atmosphere.md)落到具体表面。按[装饰检查](references/decoration-review.md)复看主次和通路 | 临时隐藏最抢眼的一组，固定镜头比较。一次只改一个原因，无效就撤回。见[同机位反例](references/art-comparisons.md) |
 | 收尾 | 重看受影响的主视点、邻近机位、背侧和近景。按图任务再比成品 | 若只在特写或展示光下成立，回到玩家机位检查。达到委托目标即停止加装饰 |
 
 ## 素材与预算
 
-- 现代城市默认用原生 3D 基础图元。其他风格有库时先查千星素材库，含[动态单位类别中的可用固定模型](references/routes-and-capabilities.md#use-prefabs-from-dynamic-unit-categories)。形状或用途不符再补图元。无库且未限定素材、图元能满足交付时直接用图元。服从指定素材。
+- 现代城市默认用原生 3D 基础图元。其他风格有库时先查千星素材库，含[动态单位类别中的可用固定模型](references/routes-and-capabilities.md#use-prefabs-from-dynamic-unit-categories)。非道路部位形状或用途不符时可按约束补图元。默认用库的任务缺库时，按上方选库流程询问，用户同意后才可改用纯图元。服从指定素材。
+- **素材库场景的道路 MUST**：只要整图以素材库搭建，所有道路的铺设和连接都用库内原生素材，包括支路、路基、桥面、缓坡、阶口、转角、路缘和隐蔽接缝。禁止用体素或基础图元铺路、补角、垫碰撞或藏在饰面下。小坡用斜坡件，转角用三角件，按两侧铺材调色过渡。详见[道路与地形](references/roads-and-terrain.md)。纯图元任务或用户明确允许道路混用时按指定范围执行。
+- **植被先选绿地再落根。** 所有地栽须核对[植被落点与素材编号](references/planting.md)。优先用草顶平台 `20001041`、`20001038` 或圆形绿地 `20002822`。根盘须在裸露草土面内，避开裸岩、石边、道路和台阶。批量前及交稿前用 `--request` 检查 `grounding.planting_candidates`，逐区记录植物与承托素材编号，修正并复看。
+- **城区布景**：从玩家实际视角分配预算。优先打磨原型主街和俯瞰可见街坊，远端减细节。硬铺空地优先考虑建筑与街铺，植被按地域和生长条件布置并关闭碰撞。见[街区空地与植被](references/building-art-direction.md#街区空地与植被)。
 - 用 `scripts/prefab_bounds.py` 量陌生或紧配合素材，把本场景测量文件传给 `MiliastraSceneBuilder(bounds_path=...)`。直立或仅偏航时可用 `b.fit(...)` 定高度。倾斜、门洞、支撑看变换后的实际网格。旋转、材质、透明、碰撞及攀爬见[后端兼容](references/backend-compatibility.md)。
+- **多建筑必须按整栋查重。** 批量铺楼前先并排看相邻楼的白模，检查体量、屋脊、入口和开间。拼装楼按[整栋复核](references/macro-worldbuilding-guide.md#assembled-building-review)统一楼号，在贴合后、布景前及交稿前核对覆盖与候选。换色、换招牌、旋转或加减一层都不能单独证明已经形成不同建筑。复刻保留原型有据可查的重复，不为打散重复改变原型布局。
 - 同一整栋预制件默认最多用两次，错开视线和轮廓。规则街区可保留有意重复。完整新场景按 500 件起估，按可见需要调整，禁止为凑数填满留白。具体上限、计数范围与 [classic / unlimited 模式](references/routes-and-capabilities.md#budget-and-export-mode)优先。
 
 ## 验证与交付
 
-1. 按[检查与渲染命令](references/geometry-and-visual-qa.md)核对 `integrity,grounding,coplanar,clipping,composition`。室内、玩法、单件分别显式传 `--scene-scale interior`、`gameplay`、`prop`。查缺项、截断、代理和意外悬空。只给有意悬浮的对象用 `--expected-float`。
-2. 用 `render_preview.py --require-vista 名称` 确认关键机位出图，逐批看清相关视图。用 [compare_vistas.py 做定机位对照](references/art-comparisons.md)，或[定位遮挡物](references/visibility.md)。修正后重跑受影响的检查，复用未变化的审阅记录。
-3. 新固定布景默认无插件独立静态导出，默认 `unlimited`。层级与保留原 ID 的修改按[离线 GIA 指南](scripts/offline_gia/使用说明.md)选分组或匹配基线。核对 T1 源数据、T2 文件写入、T3 本地回读及适用检查。**分开报告文件回读、几何检查、看图结论、游戏实测**，缺证据写未检查或不适用。
-4. 完整场景在新工作目录制作，默认保留可编辑 `.blend`、配套 `.request`、支持时经回读的 `.gia`。交付新建或修改的三维场景时附离线 `preview.html` 和未嵌入的同目录 `.glb`。说明实际件数、导出模式、未解决问题，多建筑说明不同整栋素材数和变体。中间白模留在工作目录。
+**新建或修改三维成品必须通过以下交稿检查。** 游戏内导入、实际操控、碰撞手感、运行效果与性能由玩家自行审核，不代测、不等玩家确认、不计入交稿条件。仍须在本地检查碰撞设置、通路、净空与玩家视角。纯咨询、只读审查、草稿和单独导出仍按上方任务范围执行。
+
+1. **核对最终版本。** 在工作目录制作并保留源文件。核对委托的题材、范围、素材、件数、模式及专项要求。重新打开可编辑的 `.blend`，核对依赖、显示网格、外观、变换和源清单的一致性。新固定布景默认无插件独立静态导出，默认 `unlimited`。层级或保留 ID 时按[离线 GIA 指南](scripts/offline_gia/使用说明.md)选分组或匹配基线。核对 T1 源数据、T2 写入、T3 用实际 `.gia` 回读比对最终 `.request`。
+2. **几何和构图。** 按[检查与渲染命令](references/geometry-and-visual-qa.md)完整运行 `integrity,grounding,coplanar,clipping,composition`。室内、玩法、单件分别显式传 `--scene-scale interior`、`gameplay`、`prop`。核对覆盖、截断、代理与所有候选。含拼装楼的多建筑场景须传 `--expected-assemblies N`（N 为计划拼装楼栋数）并逐栋对账，漏检、未复核的重复组或无依据的成片复制均须解决。只给有意悬浮的对象用 `--expected-float`。
+3. **实看成品。** 用 `render_preview.py --require-vista 名称` 确认关键机位，逐批实看全景、玩家视角、背侧、近景及专项机位。用 [compare_vistas.py 做定机位对照](references/art-comparisons.md)，或[定位遮挡物](references/visibility.md)。地标复刻与按图任务须将成品与原始参考同视角复核，不能只比较白模和成品。检查截图、工程、GIA 与网页来自同一版场景。
+4. **单文件 WebGL。** 用 `scripts/export_webgl_preview.py` 默认参数生成内嵌模型和运行库的 `preview.html`，不按模型大小自动拆分。将 HTML 单独放到空目录，实际在离线浏览器用 `file://` 打开，验证自动显示模型、取景、旋转、缩放和机位切换。无需另选文件、联网或启动服务器。加载失败或材质、构图明显失真时修复并重测。
+5. **全部通过才能交稿。** 除玩家游戏实测外，每一项适用验收均须有通过证据。缺测、失败、结果截断、未审图、未解释的警告或疑似缺陷均阻止交稿。修复源头，重新生成并复核所有受影响的结果。确属误报或符合设计的连接须有覆盖相关对象的网格或视图证据。不得用抽样合格、进程成功、单项回读或批量豁免替代整体验收。能继续修复就继续，确实受阻时只说明阻塞项，保留工作文件，不发未验收成品。
+
+**最终输出仅限四类。** 验收通过后，只将以下文件放入本次交付目录。最终回复只展示精选图片和三个成品文件的直达链接，使用简短文件标签。
+
+- 几张最终场景的实景截图或渲染图，默认 3–5 张，优先选全景、玩家视角和代表性细节。
+- 经回读比对通过的 `.gia`。
+- 可编辑、可重新打开的 `.blend`。
+- 双击即看的单文件 `preview.html`。
+
+`.request`、独立 `.glb`、JSON、脚本、白模、调试图、报告和说明文档只留在工作目录。件数、导出模式、整栋素材与变体统计、检查结论及复核证据写入内部记录。各专题中要求报告的数据按此处理。用户明确另要材料时按其要求提供。
 
 维护本技能时见[回归测试](tests/regression/README.md)。

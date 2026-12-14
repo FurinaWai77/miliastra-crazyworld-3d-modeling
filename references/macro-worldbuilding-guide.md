@@ -89,9 +89,21 @@ Visible repetition is the fastest way for a scene to look machine-made. A player
   - a different roof, rooftop element (chimney, banner, water tank, lantern) or eave treatment;
   - a facade change: awning, signboard, shutters, vines or a ground-floor stall;
   - a different base: stepped plinth, raised platform or retaining wall that changes its elevation;
-  - a 90°/180° rotation that shows a different face, plus a tint within the scene palette (multiply blend keeps material detail).
-  Position and yaw jitter alone do **not** count as a variant: a rotated copy still reads as the same house.
-- **Break up sightlines.** For unwanted copies, separate the copies with different buildings, foliage, height changes or street bends so no single camera frames two of them side by side.
+  - a different entrance location, recess, street-level opening pattern or connection to a neighboring courtyard.
+  Moving, rotating, recoloring or rescaling the same building does not establish a new design.
+- **Check sightlines.** Review neighboring facades and the skyline from the intended approaches. Correct unwanted copies at their source. Do not hide them behind foliage or relocate a landmark to disguise repetition.
+
+### Assembled building review
+
+**从白模开始。** 在工作记录中逐栋列出楼号、用途、对应原型或参考位置、主体轮廓、屋顶和街面入口。先把同街、同镜头的代表楼放在一起，隐藏招牌、灯笼、植被并用中性光比较。共用梁柱和瓦片没有问题。若整排仍像同一座楼，先按参考和用途改占地、进深、侧翼、退台或檐线，再处理入口、开间和外梯。原创街区同一整栋模板默认最多两次，近邻和同一视野内的两栋也要复查。复刻任务按原型逐栋对应，保留确有依据的成排民居、对称门塔等。
+
+**统一楼号。** 每座拼装楼使用唯一的 `楼号·构件` 前缀，例如 `南街03·主体`、`南街03·屋顶·东坡`、`南街03·入口`、`南街03·窗02`。同一栋各层沿用楼号。用 `b.place_assembly(...)` 时传 `prefix="南街03·"` 并以构件名命名部件。主体与屋顶必标，入口、窗、侧翼、外梯、阳台按实标注。不要用同一个街区名合并数栋楼。整栋预制件单独查 ID，无需拆成拼装楼。
+
+**贴合后和交稿前各查一次。** 给原有 `audit_scene.py` 命令带上 `--request` 和 `--expected-assemblies N`，检查项包含 `composition`。N 取本阶段逐栋清单中应检查的拼装楼数，不从审计结果反推。核对 `assembly_names`、`assembly_count` 和 `assemblies_with_openings`。无门窗的敞亭只做整体比较。未识别、少标或合并的楼须先补正。只读旧工程不能改名时，逐栋对照清单和实景图补查缺口，注明自动检查覆盖范围。
+
+**逐组处理。** 看 `assembly_repetition_candidates` 中的楼号，同一栋可能出现在两类候选里。`shape` 表示至少两栋的主要构件相对位置和尺寸近似。`opening_roof` 表示至少三栋的低层门窗与顶部屋面分布近似，即便楼层数不同也要复核。两项均为筛查线索，无法判断真实轮廓、视线遮挡或原型意图。没有候选也要看相邻街景和俯视图，尤其检查只增加楼层的变体和轮廓相同的异构拼法。
+
+每组记录楼号、同机位图、判断依据和处理结果。误报指出实际形体差别，有意重复给出原图位置或设计理由。无依据的同质化须改结构，重跑审计并复看原机位。漏检、列表截断或未复核的组不得按通过处理。
 
 ### Props, foliage and rocks
 - Modular structure (fence runs, wall panels, stair treads, roof tiles, lantern strings) may repeat; that is how it is designed to read.
@@ -108,7 +120,7 @@ The two drawings share the camera, door, posts and path. Compare where the rail 
 ### Verify
 - Run `audit_scene.py --checks composition`. Review `repeated_building_prefab` against the building prefab budget above. The report lists `building_prefab_variety` (distinct building prefabs ÷ building instances) and the flagged IDs in `repeated_building_prefabs`. Use `clone_army_grid` to locate repeated individual masses, such as podiums that may support different buildings.
 - Inspect the overview and every vista for copies a viewer would notice. Fix visible duplicate buildings and unintended repetition. Preserve repeated modules that provide intentional rhythm. Compare the full silhouettes, entrances, and openings of kitbashed or primitive-built houses using the [assembled repetition review](./primitive-building-and-dressing.md#review-at-the-assembly-and-player-view-level).
-- In the handoff, state how many distinct building prefabs and variants were used. Record the visible repetition you corrected and explain any flagged groups kept for a deliberate pattern.
+- Record the counts of distinct building prefabs and variants in the working directory. Record the visible repetition you corrected and explain any flagged groups kept for a deliberate pattern.
 
 ---
 
@@ -142,11 +154,11 @@ Keep proportions grounded to a `1.65 m` character:
 For a macro scene, verify the layout, fitted architecture and detail in three passes.
 
 ### Pass 1 — Layout and sightlines
-- Block out the terrain, circulation and key buildings shown in the brief. Inspect the overview and eye-level approaches. For a layout based on a user-authored design or a real-world site, register `b.add_vista("ref_match", ...)` and compare its framing and proportions to the reference.
+- Block out the terrain, circulation and key buildings shown in the brief. Inspect the overview and eye-level approaches. For a reference match, including a named game location, register `b.add_vista("ref_match", ...)` and compare its framing and proportions to the original. Complete the [landmark layout check](scene-craftsmanship.md#landmark-layout-check) before Pass 2 for an existing site.
 - In a stepped harbor, check quay and terrace connections. In a plains village, check level routes, spacing between dwellings and the open horizon. Carry forward the terrain features that fit the scene.
 
 ### Pass 2 — Architecture and fit
-- Fit the selected prefabs and check pivots, junctions and traversable routes. Apply the [repetition budget](#reduce-asset-repetition-降低素材重复度): no building prefab more than twice unless the brief or reference calls for uniform rows.
+- Fit the selected prefabs and check pivots, junctions and traversable routes. Complete the [assembled building review](#assembled-building-review) before dressing. Apply the [repetition budget](#reduce-asset-repetition-降低素材重复度): no building prefab more than twice unless the brief or reference calls for uniform rows.
 - Run `audit_scene.py --checks integrity,grounding,coplanar,composition`. Pass `--composition-goal landmark`, `--composition-goal terraces` or `--composition-goal ridge` for each intended feature. Review the measurements alongside the renders.
 
 ### Pass 3 — Detail and lighting

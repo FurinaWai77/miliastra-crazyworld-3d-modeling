@@ -10,11 +10,21 @@ Use this workflow when a road, track, trail, or terrain crossing affects navigat
 
 Use the [reference-driven workflow](./scene-craftsmanship.md#reference-driven-layouts) for builds based on visual references. In the reference comparison, trace the visible road edges, centerline, junctions, and grade breaks. Seek ground-level or side views to distinguish terrain changes from perspective.
 
+## 素材库场景的铺路与衔接
+
+**必须贯穿整条路网。** 整图以素材库搭建时，主次路、广场通行带、台阶、桥面与接岸、门槛、路缘、铺装下的承托和碰撞面都用库内原生件。即使建筑允许图元补形，道路也不能用体素或基础图元。缺合适尺寸时先查其他库件，调整走线、分段、朝向或比例。确实无解时说明缺口，不得悄悄改用方块。仅纯图元任务或用户明确允许的道路例外可混用。
+
+1. **按原型定线。** 用同方向地图标主街、支巷、路宽变化和建筑退界，用同角度街景校对台阶、高差、铺材与街口。资料缺失处记录推演。先打通房门、桥岸、阶口和平台，再做分缝、排水、边石和局部磨损。
+2. **连续缓坡。** 小坡度优先用原生斜坡件，按起终点和实测顶面拟合坡度。必要时倾斜合适的原生铺板，禁止密排水平件模拟缓坡。原型明确为台阶时保留台阶。沿中线和两侧检查坡脚、坡顶的纵断面。
+3. **三角收口。** 按内侧交点和外侧切线退让直铺砖、路缘及沟槽。用库内三角铺板接合两段路面，宽弯分段扇铺。逐支处理岔口，避免方角穿出、路缘交叉、三角板被盖住或外缘无支撑。
+4. **匹配两端颜色。** 在入弯、出弯各取多处相邻铺材的有效底色，考虑纹理和已有混色，避开阴影、路缘和装饰。用导出支持的配色与材质逐片过渡，延续石纹方向、铺缝尺度和路缘明暗。先修几何再调色，同光照对照俯视、斜视与街面实渲，保留地区差别和有意的材质分界。
+5. **核对成品。** 按道路用途和实际落脚面交叉查素材 ID，回读 GIA 时包括被遮挡的路基与碰撞层。分别检查显示网格和启用碰撞的通路、净空、接缝、穿插与共面。沿弯道两侧、坡脚、岸线和桥头连续核对实际网格承托，从低侧面、背面与横剖面查底缘断空。排除预览水面，不能只凭中线采样判断接地。
+
 ## Fit the road surface and its supports
 
-- **Measure the finished travel surface.** Distinguish its top elevation from the prefab pivot and the bottom Z passed to `b.fit(...)`. `b.spline_line(...)` changes position along XYZ and rotates in yaw. A rising spline can produce stepped horizontal pieces. For a continuous incline, fit native ramps or turn measured pieces to follow the intended grade. Use primitives for shaped transitions where the catalog pieces give a poor fit. Inspect the transformed mesh at both ends and along both edges.
+- **Measure the finished travel surface.** Distinguish its top elevation from the prefab pivot and the bottom Z passed to `b.fit(...)`. `b.spline_line(...)` changes position along XYZ and rotates in yaw. A rising spline can produce stepped horizontal pieces. For a continuous incline, fit native ramps or turn measured pieces to follow the intended grade. Use native triangular paving at bends in prefab-based scenes. Inspect the transformed mesh at both ends and along both edges.
 - **Section the critical joints.** Inspect a longitudinal profile through slope toes, crests, and bridge approaches for gaps, abrupt height steps, and grade changes. At the narrowest bend, steep sections, and merges, take a cross-section perpendicular to travel. Measure the supported top width and the usable width between finished rails, rocks, walls, and planting. Check cross-slope, shoulder bearing, retaining geometry, and water level where applicable. For a bridge, inspect the deck meeting each landing, the approach opening, and how the span meets its supports.
-- **Check the traffic the map is built for.** Set width, slope, turning space, and sight distance for the intended camera and character or vehicle. Inspect a representative fitted section before copying its construction across the map. Remeasure after dressing, then confirm traversal and collision in the target editor when available.
+- **Check the traffic the map is built for.** Set width, slope, turning space, and sight distance for the intended camera and character or vehicle. Inspect a representative fitted section before copying its construction across the map. Remeasure the dressed route and check local collision settings. The player reviews traversal and collisions in the game.
 
 ## Dress the route by ground type and decision point
 
@@ -28,7 +38,7 @@ Use the [reference-driven workflow](./scene-craftsmanship.md#reference-driven-la
 |---|---|
 | Exploration or scenic walk | Approach and return views, landmarks across the terrain, and space to stop outside the travel band. |
 | Racing | A full lap at intended speed, crest and bend visibility, checkpoint order, and a usable merge from each shortcut. |
-| Parkour | Takeoff-facing view, usable landing area, and where the player faces after a fall or reset. |
+| Parkour | Check the [district below the route](./building-art-direction.md#街区空地与植被) from player height. When gameplay pieces are in scope, also check takeoff, landing and reset views. |
 | Tower defense | Enemy path and player access, visible lane edges at turns, and high ground that preserves the view of the contested route. |
 
 Save the whole-route overview and close views of the relevant joints. Compare the same approach before and after each layout or dressing fix. Use the [player-route review](./geometry-and-visual-qa.md#follow-the-players-route) for recording what is visible at each stop. [Mossbank Bend](./road-bend-example.md) shows a measured flat bend. The [creek loop and overlook](./valley-loop-example.md) extend the method to water crossings, graded travel, and a branch that rejoins.

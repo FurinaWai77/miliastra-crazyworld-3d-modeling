@@ -19,7 +19,7 @@ The [check script](../examples/road-bend/check.py) measures 298 stations, includ
 
 The wider shoulder tops overlap up to two courses apart, so they cycle through four elevations. The general audit's coplanar pre-filter reported eight overlapping pairs of axis-aligned boxes in the revised fit. Projecting the evaluated top faces onto the ground plane and checking for a separating axis confirmed a gap of more than 80 mm in each of the seven road pairs and about 1.98 m in the shoulder pair. [Audit method](./geometry-and-visual-qa.md)
 
-These checks and renders use the Blender display meshes. Confirm connection, collision, and camera behavior with the intended player in Miliastra. A vehicle use needs its own turning and seam check in the game.
+These checks and renders use the Blender display meshes. The player reviews connection, collision, and camera behavior in Miliastra. A vehicle use needs its own turning and seam check in the game.
 
 ## Rebuild the example
 

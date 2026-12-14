@@ -75,12 +75,35 @@ class WebGLPreviewTests(unittest.TestCase):
         subprocess.run([*cli, "--python-expr", setup], capture_output=True, check=True)
         export = [*cli, "--python", str(SCRIPTS / "export_webgl_preview.py"), "--",
                   "--blend", str(cls.blend), "--request", str(request)]
+        cls.cli = cli
         cls.embedded = cls.root / "embedded.html"
         cls.sidecar = cls.root / "model #1.html"
         for path, extras in [(cls.embedded, []), (cls.sidecar, ["--no-embed"])]:
             subprocess.run([*export, "--out", str(path), *extras], capture_output=True, check=True)
 
+    def test_large_scene_stays_embedded_by_default(self):
+        # The old exporter silently required a file picker above 25 MiB.
+        large = self.root / "large.blend"
+        html = large.with_suffix(".html")
+        setup = (
+            "import bpy\n"
+            "bpy.ops.wm.read_factory_settings(use_empty=True)\n"
+            "bpy.ops.mesh.primitive_grid_add(x_subdivisions=770, y_subdivisions=770)\n"
+            f"bpy.ops.wm.save_as_mainfile(filepath={str(large)!r})"
+        )
+        subprocess.run([*self.cli, "--python-expr", setup], capture_output=True, check=True)
+        result = subprocess.run([*self.cli, "--python", str(SCRIPTS / "export_webgl_preview.py"),
+                                 "--", "--blend", str(large), "--out", str(html)],
+                                capture_output=True, check=True)
+        summary = json.loads(next(line.split(b"=", 1)[1] for line in result.stdout.splitlines()
+                                  if line.startswith(b"WEBGL_PREVIEW_SUMMARY=")))
+        self.assertGreater(summary["glb_bytes"], 25 * 1024 * 1024)
+        self.assertTrue(summary["embedded"])
+        self.assertFalse(html.with_suffix(".glb").exists())
+        self.assertGreater(html.stat().st_size, summary["glb_bytes"] * 4 // 3)
+
     def test_embedded_and_sidecar_materials(self):
+        self.assertFalse(self.embedded.with_suffix(".glb").exists())
         html = self.embedded.read_text(encoding="utf-8")
         glb = base64.b64decode(re.search(r'const GLB_BASE64 = "([^"]+)"', html)[1])
         length = struct.unpack_from("<I", glb, 12)[0]

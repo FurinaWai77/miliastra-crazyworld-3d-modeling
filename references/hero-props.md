@@ -48,6 +48,6 @@ python -B scripts/export_gia.py --verify work/skyfin/model.gia --compare work/sk
 & $blender --factory-startup --background --disable-autoexec work/skyfin/model.blend --python-exit-code 1 --python examples/skyfin/check_clearance.py
 ```
 
-构建会写出可编辑的 `model.blend`、静态 `model.gia`、`model.request` 和可离线打开的 `preview.html`。示例渲染使用构建器内置的基本体展示网格。GIA 回读核对实体、变换与外观字段；游戏内材质、角色碰撞和实际镜头需在游戏编辑器中确认。
+构建会写出可编辑的 `model.blend`、静态 `model.gia`、`model.request` 和可离线打开的 `preview.html`。示例渲染使用构建器内置的基本体展示网格。GIA 回读核对实体、变换与外观字段；游戏内材质、角色碰撞和实际镜头由玩家自行审核。
 
 维护本页配图时，可在带 Pillow 的 Python 环境运行 `python examples/skyfin/plates.py work/skyfin-renders assets/skyfin`，从上述视图重新生成爆炸图和同机位对照图。

@@ -93,4 +93,4 @@ python scripts/fit_painting_ellipses.py "$w/boat-rgb.png" --mask "$w/boat-local.
 
 导出报告的 layer_support 记录真实椭圆相对名义折线、基脚的越界数量与像素距离。upright 的 bottom_minus_baseline_px 为负时，最低轮廓仍高于名义基线。它不含当地地面上表面高度；两层都很厚或地面有洞时，另查真实接触位置。
 
-完成时用 `.blend` 保存的正交视角与原画对齐，用 WebGL 透视预览检查斜视近景和薄片接触。回读 GIA 核对实际件数、颜色与空间变换。游戏内显示需要另行实测。
+完成时用 `.blend` 保存的正交视角与原画对齐，用 WebGL 透视预览检查斜视近景和薄片接触。回读 GIA 核对实际件数、颜色与空间变换。游戏内显示由玩家自行审核。

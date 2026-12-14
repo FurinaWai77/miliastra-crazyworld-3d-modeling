@@ -46,13 +46,17 @@ Within the layout itself, build **Macro → Meso → Micro**:
 
 ### Reference-driven layouts
 
+**大陆来源优先。** 在用户允许的范围内，按缺少的证据选站。用原神官方提瓦特地图（大陆版）定位岸线、道路、地标和建筑占地，用 B站实机漫游、航拍或多角度视频核对高差、转折和遮挡，用米游社的实景截图和建筑考据补立面细节，用 B站 BWIKI 的地理志和地标条目核对主视角。先用中文地名、建筑名和视角站内检索。某站不可用时先换适用的大陆来源。仅在大陆资料无法覆盖关键视角或版本时，针对缺口补查境外来源，并在 `work/reference_checklist.md` 记明补查原因。无需为凑图数遍搜各站。
+
+**节省代理流量。** 先看标题、缩略图和时间点，按需查看原图或关键帧，复用已核实的本地资料，避免整段视频、批量原图和重复下载。可控的第三方参考资料请求先直连，直连失败、不稳定或明显过慢时才用已配置的 Clash。保持全局代理设置和 OpenAI 官方端点路由不变，路由无法控制或核实时如实说明。
+
 Shortlist by source, caption and angle before opening images. Inspect relevant visuals in [small local batches](geometry-and-visual-qa.md#low-traffic-review) and use targeted crops for uncertain details. Reuse an existing observation for the same image and question. A caption, image hash or generated sheet alone does not establish what was seen. Keep source URLs and feature notes in the checklist.
 
 For scenery or a photo spot, compare references that show the planned view, how the player reaches it, and how the foreground meets the ground. Use the [scenic composition guide](./scenic-composition.md) for choosing asset families and reviewing clutter after dressing.
 
-**For an original build that takes visual inspiration**, search the web before blockout, or stay within the user's specified sources. Inspect references for the missing design decisions. For complex scenes, 8–12 distinct images is a planning estimate. Stop when you can explain the relevant shapes, surfaces, scale and views. Look for views and details that answer a modeling question, such as street-level entrances, roof profiles, material close-ups, or a human-scale element. For inspiration from an existing game, study palette, materials, or architectural motifs and design an original layout and assets.
+**For an original build that takes visual inspiration**, search the web before blockout, or stay within the user's specified sources. Inspect references for the missing design decisions. For complex scenes, 8–12 distinct images is a planning estimate. Stop when you can explain the relevant shapes, surfaces, scale and views. Look for views and details that answer a modeling question, such as street-level entrances, roof profiles, material close-ups, or a human-scale element. When the user asks only for the style of a game, study its palette, materials and architectural motifs to design an original layout. A request to build a specific existing location follows the matching workflow below.
 
-**For a requested match to a specific target**, complete the following steps for a user-authored design or a real-world subject. The target can be a supplied image, a named subject, or a visual shown in a linked source. Use the primary target to settle its visible features and framing.
+**For a requested match to a specific target**, complete the following steps for a user-authored design, a real-world subject or a specific depicted location, including a named game landmark. The target can be a supplied image, a named subject, or a visual shown in a linked source. Use the primary target to settle its visible features and framing.
 
 1. **Before blockout or edits, search and inspect.** Open and inspect the supplied target, or select and inspect a primary public view of the named target. Search online even when a primary image is attached unless the user limits sources to supplied material. Respect that limit throughout. For a complex subject, **15–25 distinct useful images** can help plan effort. Judge readiness by coverage of the requested views and features. Stop when the relevant decisions are supported. Omit irrelevant angles, e.g. the back of a flat painting. Start with other angles of the same subject and version. Broaden to source-language names, front, side, rear and overhead views, detail shots, dimensions, and human-scale references as needed. For a one-off design, search related construction and details by what is visible in the supplied view. Open the images or specific video frames at enough resolution to see the relevant features. Use search results and captions to locate visuals. Count only visuals you actually inspected, with reposts and duplicate crops counted once.
 2. **Record what each image supports.** In `work/reference_checklist.md`, record the target and version, search queries when used, source links or local files, angle or timestamp, and visible features or proportions learned from the inspected views. Distinguish same-subject evidence from analogous examples used to infer unseen details. If same-subject imagery is sparse, document the coverage, inspect related views separately where useful, and label inferred features. Use an accessible browser or image viewer when a dedicated image search tool or the first source is unavailable. If search or essential visual inspection is still blocked, record the incomplete step and mark the affected match as pending verification. Continue independent preparation, such as checking input files, measuring assets, or rendering the pre-edit model. Resume the affected matching work once the evidence is accessible or the user sets a narrower scope.
@@ -60,6 +64,14 @@ For scenery or a photo spot, compare references that show the planned view, how 
 4. **Compare the finished result before handoff.** Rerender the same matched view and compare it side by side with the target and the supporting views relevant to the changed parts. Compare landmark spacing, outline, visible details, color and material boundaries. Save the first and final renders under separate output directories such as `work/renders/baseline/` and `work/renders/final/`. Record the comparison paths, differences, corrections, and recheck results in the checklist. Report consequential gaps that remain due to source coverage, view uncertainty, or native piece limits.
 
 When the target image shows a road, give it a dedicated comparison in both passes. Trace its visible centerline, bends, junctions, and endpoints. Compare width against nearby doors or buildings, and use supporting views to check slopes and level changes. Then match visible paving, curbs, walls, and planting along the route. Mark parts beyond the visible route as inferred where supporting views are unavailable.
+
+#### Landmark layout check
+
+**地标复刻的白模验收。** 按委托范围核对以下内容，证据与复查结果记入 `work/reference_checklist.md`。
+
+- **先定位。** 确认原型、版本和范围。街区或整城优先取得同版本地图或俯视图，统一朝向，用可辨认的桥头、路口等共同点校准比例。对照同向白模俯视图，逐区核对岸线、水道、山脊、主次道路、广场留白以及主要建筑的占地、朝向和间距。缺平面图时用多角度影像交叉定位，标记推断部分。
+- **再核高差和形体。** 用沿街、侧面或高处视角确认坡道、台阶、桥岸和各层落点。主要建筑逐栋对应参考，核对层数、屋顶轮廓、入口与相邻建筑的连接。单体任务聚焦外形、比例和与场地的衔接。
+- **纠偏后再细化。** 将原图与 `ref_match` 白模并排检查，辅以俯视或侧视核对深度。地形、道路走向、主要建筑位置或轮廓明显不符时，先改白模再复看。关键关系缺证据时先补查，仍无法核实则标记待核，不得擅自改成原创布局。件数紧时先减次要装饰，保留可识别的空间关系。成品沿用同一组原始参考复核。几何审计、件数和文件回读不能替代相似度验收。
 
 ## 3. Preventing Visual Artifacts
 

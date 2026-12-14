@@ -7,9 +7,8 @@ Run inside headless Blender (single-line, PowerShell & Bash compatible):
 Features:
   - Preserves serialized official appearance colors (`color_rgb`) when `--request` is supplied.
   - Exports evaluated geometry via Blender's built-in glTF 2.0 (GLB) exporter.
-  - Embeds the GLB as base64 inside a single self-contained HTML file (default when <= 25 MB)
-    so it can be double-clicked directly over `file://` without CORS issues.
-  - Loads a separate GLB via the browser's file picker when opened from disk.
+  - Embeds the model and viewer by default so the HTML opens directly over `file://`.
+  - A separate GLB for development requires an explicit option.
   - Includes OrbitControls, auto-fitted bounding-box camera presets (Overview, Eye-Level, Rear, Top),
     lighting presets, grid/auto-rotate toggles, and scene metadata HUD.
 """
@@ -29,7 +28,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bl_eval import visible_mesh_instances
 from native_appearance import apply_native_appearance, clone_collection_with_materials
 
-DEFAULT_EMBED_LIMIT_MB = 25.0
 FILL_PREVIEW_RGB = {6710: 0x81BDD9, 6711: 0x818183}
 
 
@@ -41,8 +39,8 @@ def parse_args():
     ap.add_argument("--out", required=True, help="Output HTML path (e.g., deliverables/preview.html)")
     ap.add_argument("--glb-out", help="Optional path to also save the standalone .glb binary")
     ap.add_argument("--title", default="", help="Optional title displayed in the WebGL viewer HUD")
-    ap.add_argument("--embed-limit-mb", type=float, default=DEFAULT_EMBED_LIMIT_MB,
-                    help="Max GLB size in MB to base64-embed in HTML (default 25.0); larger GLBs write a sidecar .glb")
+    ap.add_argument("--embed-limit-mb", type=float,
+                    help="Optional development limit in MiB for sidecar output. Default: always embed.")
     ap.add_argument("--no-embed", action="store_true", help="Always write a sidecar .glb instead of base64 embedding")
     return ap.parse_args(argv)
 
@@ -494,7 +492,7 @@ def main():
         glb_dest.write_bytes(glb_bytes)
         print(f"GLB_WRITTEN={glb_dest} ({glb_mb:.2f} MB)")
 
-    embed = (not args.no_embed) and (glb_mb <= args.embed_limit_mb)
+    embed = not args.no_embed and (args.embed_limit_mb is None or glb_mb <= args.embed_limit_mb)
     if embed:
         glb_b64 = base64.b64encode(glb_bytes).decode("ascii")
         glb_url = ""
@@ -503,7 +501,7 @@ def main():
         sidecar.write_bytes(glb_bytes)
         glb_b64 = ""
         glb_url = quote(sidecar.name)
-        print(f"SIDECAR_GLB_WRITTEN={sidecar} ({glb_mb:.2f} MB, exceeded embed limit {args.embed_limit_mb} MB)")
+        print(f"SIDECAR_GLB_WRITTEN={sidecar} ({glb_mb:.2f} MiB)")
 
     title = args.title or meta["request_name"] or blend_p.stem
     sz = bounds["size"]

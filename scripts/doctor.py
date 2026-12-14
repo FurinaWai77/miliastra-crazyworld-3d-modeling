@@ -142,8 +142,8 @@ def catalog_help(path=None):
     return (f"No {CATALOG_NAME} or XingGou library/{XINGGOU_CATALOG} found {where}. "
             "The external library is not bundled with the skill. "
             "Use --library or MILIASTRA_ASSET_LIBRARY_ROOT for an existing catalog or installation. "
-            "For prefab work, offer Yuanxing Toolbox (https://ugc.seadp.cn/download, Blender Tools, "
-            "account entitlement required) or XingGou full ZIP (https://github.com/Crazyfourrrrrrrrrrr/XingGou/releases, "
+            "For prefab work, ask the user to choose before proceeding. Recommend Yuanxing Toolbox (https://ugc.seadp.cn/download, Blender Tools, "
+            "account entitlement required). Alternative: XingGou full ZIP (https://github.com/Crazyfourrrrrrrrrrr/XingGou/releases, "
             "v0.4.0 about 1.51 GB, library/inventory.json, bound GLBs only). "
             "Explain the choices in references/getting-started.md#asset-libraries before downloading. "
             "Primitive builds and offline GIA export do not require it.")
@@ -409,7 +409,7 @@ def main():
     if not lib_root:
         report["next_steps"].append(catalog_help(args.library))
     elif report["prefab_catalog"]["status"] != "loadable":
-        report["next_steps"].append("The catalog was found but could not be loaded. Check prefab_catalog.error and prepare the library again.")
+        report["next_steps"].append("The catalog was found but could not be loaded. Check prefab_catalog.error and known paths. If still unavailable for prefab work, ask the user and recommend Yuanxing Toolbox.")
     else:
         meshes = report["native_meshes"]
         if meshes["status"] == "missing" or meshes["present_files"] < meshes["referenced_files"]:
