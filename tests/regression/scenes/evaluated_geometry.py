@@ -11,7 +11,7 @@ from _common import out_dir  # noqa: E402
 from audit_scene import check_grounding, extract_evaluated_meshes  # noqa: E402
 from bl_eval import entity_vertices  # noqa: E402
 from native_appearance import apply_native_appearance  # noqa: E402
-from render_preview import _apply_qa_overlay_materials, build_scene_bvh, compute_focus, compute_scene_bbox  # noqa: E402
+from render_preview import _apply_qa_overlay_materials, _is_backdrop_name, build_scene_bvh, compute_focus, compute_scene_bbox  # noqa: E402
 from scene_builder import MiliastraSceneBuilder, P_BOX, P_PRISM, build_and_save  # noqa: E402
 
 out = out_dir()
@@ -47,7 +47,7 @@ mesh.materials.append(source_material)
 part = bpy.data.objects.new("NativeMeshPart", mesh)
 sub_assembly.objects.link(part)
 
-root = bpy.data.objects.new("mountain_backdrop", None)
+root = bpy.data.objects.new("backdrop_mountain", None)
 root["gil_entity_id"] = 50
 root["miliastra_geometry_kind"] = "native_asset"
 root.instance_type = "COLLECTION"
@@ -57,13 +57,16 @@ scene.collection.objects.link(root)
 bpy.context.view_layer.update()
 
 before = sorted(tuple(p) for p in entity_vertices()["50"])
-lo, hi = compute_scene_bbox(exclude_backdrop=True)
-focus = compute_focus("auto", lo, hi, ground_override=0.5, exclude_backdrop=True)
+backdrops = {o.name for o in scene.objects if _is_backdrop_name(o.name)}
+assert root.name in backdrops
+(lo, hi), (_, full_hi) = compute_scene_bbox(backdrops)
+assert full_hi.z > hi.z + 90
+focus = compute_focus("auto", lo, hi, ground_override=0.5, backdrop_names=backdrops)
 assert focus["core_h"] == 0.8, focus
 bvh, visible_faces, _ = build_scene_bvh()
 _, up_normal, support_face, _ = bvh.ray_cast(Vector((3.3, 0, 2)), Vector((0, 0, -1)))
 assert visible_faces[support_face] == "mirrored_box" and up_normal.z > 0.99
-_, unobscured_faces, _ = build_scene_bvh(hide_backdrop=True)
+_, unobscured_faces, _ = build_scene_bvh(hidden_names=backdrops)
 assert root.name in visible_faces and root.name not in unobscured_faces
 
 issues = apply_native_appearance(root, {"custom_color_enabled": True, "opacity": 60, "color_argb": 0xFF123456}, {})
@@ -89,7 +92,7 @@ root.hide_render = True
 bpy.context.view_layer.update()
 assert "50" not in entity_vertices()
 assert 50 not in extract_evaluated_meshes(scene)[0]
-assert (compute_scene_bbox()[1] - hi).length < 1e-6
+assert (compute_scene_bbox()[0][1] - hi).length < 1e-6
 _, hidden_faces, _ = build_scene_bvh()
 assert root.name not in hidden_faces
 

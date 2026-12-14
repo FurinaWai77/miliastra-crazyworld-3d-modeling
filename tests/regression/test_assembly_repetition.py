@@ -57,6 +57,19 @@ class AssemblyTests(unittest.TestCase):
             {"kind": "opening_roof", "count": 3, "buildings": ["铺1", "铺2", "铺3"]},
         ])
 
+    def test_partitioned_body_has_same_occupied_volume(self):
+        self.shop("A")
+        self.shop("B")
+        body = self.meshes[5]
+        self.meshes[5] = [(min(x, 12), y, z) for x, y, z in body]
+        self.meshes[9] = [(max(x, 12), y, z) for x, y, z in body]
+        self.names[5], self.names[9] = "B·主楼墙体1", "B·主楼墙体2"
+        self.names[8] = "B·瓦顶"
+        self.angles[9] = 0
+        report = self.check_scene(expected_assemblies=2)
+        self.assertEqual(report["assembly_repetition_candidates"],
+                         [{"kind": "shape", "count": 2, "buildings": ["A", "B"]}])
+
     def test_distinct_entrance_and_wing_are_visible_changes(self):
         self.shop("A")
         self.shop("B", door=2.5)

@@ -12,7 +12,7 @@ SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 from audit_scene import audit_coverage
 from doctor import find_blender
-from render_preview import load_custom_vistas, qa_overlay_coverage
+from render_preview import _is_backdrop_name, extract_qa_overlay_targets, load_custom_vistas, qa_overlay_coverage
 
 
 class RenderCoverageTests(unittest.TestCase):
@@ -51,6 +51,24 @@ class RenderCoverageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "vistas"):
             load_custom_vistas(self.args)
 
+    def test_backdrop_only_matches_explicit_prefixes(self):
+        for name in ("倚山坊33·主体", "玉京台·山窗", "bridge", "ridge_house", "石桥"):
+            self.assertFalse(_is_backdrop_name(name))
+        self.assertTrue(_is_backdrop_name("远山·峰林"))
+        self.assertTrue(_is_backdrop_name("Backdrop_Rocks"))
+        self.assertFalse(_is_backdrop_name("远山·峰林", ("后景·",)))
+        self.assertTrue(_is_backdrop_name("后景·山", ("后景·",)))
+
+    def test_overlay_resolves_ids_before_shared_names(self):
+        buckets = extract_qa_overlay_targets({"checks": {
+            "grounding": {"full_float_candidates": [{"key": 3001, "name": "灌木"}],
+                          "planting_candidates": [{"key": "3002", "name": "灌木", "support_key": 2003}]},
+            "clipping": {"clipping_candidates": [{"a": ["5", "柱"], "b": ["6", "柱"]}]},
+            "coplanar": {"coplanar_candidates": [{"a": ["7", "柱"], "b": "唯一名称"}]},
+        }})
+        self.assertEqual(buckets, {"unexpected_float": {"3001"}, "planting": {"3002"},
+                                   "clipping": {"5", "6"}, "coplanar": {"7", "唯一名称"}})
+
     def test_legacy_overlay_coverage_is_unknown(self):
         coverage = qa_overlay_coverage({"checks": {"grounding": {}}})
         self.assertIsNone(coverage["complete"])
@@ -64,15 +82,26 @@ class RenderCoverageTests(unittest.TestCase):
             self.skipTest("Requires Blender 4.x/5.x")
         blend = self.root / "scene.blend"
         audit = self.root / "audit.json"
-        checks = {"grounding": {"total_candidate_count": 23, "candidates_truncated": True}}
+        checks = {"grounding": {"total_candidate_count": 23, "candidates_truncated": True,
+                                "planting_candidates": [{"key": 1, "name": "plant"}]}}
         audit.write_text(json.dumps({"checks": checks, "coverage": audit_coverage(checks)}), encoding="utf-8")
         self.cameras.write_text(json.dumps([dict(self.camera, name="A/B"), dict(self.camera, name="A B", lens=42)]),
                                 encoding="utf-8")
+        setup = (
+            "import bpy\n"
+            "bpy.context.scene.view_settings.exposure = 1.5\n"
+            "for key, name, y in [(1, 'plant', -350), (2, 'plant', 350), (3, 'sky_hill', 900)]:\n"
+            "    bpy.ops.mesh.primitive_cube_add(location=(0,y,0))\n"
+            "    obj = bpy.context.object\n"
+            "    obj.name = obj['gil_entity_name'] = name\n"
+            "    obj['gil_entity_id'] = key\n"
+            f"bpy.ops.wm.save_as_mainfile(filepath={str(blend)!r})"
+        )
         cmd = [blender, "--factory-startup", "--background", "--disable-autoexec", "--python-exit-code", "1",
-               "--python-expr", f"import bpy; bpy.context.scene.view_settings.exposure = 1.5; bpy.ops.wm.save_as_mainfile(filepath={str(blend)!r})",
+               "--python-expr", setup,
                "--python", str(SCRIPTS / "render_preview.py"), "--", "--blend", str(blend), "--out-dir", str(self.root),
                "--engine", "cycles", "--device", "cpu", "--width", "48", "--height", "32", "--qa-overlay", str(audit),
-               "--cameras", str(self.cameras), "--require-vista", "A/B", "--require-vista", "A B"]
+               "--backdrop-prefix", "sky_", "--hide-backdrop", "--cameras", str(self.cameras), "--require-vista", "A/B", "--require-vista", "A B"]
         run = subprocess.run(cmd, capture_output=True, timeout=120)
         self.assertEqual(run.returncode, 0, (run.stdout + run.stderr)[-2000:])
         path = self.root / "render_manifest.json"
@@ -88,6 +117,11 @@ class RenderCoverageTests(unittest.TestCase):
         self.assertTrue(any("shadow_soft_size" in light for light in settings["lights"] if light["type"] == "POINT"))
         views = manifest["views"]
         self.assertEqual(len(views), 9)
+        self.assertEqual(manifest["qa_overlay_counts"]["planting"], 1)
+        top = next(v for v in views if v["name"] == "05_top_down")
+        self.assertTrue(top["hide_backdrop"])
+        self.assertAlmostEqual(top["location"][2], 1 + 702 * 1.65, places=3)
+        self.assertGreater(top["clip_end"], top["location"][2] + 1)
         self.assertEqual([(v["name"], v["file"], v["lens"]) for v in views if v["kind"] == "vista"],
                          [("A/B", "vista_A_B.png", 35), ("A B", "vista_A_B_2.png", 42)])
         for vista in (v for v in views if v["kind"] == "vista"):
@@ -99,6 +133,17 @@ class RenderCoverageTests(unittest.TestCase):
         self.assertIn("clipping", coverage["missing"])
         self.assertEqual(coverage["truncated"], ["grounding"])
         self.assertEqual(coverage["total_candidate_counts"], {"grounding": 23})
+        # The visibility probe must use the same far plane as the render camera.
+        self.cameras.write_text(json.dumps([{"name": "far", "location": [0, 0, 1200],
+                                            "target": [0, 0, 0], "lens": 1800}]), encoding="utf-8")
+        report = self.root / "visibility.json"
+        subprocess.run([blender, "--factory-startup", "--background", "--disable-autoexec",
+                        "--python-exit-code", "1", "--python", str(SCRIPTS / "check_visibility.py"), "--",
+                        "--blend", str(blend), "--cameras", str(self.cameras), "--out", str(report),
+                        "--subject-prefix", "Cube"], capture_output=True, check=True, timeout=60)
+        far = json.loads(report.read_bytes())["views"][0]
+        self.assertGreater(far["clip_end"], 1200)
+        self.assertGreater(far["visible_hits"], 0)
         failed = subprocess.run(cmd + ["--require-vista", "exit"], capture_output=True, timeout=60)
         self.assertNotEqual(failed.returncode, 0)
         self.assertIn(b"Missing required vista", failed.stderr)

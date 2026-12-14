@@ -12,7 +12,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bl_eval import visible_mesh_instances
-from render_preview import _owner_name, build_scene_bvh, load_custom_vistas
+from render_preview import _owner_name, build_scene_bvh, compute_scene_bbox, configure_camera_depth, load_custom_vistas
 
 
 def main():
@@ -24,6 +24,7 @@ def main():
     camera = bpy.data.cameras.new("Visibility")
     subject, names = subject_geometry(tuple(args.subject_prefix))
     world, faces, _ = build_scene_bvh()
+    _, full_bounds = compute_scene_bbox()
     grid = (args.samples, max(1, round(args.samples * args.height / args.width)))
     render_only = [obj.name for obj in scene.objects if obj.type in {"MESH", "EMPTY"}
                    and not obj.hide_render and (obj.hide_viewport or obj.hide_get())]
@@ -35,7 +36,7 @@ def main():
         "subject_names": sorted(names),
         "resolution": [args.width, args.height],
         "grid": grid,
-        "views": [measure(scene, camera, v, grid, subject, names, world, faces) for v in vistas],
+        "views": [measure(scene, camera, v, grid, subject, names, world, faces, full_bounds) for v in vistas],
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -89,8 +90,9 @@ def subject_geometry(prefixes):
     return BVHTree.FromPolygons(vertices, triangles, all_triangles=True), names
 
 
-def measure(scene, camera, vista, grid, subject, names, world, faces):
+def measure(scene, camera, vista, grid, subject, names, world, faces, full_bounds):
     origin = Vector(vista["location"][:3])
+    configure_camera_depth(camera, origin, *full_bounds)
     forward = Vector(vista["target"][:3]) - origin
     if not forward.length:
         raise ValueError(f"Coincident camera and target: {vista['name']}")
@@ -130,7 +132,8 @@ def measure(scene, camera, vista, grid, subject, names, world, faces):
     if edge:
         warnings.append("touches_frame_edge")
     return {
-        "name": vista["name"], "isolated_hits": isolated, "visible_hits": visible,
+        "name": vista["name"], "clip_end": camera.clip_end,
+        "isolated_hits": isolated, "visible_hits": visible,
         "visible_fraction": visible / isolated if isolated else None,
         "frame_fraction": visible / (cols * rows),
         "occluders": dict(blockers.most_common()), "warnings": warnings,

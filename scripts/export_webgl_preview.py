@@ -15,6 +15,7 @@ Features:
 import argparse
 import base64
 import json
+import math
 import sys
 import tempfile
 from html import escape
@@ -26,6 +27,7 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bl_eval import visible_mesh_instances
+from render_preview import load_custom_vistas
 from native_appearance import apply_native_appearance, clone_collection_with_materials
 
 FILL_PREVIEW_RGB = {6710: 0x81BDD9, 6711: 0x818183}
@@ -37,12 +39,39 @@ def parse_args():
     ap.add_argument("--blend", required=True, help="Path to input .blend file")
     ap.add_argument("--request", help="Optional companion .request JSON (applies serialized appearance colors & metadata)")
     ap.add_argument("--out", required=True, help="Output HTML path (e.g., deliverables/preview.html)")
+    ap.add_argument("--cameras", help="Explicit vista JSON (default: <request>.vistas.json)")
+    eye = ap.add_mutually_exclusive_group()
+    eye.add_argument("--eye-vista", help="Use this named Blender vista as the player preset (default: spawn if present)")
+    eye.add_argument("--ground-z", type=float, help="Override auto spawn and put eye 1.55 m above this Blender Z")
     ap.add_argument("--glb-out", help="Optional path to also save the standalone .glb binary")
     ap.add_argument("--title", default="", help="Optional title displayed in the WebGL viewer HUD")
     ap.add_argument("--embed-limit-mb", type=float,
                     help="Optional development limit in MiB for sidecar output. Default: always embed.")
     ap.add_argument("--no-embed", action="store_true", help="Always write a sidecar .glb instead of base64 embedding")
-    return ap.parse_args(argv)
+    args = ap.parse_args(argv)
+    if args.ground_z is not None and not math.isfinite(args.ground_z):
+        ap.error("--ground-z must be finite")
+    if args.eye_vista is not None and not args.eye_vista.strip():
+        ap.error("--eye-vista must be nonempty")
+    return args
+
+
+def player_vista(args):
+    """Convert a saved Blender Z-up camera to the glTF Y-up frame."""
+    if args.ground_z is not None:
+        return None
+    name = args.eye_vista or "spawn"
+    shots = [v for v in load_custom_vistas(args) if v["name"] == name]
+    if len(shots) > 1 or (args.eye_vista and not shots):
+        raise ValueError(f"Expected exactly one player vista {name!r}, found {len(shots)}")
+    if not shots:
+        return None
+    shot = shots[0]
+
+    def yup(xyz):
+        return [xyz[0], xyz[2], -xyz[1]]
+
+    return {"position": yup(shot["location"]), "target": yup(shot["target"]), "lens": shot["lens"]}
 
 
 def srgb_to_linear(c: float) -> float:
@@ -206,10 +235,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <h1 id="scene-title">__TITLE__</h1>
     <div id="hud-meta">__META_HTML__</div>
   </div>
-  <div id="hint">左键旋转 · 右键平移 · 滚轮缩放<br/>快捷键：1 鸟瞰 · 2 正面人眼 · 3 背面 · 4 俯视 · R 重置</div>
+  <div id="hint">左键旋转 · 右键平移 · 滚轮缩放<br/>快捷键：1 鸟瞰 · 2 玩家视角 · 3 背面 · 4 俯视 · R 重置</div>
   <div id="hud-controls">
     <button data-cam="overview" class="active">鸟瞰 3/4</button>
-    <button data-cam="eye">正立面人眼</button>
+    <button data-cam="eye">玩家视角</button>
     <button data-cam="rear">背面 3/4</button>
     <button data-cam="top">俯视</button>
     <button id="btn-light">光照：暖阳</button>
@@ -255,7 +284,8 @@ const camera = new THREE.PerspectiveCamera(42, wrap.clientWidth / wrap.clientHei
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
-controls.maxPolarAngle = Math.PI * 0.495;
+const playerVista = __PLAYER_VISTA__;
+const groundZ = __GROUND_Z__;
 
 // Lights
 const hemi = new THREE.HemisphereLight(0xdcebff, 0x5c5346, 0.85);
@@ -287,21 +317,33 @@ let boxSize = new THREE.Vector3(16, 7, 16);
 
 function setCamPreset(mode) {
   document.querySelectorAll('button[data-cam]').forEach(b => b.classList.toggle('active', b.dataset.cam === mode));
+  // Clear any pending damping so changing presets restores the exact saved pose.
+  controls.enableDamping = false;
+  controls.update();
+  controls.enableDamping = true;
+  controls.maxPolarAngle = mode === 'eye' ? Math.PI : Math.PI * 0.495;
+  camera.fov = 42;
   const c = boxCenter;
   const halfVertical = camera.fov * Math.PI / 360;
   const halfHorizontal = Math.atan(Math.tan(halfVertical) * camera.aspect);
   const distance = boxRadius * 1.05 / Math.sin(Math.min(halfVertical, halfHorizontal));
   controls.target.copy(c);
-  if (mode === 'eye') {
-    camera.position.set(c.x, c.y - boxSize.y * 0.5 + 1.55, c.z + distance);
+  if (mode === 'eye' && playerVista) {
+    camera.position.fromArray(playerVista.position);
+    controls.target.fromArray(playerVista.target);
+    // Blender camera sensor fit AUTO uses the longer dimension (36 mm).
+    camera.fov = 360 / Math.PI * Math.atan(18 / (playerVista.lens * Math.max(1, camera.aspect)));
+  } else if (mode === 'eye') {
+    camera.position.set(c.x, (groundZ ?? (c.y - boxSize.y * 0.5)) + 1.55, c.z + distance);
   } else {
     const direction = mode === 'top' ? new THREE.Vector3(0, 1, 0.0001)
       : mode === 'rear' ? new THREE.Vector3(-1.12, 0.70, -1.15)
       : new THREE.Vector3(1.15, 0.82, 1.25);
     camera.position.copy(c).addScaledVector(direction.normalize(), distance);
   }
-  camera.near = Math.max(0.0001, boxRadius * 0.0005);
-  camera.far = Math.max(distance * 8, boxRadius * 64, 10);
+  camera.near = Math.min(0.05, Math.max(0.0001, boxRadius * 0.0005));
+  camera.far = Math.max(distance * 8, boxRadius * 64, camera.position.distanceTo(c) + boxRadius,
+                        camera.position.distanceTo(controls.target) * 2, 10);
   controls.maxDistance = camera.far * 0.8;
   camera.updateProjectionMatrix();
   controls.update();
@@ -418,6 +460,9 @@ if (GLB_BASE64) {
 
 window.addEventListener('resize', () => {
   camera.aspect = wrap.clientWidth / wrap.clientHeight;
+  if (playerVista && document.querySelector('button[data-cam="eye"].active')) {
+    camera.fov = 360 / Math.PI * Math.atan(18 / (playerVista.lens * Math.max(1, camera.aspect)));
+  }
   camera.updateProjectionMatrix();
   renderer.setSize(wrap.clientWidth, wrap.clientHeight);
 });
@@ -441,6 +486,7 @@ def main():
         print(f"ERROR: .blend not found: {blend_p}", file=sys.stderr)
         sys.exit(2)
 
+    player = player_vista(args)
     out_html = Path(args.out).resolve()
     out_html.parent.mkdir(parents=True, exist_ok=True)
 
@@ -517,6 +563,8 @@ def main():
     runtime_dir = Path(__file__).parent / "vendor" / "three-preview"
     html = (
         HTML_TEMPLATE
+        .replace("__PLAYER_VISTA__", json.dumps(player))
+        .replace("__GROUND_Z__", json.dumps(args.ground_z))
         .replace("__TITLE__", escape(title))
         .replace("__META_HTML__", " · ".join(meta_lines))
         .replace("__GLB_BASE64__", glb_b64)
@@ -532,6 +580,8 @@ def main():
         "glb_mb": round(glb_mb, 3),
         "embedded": embed,
         "bounds_m": bounds,
+        "eye_vista": (args.eye_vista or "spawn") if player else None,
+        "ground_z": args.ground_z,
         "entity_count": meta["entity_count"],
         "colored_applied": meta["colored_applied"],
         "native_appearance_webgl_limited": meta["native_appearance_webgl_limited"],

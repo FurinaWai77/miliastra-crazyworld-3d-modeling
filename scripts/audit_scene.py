@@ -28,7 +28,7 @@ except ImportError:  # Allow importing pure-Python helpers outside Blender for u
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from assembly_repetition import assembly_repetition
-from planting import BEDS, check_planting
+from planting import BEDS, check_planting, is_rooted
 
 try:
     from offline_gia.offline_blend_extract import entity_local_matrix, matrix_error, mismatched_special_roots, objects_missing_export_roles
@@ -39,11 +39,12 @@ except Exception:
 
 DEFAULT_CHECKS = "integrity,grounding,coplanar,clipping,composition"
 VALID_CHECKS = set(DEFAULT_CHECKS.split(","))
-WATER_KEYWORDS = (
-    "水", "海", "湖", "瀑", "溪", "河", "泉", "浪", "潭", "涧", "渠",
-    "water", "sea", "lake", "ocean", "waterfall", "cascade", "falls", "river", "stream", "foam", "spray", "canal",
-)
-WATER_TOKEN_RE = re.compile(r"(?:^|[_\-\s])fall(?:s)?(?:[_\-\s]|\d|$)", re.IGNORECASE)
+WATER_IDS = {10005103, 10005104, 10005105, 10005106, 10005107, 10005108, 20002117, 20002118}
+WATER_TOKEN_RE = re.compile(
+    r"(?:水体|水面|海面|湖面|河面|溪面|静水|浅水|深水|瀑布|^水$|^海$|^湖$|^河$|"
+    r"(?<![a-z])(?:water|sea|ocean|lake|river|stream|waterfall|cascade|falls?|canal)(?![a-z]))", re.I)
+AQUATIC_RE = re.compile(r"船|舟|荷花|荷叶|睡莲|水草|浮标|浮冰|(?<![a-z])(?:boat|ship|lotus|buoy)(?![a-z])", re.I)
+SOLID_RE = re.compile(r"桥|墩|石|堤|码头|街道|路面|路基|地板|平台|bridge|pier|quay|dock|floor|road|rock|platform", re.I)
 STRUCTURAL_GROUND_KW = (
     "码头", "街面", "路面", "地面", "平台", "台基", "基座", "基梁", "沿边", "岸线",
     "岩石", "山石", "崖", "树", "松", "竹", "灌木", "屋脊", "屋檐", "墙",
@@ -53,8 +54,7 @@ STRUCTURAL_GROUND_KW = (
 
 
 def is_water_name(name: str) -> bool:
-    low = name.lower()
-    return any(k in low for k in WATER_KEYWORDS) or bool(WATER_TOKEN_RE.search(low))
+    return bool(WATER_TOKEN_RE.search(name) and not SOLID_RE.search(name))
 
 
 def parse_args(argv=None):
@@ -68,6 +68,10 @@ def parse_args(argv=None):
     ap.add_argument("--checks", default=DEFAULT_CHECKS, help=f"Comma-separated subset (default: {DEFAULT_CHECKS})")
     ap.add_argument("--scene-scale", choices=("auto", "prop", "cottage", "town", "interior", "gameplay"), default="auto",
                     help="Composition audit scale preset (auto infers prop/cottage/town; use interior or gameplay explicitly)")
+    ap.add_argument("--expected-plants", type=int,
+                    help="Number of rooted plants on the independent planting plan")
+    ap.add_argument("--require-complete", action="store_true",
+                    help="Exit 4 on incomplete checks, truncation, inventory or roundtrip blockers")
     ap.add_argument("--expected-assemblies", type=int,
                     help="Number of multi-part buildings expected in composition (named building·body, building·roof, etc.)")
     ap.add_argument("--composition-goal", action="append", default=[],
@@ -93,6 +97,9 @@ def parse_args(argv=None):
     ap.add_argument("--allow-primitives", action="store_true", help="Suppress excessive_primitives warnings for intentional primitive builds")
     ap.add_argument("--backdrop-prefix", default="", help="Optional comma-separated name prefixes explicitly marking backdrop cliffs/mountains")
     args = ap.parse_args(argv)
+    if args.expected_plants is not None:
+        if args.expected_plants < 0 or "grounding" not in {c.strip().lower() for c in args.checks.split(",")}:
+            ap.error("--expected-plants must be non-negative and requires grounding")
     if args.expected_assemblies is not None:
         if args.expected_assemblies < 0 or "composition" not in {c.strip().lower() for c in args.checks.split(",")}:
             ap.error("--expected-assemblies must be non-negative and requires composition")
@@ -108,6 +115,38 @@ def audit_coverage(checks):
         "missing": missing,
         "complete": not missing,
         "truncated": sorted(k for k, data in checks.items() if data.get("candidates_truncated")),
+    }
+
+
+def audit_decision(checks):
+    """Machine checks do not certify reference matching, images or the offline viewer."""
+    coverage = audit_coverage(checks)
+    blockers, review = [], {}
+    if coverage["missing"]:
+        blockers.append("missing_checks")
+    if coverage["truncated"]:
+        blockers.append("truncated_lists")
+    integrity = checks.get("integrity", {})
+    if integrity.get("roundtrip", {}).get("status") != "verified":
+        blockers.append("roundtrip_not_verified")
+    if integrity.get("within_budget") is False:
+        blockers.append("budget_exceeded")
+    for kind, result in checks.items():
+        for warning in result.get("warnings", []):
+            code = warning["code"]
+            if code in {"assembly_count_mismatch", "planting_count_mismatch"}:
+                blockers.append(code)
+            elif code != "budget_exceeded":
+                review[f"{kind}.{code}"] = warning.get("count", 1)
+        for field in ("total_candidate_count", "assembly_repetition_count", "unclassified_count",
+                      "skipped_large_count", "skipped_macro_entities", "unpacked_images"):
+            if result.get(field):
+                review[f"{kind}.{field}"] = result[field]
+    if checks.get("grounding", {}).get("evaluated_entity_count") == 0:
+        blockers.append("no_evaluated_subjects")
+    return {
+        "status": "blocked" if blockers else "review_required" if review else "ready_for_visual_review",
+        "blockers": blockers, "review": review, "delivery": "not_assessed",
     }
 
 
@@ -283,6 +322,7 @@ def annotate_and_cluster(rows, meta, rules):
 
 
 def check_snapshot_roundtrip(scene, saved, snapshot, ignored=()):
+    from offline_gia.preview_identity import check_preview
     entities = {e["entity_id"]: e for e in saved["entities"]}
     roots = [obj for obj in scene.objects if obj.get("gil_roundtrip_role") == "entity_root"]
     root_ids = {obj.get("gil_entity_id") for obj in roots}
@@ -310,8 +350,10 @@ def check_snapshot_roundtrip(scene, saved, snapshot, ignored=()):
     absent_ignored = sorted(set(ignored) - {obj.name for obj in scene.objects})
     unmatched_special_roots = mismatched_special_roots(scene, saved)
     matches = snapshot_equal and ids_match and not (changed or unmarked or untracked or absent_ignored or unmatched_special_roots)
+    preview = check_preview(roots)
     return {
-        "status": "verified" if matches else "mismatch",
+        "status": preview["status"] if matches else "mismatch",
+        "preview": preview,
         "source": "embedded_snapshot_plugin_free",
         "ids_match": ids_match,
         "snapshot_equal": snapshot_equal,
@@ -326,13 +368,17 @@ def check_snapshot_roundtrip(scene, saved, snapshot, ignored=()):
         "untracked_object_sample": untracked[:10],
         "ignored_names_not_found": absent_ignored,
         "mismatched_special_roots": unmatched_special_roots,
-        "exact_equal": matches,
+        "exact_equal": matches and preview["status"] == "verified",
     }
+
+
+# Keep grouped labels like 路面·03 while excluding the support and railing parts.
+NON_WALKABLE_PART = re.compile(r"剪刀撑|斜撑|护栏|栏杆|桥墩|栈柱|路灯|brace|railing|bridge_pier", re.I)
 
 
 WALKABLE_COLLISION_KW = (
     "路面", "道路", "街道", "石阶", "台阶", "楼梯", "步道", "桥面", "地板", "平台", "台基",
-    "road", "street", "stair", "step", "bridge", "floor", "platform", "pad", "walkway", "deck",
+    "铺面", "石板路", "栈道", "路基", "road", "street", "stair", "step", "bridge", "floor", "platform", "pad", "walkway", "deck",
 )
 
 
@@ -358,12 +404,13 @@ def load_catalog_semantics(lib_dir: str | None = None) -> dict[int, str]:
 
 
 def analyze_request_entities(ents: list[dict], scene_scale: str = "auto", catalog_text: dict[int, str] | None = None) -> tuple[dict, list[dict]]:
-    """Pure-Python request-level integrity checks: non-uniform/negative scale, opacity caveat, gameplay walkable collision."""
+    """Pure-Python request-level integrity checks: non-uniform/negative scale, opacity caveat, walkable and plant collision."""
     catalog_text = catalog_text or {}
     neg_scale = []
     nonuniform_scale = []
     semi_transparent = []
     walkable_no_col = []
+    rooted_collision = []
 
     for e in ents:
         if not isinstance(e, dict):
@@ -395,17 +442,24 @@ def analyze_request_entities(ents: list[dict], scene_scale: str = "auto", catalo
             except (TypeError, ValueError):
                 pass
 
-        if scene_scale == "gameplay":
-            col = e.get("collision")
-            if isinstance(col, dict) and col.get("is_active") is False:
-                hay = f"{name} {catalog_text.get(pid, '')}".lower()
-                if any(k in hay for k in WALKABLE_COLLISION_KW):
-                    walkable_no_col.append({"name": name, "prefab_id": pid})
+        col = e.get("collision") or {}
+        catalog = catalog_text.get(pid, "")
+        identity = {"key": e.get("entity_id", e.get("local_id")), "name": name, "prefab_id": pid}
+        if is_rooted(name, catalog):
+            if col.get("is_active", True):
+                rooted_collision.append(identity)
+        elif col.get("is_active") is False:
+            hay = f"{name} {catalog}".lower()
+            if not NON_WALKABLE_PART.search(name) and any(k in hay for k in WALKABLE_COLLISION_KW):
+                walkable_no_col.append(identity)
 
     metrics = {
         "negative_scale_count": len(neg_scale),
         "extreme_nonuniform_scale_count": len(nonuniform_scale),
         "semi_transparent_count": len(semi_transparent),
+        "walkable_collision_disabled_count": len(walkable_no_col),
+        "plant_collision_enabled_count": len(rooted_collision),
+        "collision_review": {"walkable_disabled": walkable_no_col, "plant_enabled": rooted_collision},
     }
     warnings = []
     if neg_scale:
@@ -440,14 +494,19 @@ def analyze_request_entities(ents: list[dict], scene_scale: str = "auto", catalo
                 "whereas Yuanxing static-decoration color_argb uses the 4th byte as color-blend strength, not alpha."
             ),
         })
+    if rooted_collision:
+        warnings.append({
+            "code": "plant_collision_enabled", "count": len(rooted_collision),
+            "sample": rooted_collision[:10],
+            "message": "Rooted vegetation has active collision. Review the full collision_review inventory.",
+        })
     if walkable_no_col:
-        metrics["walkable_collision_disabled_count"] = len(walkable_no_col)
         warnings.append({
             "code": "walkable_collision_disabled",
             "count": len(walkable_no_col),
             "sample": walkable_no_col[:10],
             "message": (
-                f"{len(walkable_no_col)} walkable road/stair/bridge/floor entity(s) have collision=False in gameplay mode."
+                f"{len(walkable_no_col)} walkable road/stair/bridge/floor entity(s) have collision=False. Verify the actual walkable surface."
             ),
         })
     return metrics, warnings
@@ -562,13 +621,25 @@ def cluster_bottom_vertices(verts, z_min: float, max_pts: int = 9):
     return selected
 
 
-def classify_support(name: str) -> str:
-    return "water" if is_water_name(name) else "solid"
-
-
 def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_findings: int, meta=None, rules=None, ground_z=0.0, scene_scale="auto",
                     catalog_text=None, bed_inverse=None):
     """True bottom-vertex downward BVH probe starting below overhead spans."""
+    meta = meta or {}
+    catalog_text = catalog_text or {}
+    water, aquatic = set(), set()
+    for key in ent_verts:
+        pid, label = meta.get(key, (None, ""))
+        pid = int(pid or 0)
+        name = label or ent_names.get(key, str(key))
+        role = catalog_text.get(pid, "").split(" ", 1)[0] if pid else ""
+        if pid in WATER_IDS or is_water_name(role) or is_water_name(name):
+            water.add(key)
+        if AQUATIC_RE.search(role) or (AQUATIC_RE.search(name) and not SOLID_RE.search(name)):
+            aquatic.add(key)
+    # The implicit world plane can coincide with sea level. If a root starts
+    # beneath the water, the regular downward probe cannot see its surface.
+    water_trees = {}
+    through_water = set()
     g_verts, g_faces, face_owner = [], [], []
     bboxes = {}
     for key, verts in ent_verts.items():
@@ -594,13 +665,13 @@ def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_f
     down = Vector((0.0, 0.0, -1.0))
     full_floats = []
     overhangs = []
-    skipped_macro = 0
+    skipped_keys = []
     world_ground = 0
 
     for key, (x0, x1, y0, y1, z0, z1) in bboxes.items():
         w, d, h = x1 - x0, y1 - y0, z1 - z0
         if max(w, d) > 80.0 or h < 0.05:
-            skipped_macro += 1
+            skipped_keys.append(key)
             continue
         raw_pts = cluster_bottom_vertices(ent_verts[key], z0, max_pts=8)
         cx, cy = (x0 + x1) * 0.5, (y0 + y1) * 0.5
@@ -628,26 +699,44 @@ def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_f
                 if loc is None:
                     break
                 owner = face_owner[fidx]
-                if owner == key:
+                submerged = owner in water and key not in aquatic and key not in water
+                if submerged:
+                    through_water.add(key)
+                if owner == key or submerged:
                     origin = loc + Vector((0.0, 0.0, -1e-4))
                     continue
                 gap = sp.z - loc.z
                 sname = ent_names.get(owner, str(owner))
                 hits_names.add(sname)
-                support_kinds.add(classify_support(sname))
+                support_kinds.add("water" if owner in water else "solid")
                 break
             gaps.append(gap)
 
         valid = [g for g in gaps if g is not None]
         miss_cnt = sum(1 for g in gaps if g is None)
         if not valid and ground_z is not None and z0 <= ground_z + 0.05:
-            world_ground += 1  # nothing below and at/under the world ground plane: resting on the world, not floating
-            continue
+            if key not in aquatic and key not in water and key not in through_water:
+                for wet in water:
+                    if wet not in bboxes:
+                        continue
+                    xa, xb, ya, yb, za, zb = bboxes[wet]
+                    if z0 < za or z0 > zb + .05 or x0 > xb or x1 < xa or y0 > yb or y1 < ya:
+                        continue
+                    if wet not in water_trees:
+                        water_trees[wet] = BVHTree.FromPolygons(ent_verts[wet], ent_faces[wet], all_triangles=True)
+                    if any(water_trees[wet].ray_cast((p.x, p.y, zb+.1), down, zb+.16-z0)[0] is not None
+                           for p in sample_pts):
+                        through_water.add(key)
+                        break
+            if key not in through_water:
+                world_ground += 1
+                continue
         if not valid:
             full_floats.append({
                 "key": key, "name": ent_names.get(key, str(key)),
                 "bottom_z": round(z0, 3), "samples": len(sample_pts), "missing_support_pts": miss_cnt,
                 "min_gap": None, "max_gap": None, "support_kinds": ["none"],
+                "water_bypassed": key in through_water,
             })
         elif min(valid) > gap_threshold:
             full_floats.append({
@@ -666,7 +755,6 @@ def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_f
 
     full_floats.sort(key=lambda r: (r["min_gap"] is not None, -(r["min_gap"] or 999.0)))
     overhangs.sort(key=lambda r: (-r["missing_support_pts"], -(r["max_gap"] or 0.0)))
-    meta = meta or {}
     rules = rules or {"name_prefixes": [], "prefab_ids": set(), "entity_ids": set()}
     full_floats, full_clusters = annotate_and_cluster(full_floats, meta, rules)
     overhangs, over_clusters = annotate_and_cluster(overhangs, meta, rules)
@@ -677,7 +765,7 @@ def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_f
     unexpected_over = sum(1 for r in overhangs if not r["expected"])
     expected_full = len(full_floats) - unexpected_full
     expected_over = len(overhangs) - unexpected_over
-    checked_cnt = max(len(bboxes) - skipped_macro, 1)
+    checked_cnt = max(len(bboxes) - len(skipped_keys), 1)
     expected_matched_total = expected_full + expected_over
     expected_declared_ids = len(rules["entity_ids"])
     expected_float_ratio = round(max(expected_matched_total, expected_declared_ids) / checked_cnt, 3)
@@ -706,11 +794,12 @@ def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_f
             ),
         })
     del bvh  # Release the full tree before indexing non-foliage surfaces.
-    planting = check_planting(ent_verts, bboxes, ent_names, meta, catalog_text or {},
+    planting = check_planting(ent_verts, ent_faces, bboxes, ent_names, meta, catalog_text or {},
                               (g_verts, g_faces, face_owner), bed_inverse or {}, max_findings)
     if planting["planting_review_count"]:
         grounding_warnings.append({
             "code": "planting_surface_review",
+            "count": planting["planting_review_count"],
             "message": f"{planting['planting_review_count']} plants need root and planting surface review.",
         })
     return {
@@ -725,9 +814,13 @@ def check_grounding(ent_verts, ent_faces, ent_names, gap_threshold: float, max_f
         "ground_z_m": ground_z,
         "total_candidate_count": len(full_floats) + len(overhangs) + planting["planting_candidate_count"],
         "candidates_truncated": max(len(full_floats), len(overhangs), planting["planting_candidate_count"]) > max_findings,
-        "checked_entities": len(bboxes) - skipped_macro,
-        "skipped_macro_entities": skipped_macro,
+        "evaluated_entity_count": len(bboxes),
+        "checked_entities": len(bboxes) - len(skipped_keys),
+        "skipped_macro_entities": len(skipped_keys),
+        "coverage_exclusions": {"over_80m_or_thinner_than_5cm": skipped_keys},
         "world_ground_entities": world_ground,
+        "water_surface_count": len(water),
+        "water_bypassed_count": len(through_water),
         "full_float_count": len(full_floats),
         "partial_overhang_count": len(overhangs),
         "expected_full_float_count": expected_full,
@@ -839,7 +932,7 @@ CLIPPING_SEMANTICS = {
     "sign_awning": ("招牌", "雨棚", "遮阳", "门帘", "匾", "sign", "awning", "curtain", "plaque"),
     "roof": ("屋顶", "瓦顶", "亭顶", "坡顶", "roof", "eave"),
     "wall": ("墙", "山墙", "wall", "gable"),
-    "road_stair": ("路面", "道路", "街道", "石阶", "台阶", "楼梯", "步道", "阶梯", "road", "street", "stair", "step", "walkway", "sidewalk", "path"),
+    "road_stair": ("青石铺面", "石质平台", "桥面", "栈道", "路面", "道路", "街道", "石阶", "台阶", "楼梯", "步道", "阶梯", "road", "street", "stair", "step", "walkway", "sidewalk", "path"),
     "pier": ("桥墩", "墩", "栈柱", "pier", "pylon", "stilt"),
     "building": ("民居", "商铺", "楼", "房", "阁", "殿", "亭", "塔", "house", "shop", "building", "hall", "pavilion", "inn", "tavern"),
 }
@@ -885,6 +978,7 @@ def check_clipping(ent_verts, ent_faces, ent_names, max_findings: int, meta=None
     bboxes = {}
     cats = {}
     total_non_macro = 0
+    skipped_large, unclassified = [], []
     for key, verts in ent_verts.items():
         faces = ent_faces[key]
         if not verts or not faces:
@@ -894,12 +988,19 @@ def check_clipping(ent_verts, ent_faces, ent_names, max_findings: int, meta=None
         zs = [v.z for v in verts]
         x0, x1, y0, y1, z0, z1 = min(xs), max(xs), min(ys), max(ys), min(zs), max(zs)
         if max(x1 - x0, y1 - y0) > 80.0:
+            skipped_large.append(key)
             continue
         total_non_macro += 1
         pid, _ = meta.get(key, (None, ""))
         cat_desc = catalog_text.get(int(pid), "") if pid is not None else ""
-        c = _semantic_cats(ent_names.get(key, str(key)), cat_desc)
+        label = meta.get(key, (None, ""))[1] or ent_names.get(key, str(key))
+        c = _semantic_cats(label, cat_desc)
+        if NON_WALKABLE_PART.search(label):
+            c.discard("road_stair")
+        if is_rooted(label, cat_desc):
+            c.add("foliage")
         if not c:
+            unclassified.append(key)
             continue
         bboxes[key] = (x0, x1, y0, y1, z0, z1)
         cats[key] = c
@@ -993,6 +1094,9 @@ def check_clipping(ent_verts, ent_faces, ent_names, max_findings: int, meta=None
         "classified_entity_count": len(bboxes),
         "total_checked_entities": total_non_macro,
         "unclassified_ratio": unclassified_ratio,
+        "unclassified_count": len(unclassified),
+        "skipped_large_count": len(skipped_large),
+        "coverage_exclusions": {"unclassified": unclassified, "over_80m": skipped_large},
         "candidate_count": actionable_count,
         "info_candidate_count": info_count,
         "total_candidate_count": len(findings),
@@ -1025,9 +1129,9 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
         "pier", "barrel", "crate", "cart", "table", "chair", "sign", "pot", "well", "bell", "statue",
     )
     rock_kw = ("山石", "景石", "巨石", "石块", "近石", "岩石", "假山", "rock", "boulder", "crag")
-    backdrop_kw = ("山", "崖", "峰", "山麓", "远山", "背景山", "cliff", "mountain", "peak", "ridge", "crag")
-    backdrop_exclude_kw = ("山石", "景石", "山墙", "石阶", "石桥", "石墩", "石狮", "假山", "gable")
     bd_prefixes = tuple(p.strip().lower() for p in backdrop_prefixes if p and p.strip())
+    if not bd_prefixes:
+        bd_prefixes = ("背景山", "远山", "背景·", "backdrop")
 
     detail_sources = collections.Counter()
     boxes = []
@@ -1045,16 +1149,9 @@ def check_composition(ent_verts, ent_names, meta=None, yaws=None, rules=None, sc
         cat_desc = catalog_text.get(int(pid), "") if pid is not None else ""
         lname = f"{name} {cat_desc}".lower()
         name_low = name.lower()
-        is_water = is_water_name(name)
+        is_water = pid in WATER_IDS or is_water_name(name)
         is_ground = any(k in lname for k in ground_flat_kw)
-        if bd_prefixes:
-            is_backdrop = (not is_water) and any(name_low.startswith(p) for p in bd_prefixes)
-        else:
-            is_backdrop = (
-                (not is_water)
-                and any(k in name_low for k in backdrop_kw)
-                and not any(k in name_low for k in backdrop_exclude_kw)
-            )
+        is_backdrop = not is_water and name_low.startswith(bd_prefixes)
         is_foliage = any(k in lname for k in foliage_kw)
         is_rock = (not is_water) and any(k in lname for k in rock_kw)
         is_detail = (not is_water) and any(k in lname for k in detail_kw)
@@ -1421,7 +1518,14 @@ def main():
                 ground_z=None if args.no_world_ground else (args.ground_z or 0.0),
                 scene_scale=eff_scale, catalog_text=catalog_text, bed_inverse=bed_inverse,
             )
-            report["checks"]["grounding"]["scene_scale_mode"] = args.scene_scale
+            grounding = report["checks"]["grounding"]
+            grounding["scene_scale_mode"] = args.scene_scale
+            grounding["expected_plants"] = args.expected_plants
+            if args.expected_plants is not None and args.expected_plants != grounding["planting_count"]:
+                grounding["warnings"].append({
+                    "code": "planting_count_mismatch",
+                    "message": f"Identified {grounding['planting_count']} plants, expected {args.expected_plants}.",
+                })
         if "coplanar" in requested:
             report["checks"]["coplanar"] = check_coplanar(ent_verts, ent_faces, ent_names, args.max_findings)
         if "clipping" in requested:
@@ -1438,15 +1542,22 @@ def main():
             )
 
     report["coverage"] = audit_coverage(report["checks"])
+    report["acceptance"] = audit_decision(report["checks"])
+    print("AUDIT_ACCEPTANCE=" + json.dumps(report["acceptance"]))
     print("AUDIT_COVERAGE=" + json.dumps(report["coverage"]))
     if args.out:
         Path(args.out).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"AUDIT_REPORT_WRITTEN={args.out}")
 
     summary = {
-        k: {sk: sv for sk, sv in v.items() if not sk.endswith(("_candidates", "_clusters")) and sk != "assembly_names"}
+        k: {sk: sv for sk, sv in v.items() if not sk.endswith(("_candidates", "_clusters")) and sk not in {"assembly_names", "collision_review", "coverage_exclusions"}}
         for k, v in report["checks"].items()
     }
+    trip = summary.get("integrity", {}).get("roundtrip", {})
+    if "preview" in trip:
+        summary["integrity"]["roundtrip"] = {
+            **trip, "preview": {k: v for k, v in trip["preview"].items() if k != "issues"}
+        }
     print("AUDIT_SUMMARY=" + json.dumps(summary, ensure_ascii=False))
     if not args.out:
         for check_name, data in report["checks"].items():
@@ -1455,6 +1566,8 @@ def main():
                     print(f"TOP_{check_name.upper()}_{key.upper()} (showing {min(5, len(val))}/{len(val)}):")
                     for row in val[:5]:
                         print(" ", json.dumps(row, ensure_ascii=False))
+    if args.require_complete and report["acceptance"]["blockers"]:
+        sys.exit(4)
     g = report["checks"].get("grounding")
     if args.fail_on_unexpected and g and g.get("unexpected_full_float_count", 0) > 0:
         sys.exit(3)

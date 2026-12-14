@@ -76,6 +76,7 @@ class WebGLPreviewTests(unittest.TestCase):
         export = [*cli, "--python", str(SCRIPTS / "export_webgl_preview.py"), "--",
                   "--blend", str(cls.blend), "--request", str(request)]
         cls.cli = cli
+        cls.export = export
         cls.embedded = cls.root / "embedded.html"
         cls.sidecar = cls.root / "model #1.html"
         for path, extras in [(cls.embedded, []), (cls.sidecar, ["--no-embed"])]:
@@ -153,7 +154,24 @@ class WebGLPreviewTests(unittest.TestCase):
         }}, 50);
         """)
 
-    def check_camera_in_browser(self, source, load=""):
+    @unittest.skipUnless(os.environ.get("WEBGL_TEST_BROWSER"), "Set WEBGL_TEST_BROWSER to Chromium or Edge")
+    def test_player_vista_and_ground_override(self):
+        # Use a dedicated request so the other tests still exercise the default fallback.
+        request = self.root / "player.request"
+        request.write_bytes((self.root / "scene.request").read_bytes())
+        Path(str(request) + ".vistas.json").write_text(json.dumps({"vistas": [
+            {"name": "spawn", "location": [6, -5, 99.2], "target": [6, 0, 100], "lens": 26}
+        ]}), encoding="utf-8")
+        for name, options, expected in (("spawn", [], "99.2"), ("ground", ["--ground-z", "97"], "98.55")):
+            out = self.root / (name + ".html")
+            subprocess.run([*self.export[:-1], str(request), "--out", str(out), *options],
+                           capture_output=True, check=True)
+            self.check_camera_in_browser(out, expected_eye=expected)
+        bad = subprocess.run([*self.export[:-1], str(request), "--out", str(out), "--eye-vista", "absent"],
+                             capture_output=True)
+        self.assertNotEqual(bad.returncode, 0)
+
+    def check_camera_in_browser(self, source, load="", expected_eye="100.55"):
         # The page reports success only after the real loader and renderer have run.
         check = "<script>" + load + """
         const timer = setInterval(() => {
@@ -164,6 +182,16 @@ class WebGLPreviewTests(unittest.TestCase):
             document.querySelector('button[data-cam="' + mode + '"]').click();
             renderer.render(scene, camera);
             ok &&= renderer.info.render.triangles > 0;
+            if (mode === 'eye') {
+              ok &&= Math.abs(camera.position.y - __EYE_HEIGHT__) < .0001;
+              if (playerVista) {
+                ok &&= Math.abs(camera.position.z - 5) < .0001 && Math.abs(camera.position.x - 6) < .0001;
+                ok &&= controls.target.distanceTo(new THREE.Vector3(6, 100, 0)) < .0001;
+                ok &&= Math.abs(camera.fov - 360 / Math.PI * Math.atan(18 / (26 * Math.max(1, camera.aspect)))) < .0001;
+                continue;
+              }
+            }
+            ok &&= camera.fov === 42;
             for (const x of [-0.5, 0.5]) for (const y of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) {
               const p = new THREE.Vector3(x, y, z).multiply(boxSize).add(boxCenter).project(camera);
               ok &&= Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && Math.abs(p.z) <= 1;
@@ -172,6 +200,7 @@ class WebGLPreviewTests(unittest.TestCase):
           document.body.dataset.previewResult = ok ? 'pass' : 'fail';
         }, 50);
         </script>"""
+        check = check.replace("__EYE_HEIGHT__", expected_eye)
         probe = source.with_name(source.stem + "-check.html")
         page = source.read_text(encoding="utf-8").replace("</body>", check + "</body>")
         probe.write_text(page, encoding="utf-8")

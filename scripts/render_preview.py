@@ -35,13 +35,17 @@ except ImportError:  # Allow importing pure-Python helpers outside Blender for u
 
 FOLIAGE_ROOF_KEYWORDS = ("竹", "树", "松", "屋顶", "瓦顶", "tree", "bamboo", "roof")
 LANTERN_KEYWORDS = ("灯笼", "石灯", "路灯", "壁灯", "灯", "lantern", "lamp")
-BACKDROP_KEYWORDS = ("山", "崖", "峰", "山麓", "远山", "背景山", "cliff", "mountain", "peak", "ridge", "crag")
-BACKDROP_EXCLUDE_KEYWORDS = ("山石", "景石", "山墙", "石阶", "石桥", "石墩", "石狮", "假山", "gable")
+BACKDROP_PREFIXES = ("背景山", "远山", "背景·", "backdrop")
 
 
-def _is_backdrop_name(name: str) -> bool:
-    low = name.lower()
-    return any(k in low for k in BACKDROP_KEYWORDS) and not any(k in low for k in BACKDROP_EXCLUDE_KEYWORDS)
+def _is_backdrop_name(name: str, prefixes=BACKDROP_PREFIXES) -> bool:
+    return name.casefold().startswith(prefixes)
+
+
+def configure_camera_depth(camera, loc, lo, hi):
+    """Keep the entire scene in depth range, including distant backdrop geometry."""
+    farthest = (loc - (lo + hi) * .5).length + (hi - lo).length * .5
+    camera.clip_end = max(1000., farthest * 1.05)
 
 
 def parse_args():
@@ -70,7 +74,9 @@ def parse_args():
                     help="Camera preset: standard (5 architectural/scene angles) or prop (3/4, front, side, back, bottom + pivot check)")
     ap.add_argument("--scale-mannequin", action="store_true",
                     help="Place a temporary non-exported translucent 1.65 m human-scale silhouette in eye-level renders")
-    ap.add_argument("--qa-overlay", help="Path to audit_report.json to render color-coded diagnostic overlay passes (red=float, magenta=clipping, cyan=coplanar, yellow=bbox_proxy)")
+    ap.add_argument("--qa-overlay", help="Path to audit_report.json to render color-coded diagnostic overlay passes (red=float, magenta=clipping, cyan=coplanar, orange=planting, yellow=bbox_proxy)")
+    ap.add_argument("--backdrop-prefix", default=",".join(BACKDROP_PREFIXES),
+                    help="Comma-separated backdrop name prefixes for auto-framing and hiding; empty disables matching")
     ap.add_argument("--hide-backdrop", action="store_true",
                     help="Hide outer backdrop mountain/cliff entities during standard camera renders so eye-level views are never blocked")
     ap.add_argument("--engine", choices=("eevee", "cycles"), default="eevee",
@@ -178,7 +184,7 @@ def _owner_name(inst, owner) -> str:
     return obj.name
 
 
-def build_scene_bvh(*, hide_backdrop=False):
+def build_scene_bvh(*, hidden_names=()):
     """Build a lightweight evaluated world-space BVH + per-face owner names and lantern centers."""
     from bl_eval import visible_mesh_instances
 
@@ -189,7 +195,7 @@ def build_scene_bvh(*, hide_backdrop=False):
     for inst, owner in visible_mesh_instances():
         obj = inst.object
         oname = _owner_name(inst, owner)
-        if hide_backdrop and _is_backdrop_name(oname):
+        if oname in hidden_names:
             continue
         mw = inst.matrix_world
         try:
@@ -339,7 +345,7 @@ def setup_lighting(scene, mode: str, lantern_centers: list[Vector], interior_cen
         b_obj.location = interior_center
 
 
-def compute_focus(mode: str, lo: Vector, hi: Vector, ground_override=None, focus_override=None, *, exclude_backdrop=False) -> dict:
+def compute_focus(mode: str, lo: Vector, hi: Vector, ground_override=None, focus_override=None, *, backdrop_names=()) -> dict:
     """Pick the ground Z and aim Z. `bbox` = legacy; `auto` ignores deep voids and lone spires."""
     from bl_eval import visible_mesh_instances
 
@@ -351,7 +357,7 @@ def compute_focus(mode: str, lo: Vector, hi: Vector, ground_override=None, focus
         for inst, owner in visible_mesh_instances():
             top = max((inst.matrix_world @ Vector(c)).z for c in inst.object.bound_box)
             all_tops.append(top)
-            if exclude_backdrop and not _is_backdrop_name(_owner_name(inst, owner)):
+            if _owner_name(inst, owner) not in backdrop_names:
                 core_tops.append(top)
         tops = core_tops or all_tops
         if tops:
@@ -366,7 +372,7 @@ def compute_focus(mode: str, lo: Vector, hi: Vector, ground_override=None, focus
     return {"mode": mode, "ground_z": round(ground, 3), "core_h": round(core_h, 3), "focus_z": round(z_mid, 3)}
 
 
-def compute_scene_bbox(exclude_backdrop: bool = False):
+def compute_scene_bbox(backdrop_names=()):
     from bl_eval import visible_mesh_instances
 
     xs, ys, zs = [], [], []
@@ -374,7 +380,7 @@ def compute_scene_bbox(exclude_backdrop: bool = False):
     for inst, owner in visible_mesh_instances():
         obj = inst.object
         mw = inst.matrix_world
-        is_bd = exclude_backdrop and _is_backdrop_name(_owner_name(inst, owner))
+        is_bd = _owner_name(inst, owner) in backdrop_names
         for corner in obj.bound_box:
             p = mw @ Vector(corner)
             xs.append(p.x)
@@ -384,47 +390,44 @@ def compute_scene_bbox(exclude_backdrop: bool = False):
                 core_xs.append(p.x)
                 core_ys.append(p.y)
                 core_zs.append(p.z)
-    if exclude_backdrop and core_xs:
-        return Vector((min(core_xs), min(core_ys), min(core_zs))), Vector((max(core_xs), max(core_ys), max(core_zs)))
     if not xs:
-        return Vector((-5, -5, 0)), Vector((5, 5, 5))
-    return Vector((min(xs), min(ys), min(zs))), Vector((max(xs), max(ys), max(zs)))
+        empty = Vector((-5, -5, 0)), Vector((5, 5, 5))
+        return empty, empty
+    full = Vector((min(xs), min(ys), min(zs))), Vector((max(xs), max(ys), max(zs)))
+    if not backdrop_names or not core_xs:
+        return full, full
+    core = Vector((min(core_xs), min(core_ys), min(core_zs))), Vector((max(core_xs), max(core_ys), max(core_zs)))
+    return core, full
 
 
 def extract_qa_overlay_targets(report_data: dict) -> dict[str, set[str]]:
     """Extract entity ID/name keys per diagnostic category from an audit_report.json payload."""
     checks = report_data.get("checks", {}) if isinstance(report_data, dict) else {}
-    buckets: dict[str, set[str]] = {
-        "unexpected_float": set(),
-        "clipping": set(),
-        "coplanar": set(),
-    }
+    buckets = {category: set() for category in ("unexpected_float", "planting", "clipping", "coplanar")}
+
+    def add(category, *keys):
+        # A numeric entity ID is definitive. A repeated label cannot identify a second entity.
+        for key in keys:
+            if key is not None and str(key).strip():
+                buckets[category].add(str(key))
+                break
+
     grounding = checks.get("grounding") or {}
     for row in grounding.get("full_float_candidates") or []:
         if isinstance(row, dict) and not row.get("expected", False):
-            for key in (row.get("entity_id"), row.get("key"), row.get("name")):
-                if key is not None and str(key).strip():
-                    buckets["unexpected_float"].add(str(key))
-    clipping = checks.get("clipping") or {}
-    for row in clipping.get("clipping_candidates") or []:
+            add("unexpected_float", row.get("entity_id"), row.get("key"), row.get("name"))
+    for row in grounding.get("planting_candidates") or []:
         if isinstance(row, dict):
-            for side in ("a", "b"):
-                val = row.get(side)
-                if isinstance(val, (list, tuple)):
-                    for item in val:
-                        if item is not None and str(item).strip():
-                            buckets["clipping"].add(str(item))
-    coplanar = checks.get("coplanar") or {}
-    for row in coplanar.get("coplanar_candidates") or []:
-        if isinstance(row, dict):
-            for side in ("a", "b"):
-                val = row.get(side)
-                if isinstance(val, (list, tuple)):
-                    for item in val:
-                        if item is not None and str(item).strip():
-                            buckets["coplanar"].add(str(item))
-                elif val is not None and str(val).strip():
-                    buckets["coplanar"].add(str(val))
+            add("planting", row.get("key"), row.get("entity_id"), row.get("name"))
+    for category in ("clipping", "coplanar"):
+        for row in (checks.get(category) or {}).get(category + "_candidates") or []:
+            if isinstance(row, dict):
+                for side in ("a", "b"):
+                    value = row.get(side)
+                    if isinstance(value, (list, tuple)):
+                        add(category, *value)
+                    else:
+                        add(category, value)
     return buckets
 
 
@@ -491,9 +494,17 @@ def _apply_qa_overlay_materials(scene, buckets: dict[str, set[str]]) -> dict[str
         "unexpected_float": _make_diagnostic_material("QAOverlay_Float", (0.95, 0.12, 0.12), emit=1.6),
         "clipping": _make_diagnostic_material("QAOverlay_Clip", (0.95, 0.10, 0.85), emit=1.5),
         "coplanar": _make_diagnostic_material("QAOverlay_Coplanar", (0.08, 0.90, 0.95), emit=1.4),
+        "planting": _make_diagnostic_material("QAOverlay_Planting", (1.0, 0.36, 0.025), emit=1.5),
         "bbox_proxy": _make_diagnostic_material("QAOverlay_Proxy", (0.98, 0.85, 0.10), emit=1.2),
     }
     counts = {k: 0 for k in palette}
+
+    # Legacy reports can contain only names. Discard non-unique aliases and never
+    # interpret a missing numeric ID as a name.
+    def labels(obj):
+        return {obj.name, str(obj.get("gil_entity_name") or obj.name)}
+
+    aliases = Counter(label for obj in scene.objects for label in labels(obj))
 
     def classify_obj(obj) -> str | None:
         keys = set()
@@ -504,11 +515,9 @@ def _apply_qa_overlay_materials(scene, buckets: dict[str, set[str]]) -> dict[str
                 is_proxy = True
             if "gil_entity_id" in cur:
                 keys.add(str(cur["gil_entity_id"]))
-            if cur.get("gil_entity_name"):
-                keys.add(str(cur["gil_entity_name"]))
-            keys.add(cur.name)
+            keys.update(label for label in labels(cur) if not label.isdecimal() and aliases[label] == 1)
             cur = cur.parent
-        for cat in ("unexpected_float", "clipping", "coplanar"):
+        for cat in ("unexpected_float", "planting", "clipping", "coplanar"):
             if keys & buckets.get(cat, set()):
                 return cat
         if is_proxy:
@@ -676,12 +685,15 @@ def main():
         colored, semi_applied, native_colored = apply_request_colors(req_p, use_alpha=not args.no_alpha)
 
     bpy.context.view_layer.update()
-    exclude_backdrop = args.preset != "prop"
-    lo, hi = compute_scene_bbox(exclude_backdrop=exclude_backdrop)
+    prefixes = tuple(p.strip().casefold() for p in args.backdrop_prefix.split(",") if p.strip())
+    backdrop_names = {obj.name for obj in scene.objects
+                      if _is_backdrop_name(str(obj.get("gil_entity_name") or obj.name), prefixes)}
+    frame_excluded = backdrop_names if args.preset != "prop" else set()
+    (lo, hi), full_bounds = compute_scene_bbox(frame_excluded)
     center = (lo + hi) * 0.5
     size = hi - lo
     span = max(size.x, size.y, 4.0)
-    focus = compute_focus(args.focus, lo, hi, args.ground_z, args.focus_z, exclude_backdrop=exclude_backdrop)
+    focus = compute_focus(args.focus, lo, hi, args.ground_z, args.focus_z, backdrop_names=frame_excluded)
     z_floor = focus["ground_z"]
     z_mid = focus["focus_z"]
     core_h = focus["core_h"]
@@ -689,7 +701,7 @@ def main():
     v_span = max(core_h, size.z * 0.90)
     fit_span = max(span, v_span * 2.05)
 
-    bvh, face_names, lantern_centers = build_scene_bvh(hide_backdrop=args.hide_backdrop)
+    bvh, face_names, lantern_centers = build_scene_bvh(hidden_names=backdrop_names if args.hide_backdrop else ())
 
     # Probe walkable elevated deck Z (e.g., cliff boardwalks over water) without lifting normal courtyard cottages
     eye_base_z = z_floor
@@ -792,14 +804,14 @@ def main():
     backdrop_objs = []
     if args.hide_backdrop:
         for obj in bpy.context.scene.objects:
-            lname = str(obj.get("gil_entity_name") or "") + " " + obj.name
-            if _is_backdrop_name(lname):
+            if obj.name in backdrop_names:
                 backdrop_objs.append((obj, obj.hide_render))
 
     rendered = []
     records = []
 
     def render_view(kind, fname, loc, tgt, lens, *, name=None, cutaway=False, mannequin=False):
+        configure_camera_depth(cam_data, loc, *full_bounds)
         cam_data.lens = lens
         cam_obj.location = loc
         cam_obj.rotation_euler = (tgt - loc).to_track_quat("-Z", "Y").to_euler()
@@ -810,6 +822,7 @@ def main():
         records.append({
             "kind": kind, "name": name or path.stem, "file": fname,
             "location": list(cam_obj.location), "target": list(tgt), "lens": cam_data.lens,
+            "clip_end": cam_data.clip_end,
             "cutaway": cutaway_kws if cutaway else [],
             "hide_backdrop": args.hide_backdrop and kind in ("standard", "prop"),
             "scale_mannequin": mannequin and args.scale_mannequin,
@@ -877,6 +890,8 @@ def main():
         "native_color_applied": native_colored,
         "semi_transparent_applied": semi_applied,
         "focus": focus,
+        "backdrop_prefixes": prefixes,
+        "backdrop_objects": len(backdrop_names),
         "lighting": args.lighting,
         "scale_mannequin": bool(args.scale_mannequin),
         "sightline_adjustments": sightline_adjustments,
@@ -888,7 +903,7 @@ def main():
         summary["pivot_check"] = pivot_check
     if args.qa_overlay:
         manifest["qa_overlay_coverage"] = summary["qa_overlay_coverage"] = coverage
-        summary["qa_overlay_counts"] = qa_overlay_counts
+        manifest["qa_overlay_counts"] = summary["qa_overlay_counts"] = qa_overlay_counts
         summary["qa_overlay_files"] = [str(out_dir / v["file"]) for v in records if v["kind"] == "overlay"]
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     print("RENDER_PREVIEW_SUMMARY=" + json.dumps(summary, ensure_ascii=False))

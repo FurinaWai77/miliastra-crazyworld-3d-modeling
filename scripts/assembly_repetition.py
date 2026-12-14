@@ -6,8 +6,8 @@ import re
 
 # Only the part label is semantic. A district name may itself contain 门, 楼 or 山.
 _ALIASES = {
-    "body": "主体 墙 墙体 外墙 粉壁 楼体 body wall",
-    "roof": "屋顶 屋面 屋脊 檐瓦 戗脊 腰檐 侧腰檐 腰檐转角 roof ridge",
+    "body": "主体 墙 墙体 主楼墙体 外墙 粉壁 楼体 body wall",
+    "roof": "屋顶 瓦顶 屋面 屋脊 檐瓦 戗脊 腰檐 侧腰檐 腰檐转角 roof ridge",
     "door": "入口 正门 大门 门 门洞 店门 格心门 entrance door",
     "window": "窗 窗户 窗洞 花窗 山窗 橱窗 window",
     "wing": "侧翼 厢房 附楼 wing annex",
@@ -40,10 +40,24 @@ def _profiles(parts, vertices):
         fraction = round((value - low[i]) / extent[i], 4)
         return round(fraction * bins)
 
-    shape = tuple(sorted(
-        (role, tuple(cell(i, v, 10) for i, ends in enumerate(box) for v in ends))
-        for role, box in bounds
-    ))
+    # Union structural boxes by role on the same local grid. Subdividing a
+    # wall does not change occupied cells. Keep individual door/window bounds.
+    occupied = defaultdict(int)
+    openings_by_role = []
+    for role, box in bounds:
+        (x0, x1), (y0, y1), (z0, z1) = [
+            (cell(i, lo, 10), cell(i, hi, 10)) for i, (lo, hi) in enumerate(box)
+        ]
+        if role in ("door", "window"):
+            openings_by_role.append((role, x0, x1, y0, y1, z0, z1))
+            continue
+        # A thin feature on a grid plane still contributes a cell.
+        x0, y0, z0 = min(9, x0), min(9, y0), min(9, z0)
+        row = ((1 << max(1, x1-x0)) - 1) << x0
+        for z in range(z0, max(z0+1, z1)):
+            for y in range(y0, max(y0+1, y1)):
+                occupied[role] |= row << (100*z + 10*y)
+    shape = tuple(sorted(occupied.items())), tuple(sorted(openings_by_role))
 
     # A repeated storefront can survive a change in upper-floor count. Compare
     # the lowest band of openings and the top roof independently of those floors.
@@ -106,6 +120,7 @@ def assembly_repetition(boxes, vertices, meta, max_findings, expected=None):
     if findings:
         warnings.append({
             "code": "assembled_building_repetition",
+            "count": len(findings),
             "message": f"{len(findings)} potential repeated groups. Compare silhouettes and street views to the brief before dressing.",
         })
     return {

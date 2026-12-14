@@ -1,5 +1,7 @@
 # Creek Loop and Overlook · 溪谷环线与登高支路
 
+**混用练习，仅限用户明确允许道路和承托使用基础图元。** 环线与登高支路使用 `10009001` 做步道和路肩。普通素材库场景按[道路规则](roads-and-terrain.md#素材库场景的铺路与衔接)换用原生路件，只参考此例的剖面、坡度和连接检查。新版将树木和低植被集中在 18 片 `20001038` 草顶，54 株均关闭碰撞，保留可见网格净空检查。旧拼图只说明路线和机位，林地以重建结果为准。
+
 This original walking map uses a low loop through a creek, its banks, and the forest edge. A separate route leaves the loop, climbs to an overlook, and reaches the loop again. The walk stays readable at the crossings and merges while the landscape changes from open water to close woodland.
 
 ![Blender plan-oblique view of the creek loop and the rising overlook branch, alongside a player-height view approaching the timber bridge.](../assets/valley-loop/route-overview.jpg)
@@ -31,10 +33,11 @@ Run from the skill directory with Blender and the [official display meshes](./ge
 ```powershell
 $blender = (python -B scripts/doctor.py --skip-blender-probe --json | ConvertFrom-Json).blender.path
 $out = 'work/valley-loop'
-$ids = '10005106,20001002,20001010,20001014,20001035,20001036,20001038,20001039,20001040,20001042,20001184,20001187,20001190,20001198,20001199,20001307,20001344,20001355,20001473,20002128,20002396,20002634,20002645'
+$ids = '10005106,20001002,20001010,20001014,20001035,20001036,20001038,20001039,20001040,20001042,20001184,20001187,20001190,20001198,20001199,20001307,20001344,20001355,20001473,20002128,20002634,20002645'
 & $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python scripts/prefab_bounds.py -- --ids $ids --out "$out/bounds.json" --refresh
 & $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python examples/valley-loop/build.py -- --bounds "$out/bounds.json" --out $out
 & $blender --factory-startup --background --disable-autoexec "$out/valley_loop.blend" --python-exit-code 1 --python examples/valley-loop/check.py -- --out "$out/route-review.json"
+& $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python scripts/audit_scene.py -- --blend "$out/valley_loop.blend" --request "$out/valley_loop.request" --checks grounding --out "$out/grounding.json"
 & $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python scripts/render_preview.py -- --blend "$out/valley_loop.blend" --request "$out/valley_loop.request" --width 640 --height 400 --lighting day --out-dir "$out/renders"
 & $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python scripts/export_webgl_preview.py -- --blend "$out/valley_loop.blend" --request "$out/valley_loop.request" --out "$out/preview.html"
 python -B scripts/export_gia.py --verify "$out/valley_loop.gia" --compare "$out/valley_loop.request"

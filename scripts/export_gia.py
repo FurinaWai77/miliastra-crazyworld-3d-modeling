@@ -254,11 +254,16 @@ def _parse_hex_or_rgba(color: Any) -> tuple[int, int, int, float]:
 
 def _vec3_dict(raw: Any, default: tuple[float, float, float], field: str) -> dict[str, float]:
     if isinstance(raw, dict):
+        unknown = set(raw) - {"x", "y", "z"}
+        if unknown:
+            raise ValueError(f"{field} has unknown coordinate(s): {sorted(unknown, key=str)}")
         values = [raw.get(axis, fallback) for axis, fallback in zip("xyz", default)]
     elif isinstance(raw, (list, tuple)) and len(raw) == 3:
         values = raw
     else:
         raise ValueError(f"{field} must be an x/y/z object or a list of three coordinates")
+    if any(isinstance(value, bool) for value in values):
+        raise ValueError(f"{field} cannot have boolean coordinates")
     try:
         coords = dict(zip("xyz", map(float, values)))
     except (TypeError, ValueError, OverflowError) as exc:
@@ -268,12 +273,33 @@ def _vec3_dict(raw: Any, default: tuple[float, float, float], field: str) -> dic
     return coords
 
 
+def _record(raw, field):
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError(f"{field} must be an object")
+    return raw
+
+
+def _flag(value, field):
+    if isinstance(value, int) and value in (0, 1):
+        return bool(value)
+    raise ValueError(f"{field} must be boolean or 0/1")
+
+
+def _single_input(item, keys, default):
+    present = [key for key in keys if key in item]
+    if len(present) > 1:
+        raise ValueError(f"Conflicting fields: {', '.join(present)}")
+    return item[present[0]] if present else default
+
+
 def _normalize_appearance(raw: dict[str, Any] | None) -> dict[str, Any]:
-    app = dict(raw or {})
-    custom_color = bool(app.get("custom_color_enabled", False))
-    override_color = bool(app.get("override_decor_color", False))
-    custom_mat = bool(app.get("custom_material_enabled", False))
-    override_mat = bool(app.get("override_decor_material", False))
+    app = _record(raw, "appearance")
+    custom_color = _flag(app.get("custom_color_enabled", False), "custom_color_enabled")
+    override_color = _flag(app.get("override_decor_color", False), "override_decor_color")
+    custom_mat = _flag(app.get("custom_material_enabled", False), "custom_material_enabled")
+    override_mat = _flag(app.get("override_decor_material", False), "override_decor_material")
     opacity = float(app.get("opacity", 100.0))
     blend_mode = int(app.get("blend_mode", 6700))
     fill_material = int(app.get("fill_material", 0))
@@ -307,6 +333,8 @@ def _normalize_appearance(raw: dict[str, Any] | None) -> dict[str, Any]:
 def normalize_input_document(data: Any) -> tuple[list[dict[str, Any]], list[str]]:
     """Normalize `.request` dict, `components.json` dict, or raw object list into canonical entity dicts."""
     warnings: list[str] = []
+    if isinstance(data, dict) and "entities" in data and "components" in data:
+        raise ValueError("Choose either entities or components, not both")
     if isinstance(data, dict) and isinstance(data.get("entities"), list):
         for extra in ("environments", "lights", "terrains"):
             items = data.get(extra)
@@ -317,15 +345,21 @@ def normalize_input_document(data: Any) -> tuple[list[dict[str, Any]], list[str]
         raw_entities = data["entities"]
         entities: list[dict[str, Any]] = []
         for idx, ent in enumerate(raw_entities):
+            if not isinstance(ent, dict):
+                raise ValueError(f"Entity #{idx} must be an object")
+            mixed = {"pos", "rot", "rotation_deg", "enable_collision", "enable_climb", "climb",
+                     "model_visible", "static", "static_export", "out_of_range_display_mode"} & ent.keys()
+            if mixed:
+                raise ValueError(f"Entity #{idx} has component-only field(s): {sorted(mixed)}")
             eid = int(ent.get("entity_id", DEFAULT_ENTITY_ID_START + idx))
             pid = int(ent["prefab_id"])
             parent_id = ent.get("gia_parent_id")
             if parent_id is not None:
                 parent_id = int(parent_id)
-            col = ent.get("collision") or {}
-            vis = ent.get("visibility") or {}
-            disp = ent.get("display") or {}
-            unit = ent.get("unit") or {}
+            col = _record(ent.get("collision"), "collision")
+            vis = _record(ent.get("visibility"), "visibility")
+            disp = _record(ent.get("display"), "display")
+            unit = _record(ent.get("unit"), "unit")
             entities.append({
                 "entity_id": eid,
                 "prefab_id": pid,
@@ -338,12 +372,12 @@ def normalize_input_document(data: Any) -> tuple[list[dict[str, Any]], list[str]
                 "scale": _vec3_dict(ent.get("scale", {}), (1.0, 1.0, 1.0), f"Entity {eid} scale"),
                 "appearance": _normalize_appearance(ent.get("appearance")),
                 "collision": {
-                    "is_active": bool(col.get("is_active", True)),
-                    "penetrable": bool(col.get("penetrable", True)),
+                    "is_active": _flag(col.get("is_active", True), "collision.is_active"),
+                    "penetrable": _flag(col.get("penetrable", True), "collision.penetrable"),
                 },
-                "visibility": {"model_visible": bool(vis.get("model_visible", True))},
+                "visibility": {"model_visible": _flag(vis.get("model_visible", True), "visibility.model_visible")},
                 "display": {"display_type": int(disp.get("display_type", 0))},
-                "unit": {"is_static": bool(unit.get("is_static", True))},
+                "unit": {"is_static": _flag(unit.get("is_static", True), "unit.is_static")},
             })
         return entities, warnings
 
@@ -359,6 +393,9 @@ def normalize_input_document(data: Any) -> tuple[list[dict[str, Any]], list[str]
     for idx, item in enumerate(raw_list):
         if not isinstance(item, dict):
             raise ValueError(f"Item #{idx} must be a JSON object")
+        mixed = {"visibility", "display", "unit"} & item.keys()
+        if mixed:
+            raise ValueError(f"Item #{idx} has entity-only field(s): {sorted(mixed)}")
         raw_pid = item.get("prefab_id", item.get("template_id", item.get("type_id", item.get("shape", item.get("type")))))
         if raw_pid is None:
             raise ValueError(f"Item #{idx} missing prefab_id/template_id/shape")
@@ -374,12 +411,12 @@ def normalize_input_document(data: Any) -> tuple[list[dict[str, Any]], list[str]
 
         eid = int(item.get("entity_id", item.get("object_id", DEFAULT_ENTITY_ID_START + idx)))
         name = str(item.get("name", item.get("id", f"Part_{idx + 1}")))
-        pos = _vec3_dict(item.get("position", item.get("pos", {})), (0.0, 0.0, 0.0), f"Item #{idx} position")
-        rot = _vec3_dict(item.get("rotation", item.get("rotation_deg", item.get("rot", {}))),
+        pos = _vec3_dict(_single_input(item, ("position", "pos"), {}), (0.0, 0.0, 0.0), f"Item #{idx} position")
+        rot = _vec3_dict(_single_input(item, ("rotation", "rotation_deg", "rot"), {}),
                          (0.0, 0.0, 0.0), f"Item #{idx} rotation")
         scl = _vec3_dict(item.get("scale", {}), (1.0, 1.0, 1.0), f"Item #{idx} scale")
 
-        appearance = dict(item.get("appearance") or {})
+        appearance = dict(_record(item.get("appearance"), "appearance"))
         for field in ("color_argb", "color_rgb", "opacity", "blend_mode", "custom_color_enabled"):
             if field in item:
                 appearance[field] = item[field]
@@ -402,12 +439,12 @@ def normalize_input_document(data: Any) -> tuple[list[dict[str, Any]], list[str]
             "scale": scl,
             "appearance": app,
             "collision": {
-                "is_active": bool(item.get("enable_collision", item.get("collision", True))),
-                "penetrable": bool(item.get("enable_climb", item.get("climb", True))),
+                "is_active": _flag(_single_input(item, ("enable_collision", "collision"), True), "collision"),
+                "penetrable": _flag(_single_input(item, ("enable_climb", "climb"), True), "climb"),
             },
-            "visibility": {"model_visible": bool(item.get("model_visible", True))},
+            "visibility": {"model_visible": _flag(item.get("model_visible", True), "model_visible")},
             "display": {"display_type": int(item.get("out_of_range_display_mode", 0))},
-            "unit": {"is_static": bool(item.get("static", item.get("static_export", True)))},
+            "unit": {"is_static": _flag(_single_input(item, ("static", "static_export"), True), "static")},
         })
     return entities, warnings
 
@@ -1396,6 +1433,7 @@ def _extract_request_from_blend(
     allow_unverified_appearance: bool = False,
     sync_transforms: bool = False,
     ignore_objects: Sequence[str] = (),
+    preview_report: dict | None = None,
 ) -> dict[str, Any]:
     script_dir = Path(__file__).resolve().parent
     if str(script_dir) not in sys.path:
@@ -1438,6 +1476,10 @@ def _extract_request_from_blend(
             proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=120)
             if proc.returncode != 0 or not tmp_req.is_file():
                 raise RuntimeError(f"Plugin-free .blend extraction failed: {(proc.stderr or proc.stdout)[-600:]}")
+            if preview_report is not None:
+                for line in proc.stdout.splitlines():
+                    if line.startswith("OFFLINE_EXTRACT "):
+                        preview_report.update(json.loads(line.split(" ", 1)[1])["preview"])
             return json.loads(tmp_req.read_bytes())
 
     lib_root, detected_host = find_miliastra_assets(library_dir, host_dir)
@@ -1562,6 +1604,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     if not args.out:
         ap.error("--out is required when exporting .gia")
 
+    preview = {}
     if args.request:
         input_data = json.loads(args.request.read_bytes())
     elif args.components:
@@ -1577,6 +1620,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             allow_unverified_appearance=args.allow_unverified_appearance,
             sync_transforms=args.sync_transforms,
             ignore_objects=args.ignore_object,
+            preview_report=preview,
         )
 
     env_ref = args.reference or args.environment_reference
@@ -1594,6 +1638,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         source_gia=args.source_gia,
     )
     if args.blend and not args.plugin_extract:
+        result["preview"] = preview
+        if preview.get("status") != "verified":
+            result["warnings"].append(
+                "Preview unverified. Rebuild native displays for full comparison "
+                f"(legacy={preview.get('legacy_count')}, proxies={preview.get('proxy_count')})."
+            )
         result["warnings"].append(
             "Native appearance and environment use the embedded snapshot. Blender display-mesh edits and object "
             "renames in the Outliner do not export."

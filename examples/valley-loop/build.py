@@ -1,9 +1,8 @@
-"""Build a native creek circuit with a timber crossing and a hillside switchback."""
+"""Build a mixed-material creek circuit (requires explicit permission) with a timber crossing and a hillside switchback."""
 
 import argparse
 import json
 import math
-import random
 import sys
 from pathlib import Path
 
@@ -18,7 +17,7 @@ DECK, RAIL, POST, SLAB = 20001344, 20002128, 20001355, 20001307
 WATER, LAMP, SIGN, BENCH = 10005106, 20001014, 20001010, 20002645
 ROCKS = (20001035, 20001036, 20001038, 20001039, 20001040, 20001042)
 PINETREES, LEAFTREES = (20001198, 20001002), (20001199, 20001473)
-SHRUBS, GRASS, FLOWERS, COBBLE = (20001187, 20001190), 20002396, 20001184, 20002634
+SHRUBS, FLOWERS, COBBLE = (20001187, 20001190), 20001184, 20002634
 
 SAGE, FERN, MOSS, SEDGES = (0.35, 0.43, 0.26), (0.29, 0.37, 0.24), (0.39, 0.45, 0.28), (0.43, 0.46, 0.29)
 TRAIL, SHOULDER = (0.65, 0.54, 0.40), (0.47, 0.46, 0.31)
@@ -238,49 +237,27 @@ def build_overlook(builder):
 
 
 def build_landscape(builder):
-    rng = random.Random(312)
-    clusters = (
-        (PINETREES, [(-17, -14, 6.2), (-25.2, -9, 9.4), (-27, 1, 8.2), (-26.5, 7, 7.4),
-                     (-26, 18, 9.8), (-20.7, 22.9, 5.5), (-8.8, 24.7, 5.4), (-13, -1.3, 5.7),
-                     (-13.8, 6, 8.0), (-13.5, 10.4, 5.8), (34.7, 15.5, 8.2), (29.7, 17.5, 6.7),
-                     (26.8, 21.4, 6.2), (22.9, 26.2, 8.1), (16.5, 27.7, 6.6), (45, 4.6, 7.2),
-                     (13.8, -14.9, 6.3), (-11.0, -21.8, 7.1), (21.3, 19.55, 4.3)]),
-        (LEAFTREES, [(-12.3, -12.3, 6.1), (-9.8, -12.6, 4.0), (-26, -15.4, 7.5),
-                     (-12, 20.4, 4.5), (-16.8, 22.4, 6.4), (-28.5, 16.2, 6.8), (-11, 3, 4.5),
-                     (-22, 28, 5.1), (11, -11.9, 4.5), (22, -9, 6.4), (17.4, -14.4, 7.7),
-                     (10.6, -0.8, 5.5), (7.7, 4.7, 5.7), (9.0, 12.0, 4.4), (31.1, 13.4, 6.1),
-                     (27.3, 12.0, 4.4), (25.4, 24.3, 5.7), (14.8, 33.4, 4.8), (36, -6.4, 5.6)]),
+    # Reserve flat grass tops away from roads and rock faces. Root and edge
+    # samples are checked against the native meshes after building.
+    groves = (
+        (-25.2, -9, 9.4), (-27, 1, 8.2), (-26.5, 7, 7.4),
+        (-26, 18, 9.8), (-12, 21, 4.5), (-8.8, 24.7, 5.4),
+        (-13, -1.3, 5.7), (-13.8, 6, 8.0), (-12.3, -13, 6.1),
+        (-20.7, 22.9, 5.5), (-17, -14, 6.2), (-26, -15.4, 7.5),
+        (13.8, -14.9, 6.3), (22, -9, 6.4), (17.4, -14.4, 7.7),
+        (10.6, -0.8, 5.5), (7.7, 4.7, 5.7), (26, 28, 7.5),
     )
-    for group, (ids, grove) in enumerate(clusters):
-        for i, (x, y, w) in enumerate(grove):
-            # Tree trunks own collision. Width tests use their actual evaluated mesh silhouettes.
-            z = earth_height(x, y)
-            builder.fit("canopy", f"forest_tree_{group}_{i:02}", ids[i % len(ids)],
-                        x, y, z, uniform_w=w, yaw=rng.randrange(360), sink=0.027, climbable=False)
-
-    for j, (x, y, rx, ry, n) in enumerate((
-        (-10.5, -11.4, 3.0, 0.6, 8), (-19.6, -13.6, 3.8, 1.2, 9),
-        (-23.6, 1.1, 0.7, 3.0, 8), (-15.8, 8.5, 2.3, 1.6, 7),
-        (-11.6, 19.0, 2.9, 0.8, 8), (-5.7, 11.9, 1.7, 1.0, 8),
-        (-3.8, 4.2, 1.6, 1.4, 7), (-2.8, -2.4, 1.35, 1.2, 7),
-        (3.7, -15.3, 1.3, 1.7, 7), (4.9, -3.4, 0.8, 1.0, 7),
-        (5.9, 9.8, 1.6, 1.9, 7), (10.3, 2.8, 2.1, 1.1, 8),
-        (13.7, -11.7, 2.5, 0.6, 7), (23.6, 3.3, 2.0, 0.6, 7),
-        (32.0, 5.2, 1.9, 0.6, 7), (23.9, 11.9, 1.4, 0.8, 7),
-        (13.1, 27.9, 0.9, 0.9, 7), (34.5, 4.1, 1.3, 0.7, 9),
-    )):
-        for i in range(n):
-            angle = rng.uniform(0, math.tau)
-            distance = math.sqrt(rng.random())
-            px = x + rx * distance * math.cos(angle)
-            py = y + ry * distance * math.sin(angle)
-            prefab = (GRASS, SHRUBS[1], GRASS, FLOWERS, COBBLE, SHRUBS[0])[i % 6]
-            surface = earth_height(px, py)
-            if surface < WATER_Z:
-                continue
-            builder.fit("understory", f"bank_cover_{j:02}_{i:02}", prefab, px, py, surface,
-                        uniform_w=rng.uniform(0.67, 1.25), yaw=rng.randrange(360),
-                        sink=0.023, collision=False, climbable=False)
+    for i, (x, y, width) in enumerate(groves):
+        z = earth_height(x, y) + 0.11 + (i % 3) * 0.023
+        builder.fit("terrain", f"grove_grass_{i:02}", 20001038, x, y, z,
+                    anchor="top", w=4.5, d=4.5, h=0.52, yaw=i*23, climbable=False)
+        builder.fit("canopy", f"forest_tree_{i:02}", (PINETREES + LEAFTREES)[i % 4],
+                    x, y, z, uniform_w=width, yaw=i*47, collision=False, climbable=False)
+        for j, pid in enumerate((SHRUBS[i % 2], FLOWERS)):
+            angle = i*2.4 + j*1.5
+            builder.fit("understory", f"bank_cover_{i:02}_{j}", pid,
+                        x + .62 * math.cos(angle), y + .62 * math.sin(angle), z,
+                        uniform_w=.74 if j == 0 else .47, yaw=i*17, collision=False, climbable=False)
 
     for i, (x, y, w, z, yaw) in enumerate((
         (-5.6, -15.8, 3.8, 0.36, 20), (-4.7, -5.0, 1.9, 0.12, 56),
@@ -329,7 +306,8 @@ def route_metadata(builder, loop, ascent):
         "bridgeheads": {"bridge_west": [-6, -8], "bridge_east": [7, -8]},
         "surfaces": [row["name"] for row in builder.entities if row["name"].startswith("walk_")],
         "blockers": [row["name"] for row in builder.entities
-                     if row["collision"]["is_active"] and not row["name"].startswith("walk_")],
+                     if (row["collision"]["is_active"] or row["name"].startswith(("forest_tree_", "bank_cover_")))
+                     and not row["name"].startswith("walk_")],
     }
 
 

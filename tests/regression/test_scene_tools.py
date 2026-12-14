@@ -92,7 +92,7 @@ class SceneToolsTests(unittest.TestCase):
         self.assertIn("negative_scale", codes)
         self.assertIn("extreme_nonuniform_scale", codes)
         self.assertIn("opacity_preview_caveat", codes)
-        self.assertNotIn("walkable_collision_disabled", codes)
+        self.assertIn("walkable_collision_disabled", codes)
 
         _, gp_warns = audit_scene.analyze_request_entities(ents, scene_scale="gameplay")
         self.assertIn("walkable_collision_disabled", {w["code"] for w in gp_warns})
@@ -139,8 +139,8 @@ class SceneToolsTests(unittest.TestCase):
         buckets = render_preview.extract_qa_overlay_targets(report)
         self.assertIn("101", buckets["unexpected_float"])
         self.assertNotIn("102", buckets["unexpected_float"])
-        self.assertIn("rock_1", buckets["clipping"])
-        self.assertIn("slab_b", buckets["coplanar"])
+        self.assertIn("201", buckets["clipping"])
+        self.assertIn("302", buckets["coplanar"])
 
         ok_piv = render_preview.compute_prop_pivot_check((-0.5, -0.5, 0.0), (0.5, 0.5, 1.2))
         self.assertTrue(ok_piv["pivot_grounded"])

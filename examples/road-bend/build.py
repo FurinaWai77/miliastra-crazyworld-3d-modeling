@@ -1,4 +1,4 @@
-"""Build two versions of an original stone path from official Miliastra assets."""
+"""Build two versions of an original stone path with overlapping slabs (mixed-road exception only)."""
 
 import argparse
 import math
@@ -39,7 +39,8 @@ def chord(s0, s1, offset=0.0):
 
 def make_scene(bounds, revised):
     builder = MiliastraSceneBuilder("Mossbank Bend", bounds_path=bounds)
-    builder.box("terrain", "ground_meadow", -30, 38, -30, 33, -0.6, GROUND_TOP, (0.31, 0.37, 0.23))
+    builder.fit("terrain", "ground_meadow", 20001041, 5, 0, GROUND_TOP,
+                anchor="top", w=58, d=57, h=1.0, climbable=False)
     rail_offset = 2.72 if revised else 2.08
 
     # Start a new chord at each tangent join. Keep the shared end station on both sides.
@@ -65,25 +66,25 @@ def make_scene(bounds, revised):
                         w=length + 0.14, h=0.78, yaw=yaw, color=(0.73, 0.69, 0.55), climbable=False)
 
     for i, (s, side, distance, width) in enumerate([
-        (7.5, -1, 4.15 if revised else 2.55, 1.60),
-        (10.5, 1, 4.10 if revised else 2.27, 1.72),
-        (12.4, 1, 4.15 if revised else 2.35, 1.35),
-        (15.5, -1, 4.25, 1.68),
-        (21.8, -1, 4.35, 1.50),
-        (23.8, 1, 4.45, 1.78),
-        (27.3, 1, 4.10, 1.44),
+        (7.5, -1, 5.15 if revised else 2.55, 1.60),
+        (10.5, 1, 4.85 if revised else 2.27, 1.72),
+        (12.4, 1, 5.15 if revised else 2.35, 1.35),
+        (15.5, -1, 5.25, 1.68),
+        (21.8, -1, 5.25, 1.50),
+        (23.8, 1, 5.1, 1.78),
+        (27.3, 1, 5.3, 1.44),
     ]):
         builder.fit("dressing", f"bush_{i:02}", SHRUB if i < 3 else TALL_SHRUB,
                     *route(s, side * distance), GROUND_TOP, uniform_w=width, yaw=i * 31,
-                    sink=0.12, climbable=False)
+                    collision=False, climbable=False)
 
-    for i, (s, offset, width) in enumerate([(10.2, 5.0, 2.20), (12.0, 5.0, 1.55), (14.8, -5.6, 2.65), (21.5, 4.8, 2.70)]):
+    for i, (s, offset, width) in enumerate([(10.2, 6.7, 2.20), (12.0, 6.8, 1.55), (14.8, -7.4, 2.65), (21.5, 6.6, 2.70)]):
         builder.fit("dressing", f"rock_{i:02}", ROCK, *route(s, offset), GROUND_TOP,
                     uniform_w=width, yaw=31 * i, sink=0.24, color=(0.39, 0.39, 0.33), climbable=False)
 
-    for i, (s, offset, width) in enumerate([(16.0, 7.3, 3.9), (23.7, -7.8, 4.2), (28.0, -8.1, 4.6)]):
+    for i, (s, offset, width) in enumerate([(18.5, 8.1, 3.9), (23.7, -7.8, 4.2), (28.0, -8.1, 4.6)]):
         builder.fit("dressing", f"tree_{i:02}", TREE, *route(s, offset), GROUND_TOP,
-                    uniform_w=width, yaw=i * 46, sink=0.12, climbable=False)
+                    uniform_w=width, yaw=i * 46, collision=False, climbable=False)
 
     if revised:
         marker = route(19.5, -4.47)

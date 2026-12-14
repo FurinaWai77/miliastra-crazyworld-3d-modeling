@@ -1,5 +1,7 @@
 # Mossbank Bend · 搭接直道与弯道
 
+**仅用于用户明确允许矩形板搭接过弯的练习。** 普通素材库路网执行[三角收口规则](roads-and-terrain.md#素材库场景的铺路与衔接)，只参考此例的净宽量法。首版刻意保留三处压路灌木及狭窄通道作为负例，不能交稿。修订版的 10 株植被全部关闭碰撞，根部落在 `20001041` 草顶。旧拼图只说明机位和净宽，植被位置与承托以重建结果为准。
+
 This original walking-route example joins an 11 m straight to a 65° right turn and a short exit. The brief asks for a **4.00 m clear band centered on the route** after the railings, planting, and route cue are in place. The slab kit is 5.50 m wide in both versions.
 
 ![Matched Blender views of Mossbank Bend. The revised bend has wider railing spacing, stone shoulders, and a lantern visible from the approach.](../assets/road-bend/before-after.jpg)
@@ -17,7 +19,7 @@ This original walking-route example joins an 11 m straight to a 65° right turn 
 
 The [check script](../examples/road-bend/check.py) measures 298 stations, including both joins. At each, it slices the plan-view convex envelopes of the railings and dressing and casts downward rays at intervals of up to 25 mm on the unobstructed pavement. It samples the centerline top separately for seam steps.
 
-The wider shoulder tops overlap up to two courses apart, so they cycle through four elevations. The general audit's coplanar pre-filter reported eight overlapping pairs of axis-aligned boxes in the revised fit. Projecting the evaluated top faces onto the ground plane and checking for a separating axis confirmed a gap of more than 80 mm in each of the seven road pairs and about 1.98 m in the shoulder pair. [Audit method](./geometry-and-visual-qa.md)
+The wider shoulder tops overlap up to two courses apart, so they cycle through four elevations. On the historical build, the general audit's coplanar pre-filter reported eight overlapping pairs of axis-aligned boxes in the revised fit. Projecting the evaluated top faces onto the ground plane and checking for a separating axis confirmed a gap of more than 80 mm in each of the seven road pairs and about 1.98 m in the shoulder pair. [Audit method](./geometry-and-visual-qa.md)
 
 These checks and renders use the Blender display meshes. The player reviews connection, collision, and camera behavior in Miliastra. A vehicle use needs its own turning and seam check in the game.
 
@@ -28,12 +30,13 @@ Run from the skill root with Blender and the official display meshes [available 
 ```powershell
 $blender = (python -B scripts/doctor.py --skip-blender-probe --json | ConvertFrom-Json).blender.path
 $out = 'work/road-bend'
-& $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python scripts/prefab_bounds.py -- --ids '20001307,20001313,20001190,20002634,20001170,20001189,20001198' --out "$out/bounds.json" --refresh
+& $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python scripts/prefab_bounds.py -- --ids '20001041,20001307,20001313,20001190,20002634,20001170,20001189,20001198' --out "$out/bounds.json" --refresh
 
 foreach ($stage in @('first', 'revised')) {
     $folder = "$out/$stage"
     & $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python examples/road-bend/build.py -- --stage $stage --bounds "$out/bounds.json" --out $folder
     & $blender --factory-startup --background --disable-autoexec "$folder/bend.blend" --python-exit-code 1 --python examples/road-bend/check.py -- --stage $stage --out "$folder/measure.json"
+    & $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python scripts/audit_scene.py -- --blend "$folder/bend.blend" --request "$folder/bend.request" --checks grounding --out "$folder/grounding.json"
     & $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python scripts/render_preview.py -- --blend "$folder/bend.blend" --request "$folder/bend.request" --width 640 --height 360 --lighting day --out-dir "$folder/renders"
 }
 

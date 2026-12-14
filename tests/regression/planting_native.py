@@ -13,7 +13,7 @@ from prefab_bounds import load_native_entities
 
 def main():
     bamboo, slab, rock, pot = 20002184, 20001307, 20002171, 20001477
-    _, errors = load_native_entities([*BEDS, bamboo, slab, rock, pot], None)
+    _, errors = load_native_entities([*BEDS, bamboo, slab, rock, pot, 20001185], None)
     assert not errors, errors
     scene = bpy.context.scene
     catalog = audit.load_catalog_semantics()
@@ -57,6 +57,15 @@ def main():
     peak = max(points, key=lambda p: p.z)
     stone, _ = place(bamboo, peak)
     air, _ = place(bamboo, (90, 30, 2))
+    # The five original probes land in grass while a raised petal crosses the rim.
+    bed, obj = place(20002822, (0, 60, 0))
+    meta[bed] = (20002822, "路面旁的绿地")
+    flower, plant = place(20001185, (0, 60, 0))
+    bpy.context.view_layer.update()
+    inverse[bed] = obj.matrix_world.inverted()
+    points = audit.extract_evaluated_meshes(scene)[0][flower]
+    plant.location.z = .348 - min(p.z for p in points) - .08
+    place(bamboo, (0, 60, .348), .35)
     bpy.context.view_layer.update()
     v, f, names = audit.extract_evaluated_meshes(scene)
 
@@ -65,13 +74,15 @@ def main():
                                      bed_inverse=inverse)
 
     result = run(100)
-    assert result["planting_count"] == len(BEDS) + 4, result["planting_count"]
+    assert result["planting_count"] == len(BEDS) + 6, result["planting_count"]
     issues = {(r["key"], r["issue"], r["support_prefab_id"]) for r in result["planting_candidates"]}
     assert (paved, "paving", slab) in issues, issues
     assert (edge, "outside_patch", 20002822) in issues, issues
     assert (stone, "rock", rock) in issues, issues
     assert (air, "no_surface", None) in issues, issues
-    assert result["planting_review_count"] == 4, issues
+    assert (flower, "rim_intersection", 20002822) in issues, issues
+    assert not any(issue == "paving" and pid == 20002822 for _, issue, pid in issues)
+    assert result["planting_review_count"] == 5, issues
     assert len(result["planting_pairs"]) == len(BEDS)
     limited = run(1)
     assert limited["candidates_truncated"] and len(limited["planting_candidates"]) == 1

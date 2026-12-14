@@ -157,6 +157,11 @@ def main():
             entity['scale'] = dict(zip('xyz', scale))
             synchronized += 1
 
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from preview_identity import check_preview
+    preview = check_preview(objects)
+    if preview["issue_count"]:
+        raise ValueError(f"Unsynchronized Blender display data: {preview['issues'][:8]}")
     if not args.allow_unverified_appearance:
         raise RuntimeError('Cannot establish whether typed appearance fields were synchronized; '
                            'rerun with --allow-unverified-appearance to use the embedded snapshot')
@@ -164,7 +169,7 @@ def main():
     if args.out.exists():
         raise FileExistsError(f'Output already exists: {args.out}')
     args.out.write_text(json.dumps(document, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-    summary = {'entities': len(entities), 'maximum_matrix_error': maximum_error,
+    summary = {'entities': len(entities), 'maximum_matrix_error': maximum_error, 'preview': preview,
                'plugin_loaded': False, 'output': str(args.out), 'ignored_objects': sorted(ignored),
                'synchronized_transforms': synchronized,
                'warning': 'Native appearance and environment use the embedded snapshot. '

@@ -517,8 +517,10 @@ class MiliastraSceneBuilder:
         if facing not in ("tangent", "radial_out", "radial_in"):
             raise ValueError(f"facing must be tangent|radial_out|radial_in, got {facing!r}")
         out = []
+        full_circle = math.isclose(abs(a1_deg - a0_deg), 360.0, abs_tol=1e-8)
+        intervals = max(1, count if full_circle else count - 1)
         for k in range(count):
-            phi = a0_deg + (a1_deg - a0_deg) * (k / max(1, count - 1))
+            phi = a0_deg + (a1_deg - a0_deg) * (k / intervals)
             a = math.radians(phi)
             yaw = (tangent_yaw(phi, local_axis_deg) if facing == "tangent"
                    else radial_yaw(phi, local_axis_deg, outward=(facing == "radial_out")))
@@ -1053,6 +1055,8 @@ def build_and_save(
         txt.write(payload.decode("utf-8"))
         bpy.context.scene["miliastra_ugc_scene_text_name"] = text_name
         bpy.context.view_layer.update()
+        from offline_gia.preview_identity import stamp_preview
+        stamp_preview(bpy.context.scene)
 
         try:
             bpy.ops.file.pack_all()

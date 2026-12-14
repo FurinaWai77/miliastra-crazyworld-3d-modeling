@@ -41,7 +41,15 @@ Use the [reference-driven workflow](./scene-craftsmanship.md#reference-driven-la
 | Parkour | Check the [district below the route](./building-art-direction.md#街区空地与植被) from player height. When gameplay pieces are in scope, also check takeoff, landing and reset views. |
 | Tower defense | Enemy path and player access, visible lane edges at turns, and high ground that preserves the view of the contested route. |
 
-Save the whole-route overview and close views of the relevant joints. Compare the same approach before and after each layout or dressing fix. Use the [player-route review](./geometry-and-visual-qa.md#follow-the-players-route) for recording what is visible at each stop. [Mossbank Bend](./road-bend-example.md) shows a measured flat bend. The [creek loop and overlook](./valley-loop-example.md) extend the method to water crossings, graded travel, and a branch that rejoins.
+Save the whole-route overview and close views of the relevant joints. Compare the same approach before and after each layout or dressing fix. Use the [player-route review](./geometry-and-visual-qa.md#follow-the-players-route) for recording what is visible at each stop.
+
+**默认素材库示范。** 先试[石板接角](../examples/native-corner/build.py)。渊星实测用两块方形石质平台2（20001307）接一块石质三角墙2（20001331），后者绕游戏 Z 轴转 −90° 放平。三件原比例，顶面同高 0.4 米，两条直角边长 5 米。沿两边内外各 1 厘米取样共 196 点，另查斜边内外方向。切角会减少转角净宽，按路线另验玩家净宽和游戏内碰撞。脚本须从技能目录运行，使用独立工作目录。
+
+~~~powershell
+& $blender --factory-startup -b --disable-autoexec --python-exit-code 1 -P examples/native-corner/build.py -- work/native-corner
+~~~
+
+**案例适用范围。** [弯道](./road-bend-example.md)演示净宽测量，[溪谷环线](./valley-loop-example.md)演示坡度和接岸测量。二者的铺装均限定在用户明确允许对应例外时使用。前者用矩形石板重叠过弯，后者用基础图元做路面和承托。普通素材库任务只借用测量方法。可先测石质斜坡 `20001028`、`20001029`，再试将石质三角墙 `20001330`、`20001331` 放倒作为三角接片。核实朝向、三角面、接缝、材质和实际碰撞后再定，名称和包围盒无法证明适用。
 
 ## Layout precedents
 

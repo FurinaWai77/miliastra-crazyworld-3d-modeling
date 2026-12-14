@@ -31,7 +31,7 @@ Within the layout itself, build **Macro → Meso → Micro**:
 2. **Meso (Road Network, Ramps, Stairs & Structural Supports)**:
    - **Route layout**. Connect spawn or arrival points, junctions, entrances, and destinations with a continuous road surface and coherent elevations. Set widths, turning space, and changes of level for the intended player, vehicle, or traffic. Use openings and recognizable landmarks to clarify the way at important turns.
    - **Gentle elevation changes**: use smooth pitched road slabs aligned continuously along the climb direction, avoiding staircase-like jagged steps on mild hills.
-   - **Steep elevation changes**: fit verified stepped prefabs or build stepped assemblies from primitives according to the scene style. Inspect the actual walking profile of the finished steps.
+   - **Steep elevation changes**: fit verified stepped prefabs or, only for primitive builds and explicitly permitted mixed roads, build stepped assemblies from primitives. Inspect the actual walking profile of the finished steps.
    - **Bends & corners**: tuck corner transitions into adjacent road edges and match their material and color. Check for protruding corners, unsupported edges, and obvious patches.
    - **Roadside finish**. Spend detail on shoulders, verges, curbs, and the points where paths meet stairs, buildings, cliffs, or water. Use fitted retaining walls, plants, or props where they belong. Keep the usable road width and the view into each junction clear.
    - **Bridges, viaducts & piers**:
@@ -72,6 +72,45 @@ When the target image shows a road, give it a dedicated comparison in both passe
 - **先定位。** 确认原型、版本和范围。街区或整城优先取得同版本地图或俯视图，统一朝向，用可辨认的桥头、路口等共同点校准比例。对照同向白模俯视图，逐区核对岸线、水道、山脊、主次道路、广场留白以及主要建筑的占地、朝向和间距。缺平面图时用多角度影像交叉定位，标记推断部分。
 - **再核高差和形体。** 用沿街、侧面或高处视角确认坡道、台阶、桥岸和各层落点。主要建筑逐栋对应参考，核对层数、屋顶轮廓、入口与相邻建筑的连接。单体任务聚焦外形、比例和与场地的衔接。
 - **纠偏后再细化。** 将原图与 `ref_match` 白模并排检查，辅以俯视或侧视核对深度。地形、道路走向、主要建筑位置或轮廓明显不符时，先改白模再复看。关键关系缺证据时先补查，仍无法核实则标记待核，不得擅自改成原创布局。件数紧时先减次要装饰，保留可识别的空间关系。成品沿用同一组原始参考复核。几何审计、件数和文件回读不能替代相似度验收。
+
+**可执行证据复核。** 三维地标白模或修改前的基线和成品分别跑以下命令。需要 Pillow，与 compare_vistas.py 共用渲染清单读取逻辑。缺少依赖时保留原图、记录和对应手查证据，注明待测。命令只读取本地文件。
+
+~~~powershell
+python -B scripts/check_landmark.py work/landmark.json --stage blockout
+python -B scripts/check_landmark.py work/landmark.json --stage final
+~~~
+
+在 `work/reference_checklist.md` 中记来源、版本、图像裁切与对应视角、量点依据、覆盖区域、容差选择理由、偏差和处理。将下列清单保存在 `work/landmark.json`，路径相对清单。示意值均须换成实测。白模时可省略所有 final 项，复核成品时保留白模证据。先定主要地标、控制点及容差，不能为过检事后增大容差或删掉偏差大的点。
+
+~~~json
+{
+  "target": "单体入口及版本",
+  "scope": "building",
+  "pending": [],
+  "blockout": "renders/baseline",
+  "final": "renders/final",
+  "views": {
+    "ref_match": {
+      "role": "detail",
+      "source": "原始来源、角度或时间点",
+      "image": "refs/front.png",
+      "sha256": "原始对照图的 SHA256 小写十六进制",
+      "tolerance": 0.03,
+      "blockout": {"sha256": "白模图哈希", "review": "说明实际差异和修正结果"},
+      "final": {"sha256": "成品图哈希", "review": "说明复看结论和剩余推断"},
+      "points": {
+        "左门柱脚": {"reference":[0.21,0.83], "blockout":[0.20,0.82], "final":[0.21,0.82]},
+        "右门柱脚": {"reference":[0.79,0.83], "blockout":[0.80,0.83], "final":[0.79,0.83]},
+        "屋脊顶": {"reference":[0.50,0.12], "blockout":[0.51,0.12], "final":[0.50,0.12]}
+      }
+    }
+  }
+}
+~~~
+
+- 街区、整城及多层场地用 `scope=site`。保留 `ref_match` 主视角，另加具名机位确保包含相互独立的 `role=plan` 平面或高处布局证据以及 `role=height` 侧面或沿街高差证据。主视角可兼任其一，`detail` 用于局部。多区增补对应机位。按机位名分别用 --require-vista 渲染到两套目录。仅一张照片无法确定绝对高程，无法证实的关键关系列入 pending，未获支持的次要细节单列为推断。
+- 原图沿用未改内容的对应视角，需裁切时保留原件和裁切记录。图像长宽比与渲染一致。每个机位至少选三个相互分散、不共线的对应点，如桥头、路口、楼角。坐标从左上角起，向右和向下，按各自图宽、高归一化。误差为两个归一化坐标间的欧氏距离。tolerance 是该视角按图像精度和用途约定的上限。实看后用 Get-FileHash -Algorithm SHA256 取小写哈希，写明本次所见。两版机位、焦距与剖切状态须保持一致。
+- 退出码 0 表示已声明证据齐全且偏差在限内。1 表示量点超限或 pending 中有未决事项，2 表示清单、图片、哈希或机位错误。非零时先修正并重跑。工具不识别图中对象，不能代替对原始参考、控制点真实性、未覆盖街区和视线遮挡的人工核对。
 
 ## 3. Preventing Visual Artifacts
 

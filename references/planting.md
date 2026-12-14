@@ -40,7 +40,7 @@ b.fit("庭院", "地栽·东院竹", 20002184, 0, 0, 4.0, anchor="bottom",
 
 ## 自动筛查与验收
 
-- 使用原有 audit_scene.py 命令，带 --request、--out，检查项包含 grounding。脚本优先按本地库名识别乔木、竹子、灌木、草丛和花丛等。自建地栽、库名不明确的植株用「地栽·」开头。将 planting_count 与设计清单对账。未识别、代理或版本不同的逐件补查。
-- 按真实网格最低 5 厘米估算根心与四个方向的极点，排除植株自身和其他地栽，沿世界 Z 从样点上方 0.85 米向下探测 2 米。只在上表的局部范围内初筛。树根形状、倾角、低垂叶片、同高重叠面或材质替换可能使结果失准，须看贴图和近景。数值为筛查范围，不能作为允许下沉的标准。
-- planting_pairs 按「植物编号/承托编号」汇总无候选组合。planting_candidates 列出实体、prefab_id、support_prefab_id、命中原因和采样坐标。同株可有多条，按 planting_review_count 看涉及株数。paving、rock 检查铺装和岩面，outside_patch 核对花坛边框或草面外缘，check_slope_or_gap 查坡度和高差。no_surface、unverified_surface、missing_transform、missing_mesh 需补证。未知素材、圈外绿地不直接判错。
+- 使用原有 audit_scene.py 命令，带 --request、--out 和 --expected-plants N，N 取独立清单中的地栽株数。检查项包含 grounding。脚本优先按本地库名识别乔木、竹子、灌木、草丛和花丛等。自建地栽、库名不明确的植株用「地栽·」开头。将 planting_count 与设计清单对账。未识别、代理或版本不同的逐件补查。
+- 先按真实网格最低 5 厘米估算根心与四个方向的极点，排除植株自身和其他地栽，沿世界 Z 从样点上方 0.85 米向下探测 2 米。只在上表的局部范围内初筛。另对附近四种花坛检测近地三角面与凸起边框的真实相交。最低点以上 35 厘米内有顶点的面参与复查。rim_intersection 需看花坛内壁和低垂枝叶，区分轻触与穿透。树根形状、倾角、低垂叶片、同高重叠面或材质替换可能使结果失准，须看贴图和近景。数值为筛查范围，不能作为允许下沉的标准。
+- integrity.collision_review.plant_enabled 列出仍有碰撞的地栽。橙色表示植被候选，同时悬空时优先标红。planting_pairs 按「植物编号/承托编号」汇总无候选组合。planting_candidates 列出实体、prefab_id、support_prefab_id、命中原因和采样坐标。同株可有多条，按 planting_review_count 看涉及株数。paving、rock 检查铺装和岩面，outside_patch 核对花坛边框或草面外缘，check_slope_or_gap 查坡度和高差。no_surface、unverified_surface、missing_transform、missing_mesh 需补证。未知素材、圈外绿地不直接判错。
 - 批量种植前和交稿前复核。按区记录实用的植物与绿地素材编号、落点证据及修正。列表截断提高 --max-findings 后重跑。每项修正后用同机位俯视和眼高复看。裸岩或路面穿根、缺漏或未解释候选须处理完再交稿。float_ok、关闭碰撞均不豁免。

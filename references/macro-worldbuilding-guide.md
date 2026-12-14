@@ -101,11 +101,13 @@ Visible repetition is the fastest way for a scene to look machine-made. A player
 
 **贴合后和交稿前各查一次。** 给原有 `audit_scene.py` 命令带上 `--request` 和 `--expected-assemblies N`，检查项包含 `composition`。N 取本阶段逐栋清单中应检查的拼装楼数，不从审计结果反推。核对 `assembly_names`、`assembly_count` 和 `assemblies_with_openings`。无门窗的敞亭只做整体比较。未识别、少标或合并的楼须先补正。只读旧工程不能改名时，逐栋对照清单和实景图补查缺口，注明自动检查覆盖范围。
 
-**逐组处理。** 看 `assembly_repetition_candidates` 中的楼号，同一栋可能出现在两类候选里。`shape` 表示至少两栋的主要构件相对位置和尺寸近似。`opening_roof` 表示至少三栋的低层门窗与顶部屋面分布近似，即便楼层数不同也要复核。两项均为筛查线索，无法判断真实轮廓、视线遮挡或原型意图。没有候选也要看相邻街景和俯视图，尤其检查只增加楼层的变体和轮廓相同的异构拼法。
+**逐组处理。** 看 `assembly_repetition_candidates` 中的楼号，同一栋可能出现在两类候选里。`shape` 表示至少两栋的主要构件相对位置和尺寸近似。脚本在楼栋局部坐标中按角色合并 10×10×10 网格的占用，比较主体、屋面等体量与门窗分布。切成多件的墙也可能被识别。较细的凹凸、高度差和不规则形体仍须从同机位对照。`opening_roof` 表示至少三栋的低层门窗与顶部屋面分布近似，即便楼层数不同也要复核。两项均为筛查线索，无法判断真实轮廓、视线遮挡或原型意图。没有候选也要看相邻街景和俯视图，尤其检查只增加楼层的变体和轮廓相同的异构拼法。
 
 每组记录楼号、同机位图、判断依据和处理结果。误报指出实际形体差别，有意重复给出原图位置或设计理由。无依据的同质化须改结构，重跑审计并复看原机位。漏检、列表截断或未复核的组不得按通过处理。
 
 ### Props, foliage and rocks
+
+Use arc_line over 0–360° or 360–0° for a full ring of evenly spaced instances. Partial arcs include both endpoints. Do not add a closing copy at the start of a full ring.
 - Modular structure (fence runs, wall panels, stair treads, roof tiles, lantern strings) may repeat; that is how it is designed to read.
 - For freestanding props, trees and rocks, alternate 2–3 prefab IDs per role, vary yaw freely, vary uniform scale within about ±15%, and cluster them in uneven groups instead of evenly spaced rows.
 

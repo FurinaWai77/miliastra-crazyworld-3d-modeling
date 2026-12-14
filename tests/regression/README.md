@@ -18,6 +18,18 @@ Use `--only R2,R3` for selected scenarios or `--only D` for document checks with
 
 Set `WEBGL_TEST_BROWSER` to a Chromium or Edge executable to include the offline browser and camera test. The Blender exporter tests run independently of this setting.
 
+## 原生网格补充测试
+
+在技能根目录用可读取渊星原生网格的 Blender 运行以下测试。独立测试和示范不计入上面三条命令的通过数。最后一项指定新的工作目录。
+
+~~~powershell
+& $blender --factory-startup -b --disable-autoexec --python-exit-code 1 -P tests/regression/preview_identity_native.py
+& $blender --factory-startup -b --disable-autoexec --python-exit-code 1 -P tests/regression/planting_native.py
+& $blender --factory-startup -b --disable-autoexec --python-exit-code 1 -P examples/native-corner/build.py -- work/native-corner
+~~~
+
+第一项复测工程重开、隐藏、换实例、材质和网格变更。第二项覆盖十二种承托面、花丛穿坛边、铺面、裸岩、悬空及截断。第三项检查原生三角件铺路接缝。地标控制点及原图校验、拆件查重、碰撞、水体承托与整圆排布由 unittest 运行。
+
 ## Scenarios
 
 | ID | Script | Issues Covered | What It Verifies |

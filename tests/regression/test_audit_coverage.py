@@ -70,6 +70,65 @@ class AuditCoverageTests(unittest.TestCase):
         self.assertEqual(audit.check_composition(verts, {})["scene_scale"], "cottage")
         self.assertEqual(audit.check_composition(verts, {}, scene_scale="prop")["scene_scale"], "prop")
 
+    def test_delivery_distinguishes_execution_mismatch_and_review(self):
+        checks = {k: {} for k in audit.VALID_CHECKS}
+        checks["integrity"]["roundtrip"] = {"status": "mismatch"}
+        checks["clipping"]["candidates_truncated"] = True
+        self.assertTrue(audit.audit_coverage(checks)["complete"])
+        self.assertEqual(set(audit.audit_decision(checks)["blockers"]),
+                         {"truncated_lists", "roundtrip_not_verified"})
+        checks["integrity"]["roundtrip"]["status"] = "verified"
+        checks["clipping"]["candidates_truncated"] = False
+        checks["grounding"]["warnings"] = [{"code": "planting_count_mismatch"}]
+        self.assertIn("planting_count_mismatch", audit.audit_decision(checks)["blockers"])
+        checks["grounding"] = {"total_candidate_count": 2}
+        self.assertEqual(audit.audit_decision(checks)["status"], "review_required")
+        checks["grounding"] = {}
+        self.assertEqual(audit.audit_decision(checks)["status"], "ready_for_visual_review")
+        self.assertEqual(audit.audit_decision(checks)["delivery"], "not_assessed")
+
+    def test_collision_and_explicit_background(self):
+        catalog = {20001198: "乔木3 树木", 20001307: "方形石质平台2", 20001477: "盆栽"}
+        entities = [{"prefab_id": pid, "entity_id": pid, "name": "街角",
+                     "collision": {"is_active": pid != 20001307}} for pid in catalog]
+        entities.append({"prefab_id": 20001352, "name": "栈道·剪刀撑", "collision": {"is_active": False}})
+        for mode in ("town", "auto", "gameplay", "interior"):
+            metrics, warnings = audit.analyze_request_entities(entities, mode, catalog)
+            self.assertEqual({w["code"] for w in warnings},
+                             {"plant_collision_enabled", "walkable_collision_disabled"})
+            self.assertEqual(metrics["plant_collision_enabled_count"], 1)
+            self.assertEqual(metrics["walkable_collision_disabled_count"], 1)
+            self.assertEqual(metrics["collision_review"]["walkable_disabled"][0]["key"], 20001307)
+        names = {1: "倚山坊·山窗", 2: "Bridge", 3: "远山·西"}
+        meshes = {i: [(i, 0, 0), (i+3, 3, 5)] for i in names}
+        self.assertEqual(audit.check_composition(meshes, names)["backdrop_cliffs"], 1)
+
+    def test_water_is_not_a_foundation(self):
+        blender = find_blender()
+        if not blender:
+            self.skipTest("Requires Blender")
+        program = f"""import sys,bpy
+sys.path.insert(0, {str(SCRIPTS)!r})
+import audit_scene as audit
+bpy.ops.wm.read_factory_settings(use_empty=True)
+for name,x,z in [('water',0,1),('bridge_pier',0,3),('sea_rock',4,1),('pier2',4,3),
+                 ('lake',8,1),('boat',8,3),('sea_surface',12,1),('pier3',12,3),
+                 ('河面',16,1),('桥墩',16,3),('云来海·静水',20,-1),('墩A',20,1),
+                 ('水体',24,-1),('墩B',24,.6)]:
+    bpy.ops.mesh.primitive_cube_add(location=(x,0,z))
+    bpy.context.object.name = name
+bpy.data.objects['sea_surface'].name='custom'
+bpy.context.view_layer.update()
+v,f,n = audit.extract_evaluated_meshes(bpy.context.scene)
+g = audit.check_grounding(v, f, n, .02, 50, meta={{"custom": (10005106, "custom")}})
+assert set(r["name"] for r in g["full_float_candidates"]) == {{"bridge_pier","pier3","桥墩","墩A","墩B"}},g
+assert g["water_bypassed_count"] == 5, g
+"""
+        p = subprocess.run([blender, "--background", "--factory-startup", "--disable-autoexec",
+                            "--python-exit-code", "1", "--python-expr", program],
+                           capture_output=True, timeout=90)
+        self.assertEqual(p.returncode, 0, (p.stdout+p.stderr)[-1400:])
+
     def test_partial_coverage_is_explicit(self):
         coverage = audit.audit_coverage({"grounding": {}, "integrity": {}, "coplanar": {}})
         self.assertEqual(coverage["missing"], ["clipping", "composition"])

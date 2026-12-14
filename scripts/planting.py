@@ -17,10 +17,17 @@ _ROOTED = re.compile(r"乔木|竹子|灌木|花丛|草丛|菌丛|花卉|花朵|�
 _ROAD = re.compile(r"道路|路面|铺路|铺面|石质平台|石阶|台阶|楼梯|步道|桥面|栈道|街面|地砖|路缘|road|walkway|paving|stair", re.I)
 
 
+PLANTERS = {20002822, 20002821, 20002002, 20003382}
+
+
+def is_rooted(name, catalog_name):
+    return name.startswith("地栽·") or bool(_ROOTED.search(catalog_name or name))
+
+
 def surface_issue(pid, description, local_point):
-    if _ROAD.search(description):
-        return "paving"
     if pid not in BEDS:
+        if _ROAD.search(description):
+            return "paving"
         return "rock" if re.search(r"山石|岩石|石堆|裸石|boulder|rock", description, re.I) else "unverified_surface"
     if local_point is None:
         return "missing_transform"
@@ -31,7 +38,7 @@ def surface_issue(pid, description, local_point):
     return None
 
 
-def check_planting(vertices, boxes, names, meta, catalog, mesh, inverse, limit):
+def check_planting(vertices, triangles, boxes, names, meta, catalog, mesh, inverse, limit):
     """Exclude all foliage before casting so coincident root faces cannot mask the ground."""
     from mathutils.bvhtree import BVHTree
     from mathutils import Vector
@@ -43,7 +50,7 @@ def check_planting(vertices, boxes, names, meta, catalog, mesh, inverse, limit):
     plants = {}
     for key in boxes.keys() | meta.keys():
         pid, name = info(key)
-        if name.startswith("地栽·") or _ROOTED.search(catalog.get(pid) or name):
+        if is_rooted(name, catalog.get(pid)):
             plants[key] = (pid, name)
 
     bvh = None
@@ -65,6 +72,36 @@ def check_planting(vertices, boxes, names, meta, catalog, mesh, inverse, limit):
             if hit is not None:
                 return keys[index], hit, normal
         return None, None, None
+
+    # Downward samples miss the inner wall of a raised rim. Test actual
+    # triangles near the root against every nearby planter, even the next one.
+    planters = [k for k in boxes if info(k)[0] in PLANTERS and k in inverse]
+    rims = {}
+
+    def rim_contacts(key, z):
+        ax, bx, ay, by = boxes[key][:4]
+        root_tree = None
+        for owner in planters:
+            x0, x1, y0, y1, z0, z1 = boxes[owner]
+            if bx < x0 or ax > x1 or by < y0 or ay > y1 or z > z1 or z + .35 < z0:
+                continue
+            if owner not in rims:
+                local = [inverse[owner] @ p for p in vertices[owner]]
+                _, soil, _ = BEDS[info(owner)[0]]
+                # Keep raised faces and sides crossing the soil plane. Do not
+                # treat ordinary burial in the flat planting surface as a hit.
+                rim = [f for f in triangles[owner] if max(local[i].z for i in f) > soil + .012]
+                rims[owner] = BVHTree.FromPolygons(vertices[owner], rim, all_triangles=True) if rim else None
+            if rims[owner] is None:
+                continue
+            if root_tree is None:
+                low = [f for f in triangles[key] if min(vertices[key][i].z for i in f) <= z + .35]
+                if not low:
+                    return
+                root_tree = BVHTree.FromPolygons(vertices[key], low, all_triangles=True)
+            hits = root_tree.overlap(rims[owner])
+            if hits:
+                yield owner, len(hits)
 
     rows, pairs = [], Counter()
     for key in sorted(plants, key=str):
@@ -98,6 +135,11 @@ def check_planting(vertices, boxes, names, meta, catalog, mesh, inverse, limit):
                 rows.append(dict(base, issue=issue, support_key=owner, support_name=name,
                                  support_prefab_id=bed_id, sample_xyz=[round(v, 3) for v in point],
                                  gap_m=round(point.z-hit.z, 3) if hit is not None else None))
+        for owner, count in rim_contacts(key, z):
+            bed_id, name = info(owner)
+            rows.append(dict(base, issue="rim_intersection", support_key=owner,
+                             support_name=name, support_prefab_id=bed_id, triangle_pairs=count))
+            seen.add((owner, "rim_intersection"))
         if all(not issue for _, issue in seen):
             for owner, _ in seen:
                 pairs[f"{pid}/{info(owner)[0]}"] += 1
