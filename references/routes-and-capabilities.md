@@ -12,6 +12,7 @@ Choose the requested operation and artifact first, then choose the modeling appr
 | Make pixel art, a geometric mosaic, or voxels | [Native component mapping](./2d-primitive-art.md) or `scripts/voxel_art.py` | Blender for editable scenes or rendered previews. Python alone can export a prepared component list. |
 | Build a prop, interior, level, or town | Blender and `scene_builder.py`. Add the official catalog and native display meshes when using prefabs. | Choose a GIA backend when the result needs export. Choose views and audit checks that answer the brief. |
 | Refine a compatible `.blend` | Blender, a working copy and the companion request or embedded snapshot if applicable | Compare the affected values and untouched entities with the baseline. For `.gia` export, use the backend that supports the resulting structure. |
+| Explicitly inspect or edit an existing `.gil` | [Optional GIL workflow](gil-editing.md) with Python 3.10+ and the specified base level | Export a separate verified copy only when requested. Ordinary GIA workflows never write GIL. |
 | Update an existing `.gia` while preserving its structure | Matched baseline GIA, reference request, and readback report. Use Blender when extracting edits from `.blend`. | Verify the scope of supported edits in the [offline GIA guide](../scripts/offline_gia/使用说明.md). |
 
 ## Build with native geometry

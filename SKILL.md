@@ -7,6 +7,8 @@ description: >-
   paintings, folded paper art, buildings, routes, scenic layouts, levels, art direction, design studies, visual reference matching,
   read-only scene comparisons, occlusion checks, prefab lookup, first-time
   setup, missing asset catalogs, geometry diagnostics, and GIA export or readback.
+  Use the optional .gil level-save editor only when asked to inspect or change an existing
+  level file (关卡存档), add prefab definitions or instances, insert static scenery, or move a static entity.
   General Blender, Lua, and gameplay-node work belong to their own workflows.
 ---
 
@@ -40,6 +42,7 @@ description: >-
 | 只要构思或拆件估算 | 按[造型语言](references/shape-language.md)从动作推导轮廓与空隙 | 给出可区分的造型、件数估计、删减顺序与待验证项。纯文字方案到此结束 |
 | 只读比较已有工程 | 用[同机位对照](references/art-comparisons.md)检查两份视图，必要时[测遮挡](references/visibility.md) | 在独立目录保存诊断，报告各机位差异及证据，保留输入 |
 | 查素材、选型 | 有目录用 `python -B scripts/search_prefabs.py --query "石阶"`。缺库先询问并推荐渊星，等待时可查[随附素材速查](references/prefab-cheatsheet.md) | 标明案例候选或本机实查、尺寸来源。精确贴合需量网格 |
+| 明确要求检查或修改关卡存档（.gil） | 先用 [GIL 备选流程](references/gil-editing.md) 只读检查指定底本 | 只检查就停在报告。写入时预演、另存副本、回读对比，不覆盖原件 |
 | 只导出或检查文件 | [离线 GIA 命令](scripts/offline_gia/使用说明.md)，核对输入与后端 | 比较源数据与实际文件，无需搭场景、搜图或渲染 |
 | 只点评截图 | 优先看会话中已有的图，必要时查看局部，按下表选题材 | 指出问题所在的具体构件、先改哪一项、在哪个视角复查。无需改文件 |
 | 局部精修 | 先记允许改动的对象与属性，保存修改前的真实视图 | 只改指定范围。只准调色时固定几何与光照，遮挡另列。复查相邻视角及未改对象 |
@@ -83,6 +86,10 @@ description: >-
 | 配色与布景 | [光影、环境与使用痕迹](references/lighting-and-atmosphere.md)落到具体表面。按[装饰检查](references/decoration-review.md)复看主次和通路 | 临时隐藏最抢眼的一组，固定镜头比较。一次只改一个原因，无效就撤回。见[同机位反例](references/art-comparisons.md) |
 | 收尾 | 重看受影响的主视点、邻近机位、背侧和近景。按图任务再比成品 | 若只在特写或展示光下成立，回到玩家机位检查。达到委托目标即停止加装饰 |
 
+## 按需修改关卡存档
+
+只有用户明确要求对已有 `.gil` 操作时才走[存档编辑](references/gil-editing.md)。普通建模、做元件、生成地图或导出 `.gia` 均不自动修改存档。使用指定底本，缺底本先找用户已提供的文件，无法唯一确定再问。支持向元件库添加静态元件、同时摆放一个或多个实例、追加独立静态布景、按实体 ID 移动静态物件。存档写入与校验使用 `scripts/edit_gil.py`，不用启动游戏。
+
 ## 单体与场景导出
 
 按交付对象选类型。**一个可整体摆放的固定物件**（装饰、家具、雕塑、单幅画、载具外观、单栋建筑等）在 `build_and_save` 传 `asset_kind="single"` 或更具体的 `"prop"`、`"building"`。纯 JSON 写同名顶层字段与 `name`，旧清单用 `--asset-kind single`。默认 `auto` 按最终零件数选择。
@@ -112,7 +119,9 @@ description: >-
 4. **单文件 WebGL。** 用 `scripts/export_webgl_preview.py` 默认参数生成内嵌模型和运行库的 `preview.html`，不按模型大小自动拆分。将 HTML 单独放到空目录，实际在离线浏览器用 `file://` 打开，验证自动显示模型、取景、旋转、缩放和机位切换。多层或山地场景须提供经实看且位于可走面上的 spawn 或 --eye-vista 机位。无需另选文件、联网或启动服务器。加载失败或材质、构图明显失真时修复并重测。
 5. **全部通过才能交稿。** 除玩家游戏实测外，每一项适用验收均须有通过证据。coverage.complete 只表示五项已运行。脚本不会自动批准交稿，须在工作记录分别写明检查覆盖、候选处理、原图及成品复核、最终交稿判断。缺测、失败、结果截断、未审图、未解释的警告或疑似缺陷均阻止交稿。修复源头，重新生成并复核所有受影响的结果。确属误报或符合设计的连接须有覆盖相关对象的网格或视图证据。不得用抽样合格、进程成功、单项回读或批量豁免替代整体验收。能继续修复就继续，确实受阻时只说明阻塞项，保留工作文件，不发未验收成品。
 
-**最终输出仅限四类。** 验收通过后，只将以下文件放入本次交付目录。最终回复只展示精选图片和三个成品文件的直达链接，使用简短文件标签。
+**存档交付例外。** 用户明确要求改 GIL 时交付验证通过的新 `.gil` 副本，简述改动范围、原件保留和客户端验证状态。只做存档编辑时按存档指南验收。若还要新建或修改三维模型，新增模型仍须通过上述适用检查。按用户要求提供其他成品。
+
+**常规三维成品最终输出仅限四类。** 验收通过后，只将以下文件放入本次交付目录。最终回复只展示精选图片和三个成品文件的直达链接，使用简短文件标签。
 
 - 几张最终场景的实景截图或渲染图，默认 3–5 张，优先选全景、玩家视角和代表性细节。
 - 经回读比对通过的 `.gia`。
