@@ -31,6 +31,7 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--thickness", type=float, default=0.02, help="Each component's thickness in meters")
     parser.add_argument("--layer-spacing", type=float, default=0.0002, help="Depth difference per overlapping layer in meters")
     parser.add_argument("--budget", type=int, default=0, help="Maximum total entities; zero means no cap")
+    parser.add_argument("--asset-kind", choices=("single", "scene"), default="single")
     parser.add_argument("--export-mode", choices=("classic", "unlimited"), default="unlimited")
     parser.add_argument("--drop-subprecision", action="store_true", help="Discard shapes whose dimensions round to zero; report the count")
     return parser.parse_args(argv)
@@ -77,7 +78,7 @@ def main() -> None:
         blend_path=out / f"{args.name}.blend",
         request_path=out / f"{args.name}.request",
         gia_path=out / f"{args.name}.gia",
-        gia_backend="static",
+        asset_kind=args.asset_kind,
         export_mode=args.export_mode,
     )
     summary = {
@@ -86,9 +87,9 @@ def main() -> None:
         "canvas_m": [args.canvas_width, args.canvas_width * args.image_height / args.image_width],
         "shape_count": len(shapes),
         "subprecision_shapes_dropped": dropped,
-        "gia_backend": "static",
-        "host_count": 0,
-        "total_entities": len(shapes),
+        "gia_backend": result["gia_backend"],
+        "host_count": result["gia_prefab_count"],
+        "total_entities": len(shapes) + result["gia_prefab_count"],
         "component_thickness_m": args.thickness,
         "layer_spacing_m": args.layer_spacing,
         "depth_layers": max(layers) + 1,

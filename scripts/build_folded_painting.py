@@ -26,6 +26,7 @@ from output_paths import validate_art_outputs
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--asset-kind", choices=("single", "scene"), default="single")
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--out-dir", required=True, type=Path)
     parser.add_argument("--name", default="painting")
@@ -102,7 +103,7 @@ def main():
     gia = out / (args.name + ".gia")
     bpy.context.preferences.filepaths.save_version = 0
     result = build_and_save(builder, blend_path=blend, request_path=out/(args.name+".request"),
-                            gia_path=gia, budget=count)
+                            gia_path=gia, budget=count, asset_kind=args.asset_kind)
     if not result["gia_verified"]:
         raise ValueError("GIA binary readback failed")
     error = finish_blend(gia, expected, fold, h, scale, sine, cosine, width_m)
@@ -189,7 +190,9 @@ def ellipse_frame(u, v, thickness):
 def finish_blend(gia, expected, fold, height, scale, sine, cosine, width_m):
     from offline_gia.offline_blend_extract import entity_local_matrix
 
-    decoded = decode_gia_bytes(gia.read_bytes())["entities"]
+    data = decode_gia_bytes(gia.read_bytes())
+    # The identity host is generated on export and has no fitted Blender mesh.
+    decoded = [e for e in data["entities"] if not data["prefab_count"] or e["gia_parent_id"] is not None]
     objects = {obj["gil_entity_name"]: obj for obj in bpy.context.scene.objects}
     if objects.keys() != expected.keys() or {e["name"] for e in decoded} != expected.keys() or len(decoded) != len(expected):
         raise ValueError("GIA, Blender and fitted entity names differ")

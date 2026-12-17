@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plugin-free `.gia` binary exporter and wire verifier for Miliastra Wonderland.
 
-Defaults to the GPL-3.0 independent static-entity exporter
+Auto-selects static prefabs for marked single assets up to 999 parts and independent static entities for scenes
 (`scripts/offline_gia/` + `entity_template.gia`) and plugin-free Blender snapshot extraction
 (`offline_blend_extract.py` with `--factory-startup --disable-autoexec`).
 Does not require YuanxingTools desktop service, Blender add-on, network access,
@@ -14,7 +14,7 @@ Supported inputs:
 
 Examples:
   python scripts/export_gia.py --request deliverables/scene.request --out deliverables/scene.gia
-  python scripts/export_gia.py --components components.json --out prop.gia
+  python scripts/export_gia.py --components components.json --asset-kind prop --out prop.gia
   python scripts/export_gia.py --blend scene.blend --out scene.gia --allow-unverified-appearance --sync-transforms
   python scripts/export_gia.py --verify deliverables/scene.gia --compare deliverables/scene.request
 """
@@ -52,6 +52,8 @@ HOST_PREFAB_ID = 10005018
 DEFAULT_SHELL_ID = 1402
 MAX_DECORATIONS_PER_PARENT = 999
 DEFAULT_HOST_NAME_PREFIX = "SceneGroup"
+ASSET_KINDS = ("scene", "single", "prop", "building")
+DEFAULT_PREFAB_NAME = "静态元件"
 DEFAULT_ENTITY_ID_START = 1_078_400_000
 DEFAULT_DECORATION_ID_START = 0x40000001  # 1_073_741_825
 
@@ -828,6 +830,9 @@ def decode_gia_bytes(data: bytes) -> dict[str, Any]:
     parent_dep_links: dict[int, list[int]] = {}
     parent_ref_links: dict[int, list[int]] = {}
     has_static_template_fields = False
+    prefab_ids = set()
+    prefab_deps = {}
+    decoration_meta = {}
 
     for f in top:
         if f.number == 1 and f.wire_type == 2:
@@ -836,7 +841,8 @@ def decode_gia_bytes(data: bytes) -> dict[str, Any]:
             meta = parse_wire(_first_bytes(asset, 1) or b"")
             asset_id = _first_varint(meta, 4)
             name = (_first_bytes(asset, 3) or b"").decode("utf-8", errors="replace")
-            if atype != 3:
+            prefab = atype == 1 and _first_bytes(asset, 11) is not None
+            if atype != 3 and not prefab:
                 other_assets.append({"asset_type": atype, "asset_id": asset_id, "name": name})
                 continue
             dep_ids = [
@@ -844,21 +850,33 @@ def decode_gia_bytes(data: bytes) -> dict[str, Any]:
                 for df in asset
                 if df.number == 2 and df.wire_type == 2
             ]
-            ed = parse_wire(_first_bytes(asset, 12) or b"")
+            ed = parse_wire(_first_bytes(asset, 11 if prefab else 12) or b"")
             core = parse_wire(_first_bytes(ed, 1) or b"")
             eid = int(_first_varint(core, 1) or 0)
-            pid = int(_first_varint(ed, 4) or _first_varint(core, 8) or 0)
-            shell_id = int(_first_varint(ed, 2, DEFAULT_SHELL_ID))
-            variant = int(_first_varint(ed, 3, 0) or 0)
+            if prefab:
+                if (not eid or eid != asset_id or _first_varint(meta, 2) != 1 or _first_varint(meta, 3) != 1
+                        or _first_bytes(asset, 12) is not None):
+                    raise WireError("Invalid prefab identity or payload")
+                prefab_ids.add(eid)
+                prefab_deps[eid] = [df.value for df in asset if df.number == 2 and df.wire_type == 2]
+                pid = int(_first_varint(core, 2) or 0)
+                shell_id, variant = DEFAULT_SHELL_ID, 0
+            else:
+                pid = int(_first_varint(ed, 4) or _first_varint(core, 8) or 0)
+                shell_id = int(_first_varint(ed, 2, DEFAULT_SHELL_ID))
+                variant = int(_first_varint(ed, 3, 0) or 0)
+            properties = 6 if prefab else 5
 
             is_static = False
             ref_ids: list[int] = []
             for pf in core:
-                if pf.number == 5 and pf.wire_type == 2:
+                if pf.number == properties and pf.wire_type == 2:
                     pm = parse_wire(bytes(pf.value))
                     pt = _first_varint(pm, 1)
                     if pt == 1:
                         np = parse_wire(_first_bytes(pm, 11) or b"")
+                        if prefab and _first_bytes(np, 1) != name.encode("utf-8"):
+                            raise WireError("Prefab name mismatch")
                         is_static = bool(_first_varint(np, 2, 0))
                     elif pt == 40:
                         has_static_template_fields = True
@@ -867,7 +885,7 @@ def decode_gia_bytes(data: bytes) -> dict[str, Any]:
                         if packed:
                             ref_ids = _decode_packed_varints(packed)
 
-            component_blobs = [bytes(cf.value) for cf in core if cf.number == 6 and cf.wire_type == 2]
+            component_blobs = [bytes(cf.value) for cf in core if cf.number == properties + 1 and cf.wire_type == 2]
             if not has_static_template_fields:
                 has_static_template_fields = any(
                     _first_varint(parse_wire(blob), 1) in (4, 12) for blob in component_blobs
@@ -903,7 +921,18 @@ def decode_gia_bytes(data: bytes) -> dict[str, Any]:
                     if _first_varint(pm, 1) == 40:
                         op = parse_wire(_first_bytes(pm, 50) or b"")
                         owner_id = _first_varint(op, 502)
-            comps = _decode_components([bytes(cf.value) for cf in body if cf.number == 5 and cf.wire_type == 2])
+            components = [bytes(cf.value) for cf in body if cf.number == 5 and cf.wire_type == 2]
+            comps = _decode_components(components)
+            if owner_id in prefab_ids:
+                raw_meta = _first_bytes(asset, 1) or b""
+                meta = parse_wire(raw_meta)
+                if (_first_varint(meta, 2) != 1 or _first_varint(meta, 3) != 14 or _first_varint(meta, 4) != did
+                        or _first_varint(body, 3) != 1 or _first_bytes(body, 11) is None
+                        or _first_bytes(body, 12) is not None):
+                    raise WireError("Invalid prefab decoration identity or ownership")
+                decoration_meta[did] = raw_meta
+                if not any(_first_varint(parse_wire(c), 1) == 8 for c in components):
+                    comps["visibility"]["model_visible"] = True
             entities.append({
                 "entity_id": did,
                 "prefab_id": pid,
@@ -912,7 +941,11 @@ def decode_gia_bytes(data: bytes) -> dict[str, Any]:
                 **comps,
             })
 
+    for eid, deps in prefab_deps.items():
+        if deps != [decoration_meta.get(i) for i in parent_ref_links.get(eid, [])]:
+            raise WireError("Prefab dependency metadata or decoration owner mismatch")
     return {
+        "prefab_count": len(prefab_ids),
         "container": {
             "schema": schema,
             "head_tag": f"0x{head_tag:08X}",
@@ -1027,6 +1060,7 @@ def _verify_decoded_gia(expected_entities: Sequence[dict[str, Any]], decoded: di
     return {
         "passed": len(errors) == 0,
         "entity_count": len(actual_list),
+        "prefab_count": decoded["prefab_count"],
         "primary_count": primaries,
         "decoration_count": decorations,
         "colored_count": colored_count,
@@ -1046,8 +1080,9 @@ def verify_gia_against_input(
     max_per_parent: int = MAX_DECORATIONS_PER_PARENT,
     host_name_prefix: str = DEFAULT_HOST_NAME_PREFIX,
     baseline_ids: Mapping[int, int] | None = None,
+    prefab_name: str = DEFAULT_PREFAB_NAME,
 ) -> dict[str, Any]:
-    """Verify independent static entities or the existing grouped formats against input."""
+    """Check independent entities, grouped entities or one static prefab against input."""
     decoded = decode_gia_bytes(gia_bytes)
     if len({e["entity_id"] for e in expected_entities}) != len(expected_entities):
         return _verify_decoded_gia(expected_entities, decoded)
@@ -1077,7 +1112,13 @@ def verify_gia_against_input(
 
     has_standalone = any(e.get("gia_parent_id") is None and int(e["prefab_id"]) != HOST_PREFAB_ID for e in expected_entities)
     packed = list(expected_entities)
-    if has_standalone:
+    if decoded["prefab_count"]:
+        if len(expected_entities) != len(dec_decs) or any(
+            e["gia_parent_id"] is not None or e["prefab_id"] == HOST_PREFAB_ID for e in expected_entities
+        ):
+            return direct
+        packed = _single_prefab(expected_entities, prefab_name, max_per_parent)
+    elif has_standalone:
         packed = pack_standalone_into_hosts(packed, max_per_parent=max_per_parent, host_name_prefix=host_name_prefix)
     exp_hosts = [e for e in packed if e.get("gia_parent_id") is None and int(e["prefab_id"]) == HOST_PREFAB_ID]
     exp_decs = [e for e in packed if e.get("gia_parent_id") is not None]
@@ -1093,6 +1134,7 @@ def verify_gia_against_input(
     id_map.update((int(ed["entity_id"]), int(dd["entity_id"])) for ed, dd in zip(exp_decs, dec_decs))
 
     grouped_ver = _verify_decoded_gia(_remap_entity_ids(packed, id_map), decoded)
+    grouped_ver["compared_input"] = True
     grouped_ver["grouped_compare_remapped"] = True
     return grouped_ver
 
@@ -1106,7 +1148,7 @@ def _remap_entity_ids(entities: Sequence[dict[str, Any]], ids: Mapping[int, int]
 
 def _is_independent_static(decoded: dict[str, Any]) -> bool:
     entities = decoded["entities"]
-    return bool(entities) and not decoded["other_assets"] and not decoded["parent_dep_links"] and not decoded["parent_ref_links"] and all(
+    return bool(entities) and not decoded["prefab_count"] and not decoded["other_assets"] and not decoded["parent_dep_links"] and not decoded["parent_ref_links"] and all(
         e.get("gia_parent_id") is None and e.get("prefab_id") != HOST_PREFAB_ID and e.get("unit", {}).get("is_static")
         for e in entities
     )
@@ -1231,6 +1273,20 @@ def _verify_comparison_environments(
     return len(actual_assets)
 
 
+def _single_prefab(entities, name, limit):
+    if not 1 <= len(entities) <= limit <= MAX_DECORATIONS_PER_PARENT:
+        raise ValueError("One static prefab requires 1..999 pieces within --max-per-parent")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Static prefab name must be a nonempty string")
+    if any(e["gia_parent_id"] is not None or e["prefab_id"] == HOST_PREFAB_ID for e in entities):
+        raise ValueError("Prefab export takes flat parts only. Use grouped for existing hosts.")
+    if len({e["entity_id"] for e in entities}) != len(entities):
+        raise ValueError("Duplicate source entity IDs")
+    packed = pack_standalone_into_hosts(entities, max_per_parent=limit)
+    packed[0]["name"] = name
+    return packed
+
+
 def export_request_to_gia(
     input_data: Any,
     output_path: str | Path,
@@ -1239,13 +1295,14 @@ def export_request_to_gia(
     max_per_parent: int = MAX_DECORATIONS_PER_PARENT,
     host_name_prefix: str = DEFAULT_HOST_NAME_PREFIX,
     overwrite: bool = True,
-    backend: str = "static",
+    backend: str = "auto",
+    asset_kind: str | None = None,
     env_source: str | Path | None = None,
     env_reference: str | Path | None = None,
     baseline_report: str | Path | None = None,
     source_gia: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Write and verify independent static entities by default; grouped/preserving routes remain available."""
+    """Auto-select a static prefab for a declared single asset, independent entities for scenes."""
     out_p = Path(output_path).resolve()
     validate_outputs([source_gia, env_source, env_reference, baseline_report], [(output_path, (".gia",))])
     if out_p.exists() and not overwrite:
@@ -1255,6 +1312,8 @@ def export_request_to_gia(
     entities, warnings = normalize_input_document(input_data)
 
     if source_gia is not None:
+        if backend == "prefab":
+            raise ValueError("Cannot combine prefab generation with --source-gia preservation")
         if not env_reference or not baseline_report:
             raise ValueError("Preserving --source-gia mode requires --reference and --baseline-report.")
         source_path = Path(source_gia).resolve()
@@ -1287,6 +1346,17 @@ def export_request_to_gia(
             "verification": verification,
         }
 
+    doc_meta = input_data if isinstance(input_data, dict) else {}
+    kind = asset_kind if asset_kind is not None else doc_meta.get("asset_kind", "scene")
+    if kind not in ASSET_KINDS:
+        raise ValueError(f"Invalid asset_kind {kind!r}, expected one of {ASSET_KINDS}")
+    if backend == "auto":
+        backend = "static"
+        if kind != "scene":
+            if len(entities) <= MAX_DECORATIONS_PER_PARENT:
+                backend = "prefab"
+            else:
+                warnings.append("Single asset exceeds 999 parts. Exporting independent static entities.")
     if backend == "static":
         if pack_decorations:
             raise ValueError("--pack-decorations requires --backend grouped or legacy; static export has no hosts")
@@ -1325,12 +1395,17 @@ def export_request_to_gia(
             "verification": verification,
         }
 
-    if backend == "grouped":
+    if backend in ("grouped", "prefab"):
+        prefab = backend == "prefab"
+        if prefab:
+            if pack_decorations is False or env_source or env_reference or baseline_report:
+                raise ValueError("Prefab requires decoration packing and cannot use environment or baseline inputs")
+            entities = _single_prefab(entities, doc_meta.get("name", DEFAULT_PREFAB_NAME), max_per_parent)
         if pack_decorations is None:
             pack_decorations = True
         grouped_export, _ = _import_offline_gia()
         has_non_host_root = any(e.get("gia_parent_id") is None and int(e["prefab_id"]) != HOST_PREFAB_ID for e in entities)
-        if pack_decorations or has_non_host_root:
+        if not prefab and (pack_decorations or has_non_host_root):
             if not pack_decorations and has_non_host_root:
                 warnings.append("Standalone non-host entities were auto-wrapped into 10005018 hosts for grouped export.")
             entities = pack_standalone_into_hosts(
@@ -1353,6 +1428,7 @@ def export_request_to_gia(
             mapping = grouped_export.build(
                 doc,
                 tmp_p,
+                prefab=prefab,
                 env_source=env_source,
                 reference=env_reference,
                 baseline_report=baseline_report,
@@ -1363,25 +1439,25 @@ def export_request_to_gia(
             gia_bytes = tmp_p.read_bytes()
             id_map = {int(m["source_id"]): int(m["gia_id"]) for m in mapping}
             verification = verify_gia_roundtrip(_remap_entity_ids(entities, id_map), gia_bytes)
-            if not verification["passed"]:
-                raise RuntimeError(f"Grouped .gia wire verification failed: {verification['errors']}")
+            if not verification["passed"] or verification["prefab_count"] != int(prefab):
+                raise RuntimeError(f"{backend} .gia wire verification failed: {verification['errors']}")
             os.replace(tmp_p, out_p)
         finally:
             tmp_p.unlink(missing_ok=True)
 
         return {
-            "backend": "grouped",
+            "backend": backend,
             "output_path": str(out_p),
             "pack_decorations": bool(pack_decorations or has_non_host_root),
             "id_mapping_count": len(mapping),
             "warnings": warnings,
-            "verified_tiers": ["T1_source_schema", "T2_grouped_gia_binary_export", "T3_local_gia_wire_readback"],
+            "verified_tiers": ["T1_source_schema", f"T2_{backend}_gia_binary_export", "T3_local_gia_wire_readback"],
             "unverified_tiers": [],
             "verification": verification,
         }
 
     if backend != "legacy":
-        raise ValueError(f"Unknown GIA export backend: {backend!r} (expected 'static', 'grouped' or 'legacy')")
+        raise ValueError(f"Unknown GIA export backend: {backend!r} (expected auto, static, prefab, grouped or legacy)")
     if isinstance(input_data, dict):
         for extra in ("environments", "lights", "terrains"):
             if input_data.get(extra):
@@ -1524,7 +1600,9 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     ap.add_argument("--out", type=Path, help="Output `.gia` path (required unless --verify)")
     ap.add_argument("--compare", type=Path, help="Optional `.request` or `components.json` to compare when using --verify")
-    ap.add_argument("--backend", choices=("static", "grouped", "legacy"), default="static", help="GIA encoder: independent static (default), grouped, or legacy")
+    ap.add_argument("--backend", choices=("auto", "static", "prefab", "grouped", "legacy"), default="auto",
+                    help="auto: declared single assets with 1..999 parts use one static prefab, scenes use static")
+    ap.add_argument("--asset-kind", choices=ASSET_KINDS, help="Override input asset_kind (untagged: scene)")
     ap.add_argument("--pack-decorations", dest="pack_decorations", action="store_true", default=None, help="Wrap entities in hosts (grouped or legacy backend only)")
     ap.add_argument("--no-pack-decorations", dest="pack_decorations", action="store_false", help="Do not request packing (grouped backend still requires hosts)")
     ap.add_argument("--max-per-parent", type=int, default=MAX_DECORATIONS_PER_PARENT,
@@ -1561,6 +1639,16 @@ def main(argv: Sequence[str] | None = None) -> None:
             decoded = decode_gia_bytes(raw)
         except WireError as exc:
             sys.exit(str(exc))
+        if args.backend == "static" and not _is_independent_static(decoded):
+            sys.exit("Expected independent static entities")
+        if args.backend == "grouped" and (decoded["prefab_count"] or not decoded["parent_ref_links"]):
+            sys.exit("Expected grouped entities with decorations")
+        if args.backend == "prefab":
+            roots = [e for e in decoded["entities"] if e["gia_parent_id"] is None]
+            if (decoded["prefab_count"] != 1 or len(roots) != 1 or roots[0]["prefab_id"] != HOST_PREFAB_ID
+                    or not roots[0]["unit"]["is_static"] or not 1 <= len(decoded["entities"]) - 1 <= MAX_DECORATIONS_PER_PARENT
+                    or decoded["other_assets"]):
+                sys.exit("Expected one static empty-model prefab with 1..999 decorations")
         if args.compare:
             comp_data = json.loads(args.compare.read_bytes())
             expected, warnings = normalize_input_document(comp_data)
@@ -1579,6 +1667,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             verification = verify_gia_against_input(
                 expected, raw, max_per_parent=args.max_per_parent, host_name_prefix=args.host_prefix,
                 baseline_ids=baseline_ids,
+                prefab_name=comp_data.get("name", DEFAULT_PREFAB_NAME) if isinstance(comp_data, dict) else DEFAULT_PREFAB_NAME,
             )
             verification["environment_count"] = environment_count
             res = {"file": str(args.verify.resolve()), "warnings": warnings, "verification": verification}
@@ -1591,6 +1680,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 "entity_count": len(decoded["entities"]),
                 "primary_count": sum(1 for e in decoded["entities"] if e.get("gia_parent_id") is None),
                 "decoration_count": sum(1 for e in decoded["entities"] if e.get("gia_parent_id") is not None),
+                "prefab_count": decoded["prefab_count"],
                 "independent_static": _is_independent_static(decoded),
                 "other_assets": decoded["other_assets"],
             }
@@ -1634,6 +1724,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         host_name_prefix=args.host_prefix,
         overwrite=not args.no_overwrite,
         backend=args.backend,
+        asset_kind=args.asset_kind,
         env_source=args.environment_source,
         env_reference=env_ref,
         baseline_report=args.baseline_report,

@@ -353,6 +353,7 @@ def main():
         blend_path=out / "model.blend",
         request_path=out / "model.request",
         gia_path=out / "model.gia",
+        asset_kind="prop",
         budget=256,
     )
     assert report["bbox_proxy_entities"] == 0

@@ -3,7 +3,7 @@ name: miliastra-crazyworld-3d-modeling
 description: >-
   Build, refine, audit, or export geometry and scene assets for Genshin Impact
   Miliastra Wonderland (千星奇域) using native prefabs or primitives, Blender,
-  and .gia. Use this CrazyWorld (疯狂世界) skill for props, pixel or voxel art,
+  and .gia, including reusable static object prefabs (自定义静态元件). Use this CrazyWorld (疯狂世界) skill for props, pixel or voxel art,
   paintings, folded paper art, buildings, routes, scenic layouts, levels, art direction, design studies, visual reference matching,
   read-only scene comparisons, occlusion checks, prefab lookup, first-time
   setup, missing asset catalogs, geometry diagnostics, and GIA export or readback.
@@ -83,6 +83,14 @@ description: >-
 | 配色与布景 | [光影、环境与使用痕迹](references/lighting-and-atmosphere.md)落到具体表面。按[装饰检查](references/decoration-review.md)复看主次和通路 | 临时隐藏最抢眼的一组，固定镜头比较。一次只改一个原因，无效就撤回。见[同机位反例](references/art-comparisons.md) |
 | 收尾 | 重看受影响的主视点、邻近机位、背侧和近景。按图任务再比成品 | 若只在特写或展示光下成立，回到玩家机位检查。达到委托目标即停止加装饰 |
 
+## 单体与场景导出
+
+按交付对象选类型。**一个可整体摆放的固定物件**（装饰、家具、雕塑、单幅画、载具外观、单栋建筑等）在 `build_and_save` 传 `asset_kind="single"` 或更具体的 `"prop"`、`"building"`。纯 JSON 写同名顶层字段与 `name`，旧清单用 `--asset-kind single`。默认 `auto` 按最终零件数选择。
+
+- **1–999 件含边界**，默认直接导出 **1 个自定义静态元件**（`prefab`）。用空模型 `10005018` 作主体，全部零件作为直接装饰物。主体另计。让摆放基点落在原点，通常选底面中心。按[静态元件导出与回读](scripts/offline_gia/使用说明.md#static-prefab)核对类型、双向引用和件数。
+- **超过 999 件**，自动保留全部零件为独立静态实体。用户要求必须合成一个元件时用 `--backend prefab` 严格检查，超限先优化件数。禁止截断或把多个宿主称作一个元件。
+- **多物件场景、街区、地形、关卡**即使只有几件也按场景处理，默认独立静态实体。尊重明确指定的格式、动态玩法和已有层级。不要仅凭件数合并场景。
+
 ## 素材与预算
 
 - 现代城市默认用原生 3D 基础图元。其他风格有库时先查千星素材库，含[动态单位类别中的可用固定模型](references/routes-and-capabilities.md#use-prefabs-from-dynamic-unit-categories)。非道路部位形状或用途不符时可按约束补图元。默认用库的任务缺库时，按上方选库流程询问，用户同意后才可改用纯图元。服从指定素材。
@@ -98,7 +106,7 @@ description: >-
 
 **新建或修改三维成品必须通过以下交稿检查。** 游戏内导入、实际操控、碰撞手感、运行效果与性能由玩家自行审核，不代测、不等玩家确认、不计入交稿条件。仍须在本地检查碰撞设置、通路、净空与玩家视角。纯咨询、只读审查、草稿和单独导出仍按上方任务范围执行。
 
-1. **核对最终版本。** 在工作目录制作并保留源文件。核对委托的题材、范围、素材、件数、模式及专项要求。重新打开可编辑的 `.blend`，核对依赖、显示网格、外观、变换和源清单的一致性。新固定布景默认无插件独立静态导出，默认 `unlimited`。层级或保留 ID 时按[离线 GIA 指南](scripts/offline_gia/使用说明.md)选分组或匹配基线。核对 T1 源数据、T2 写入、T3 用实际 `.gia` 回读比对最终 `.request`。
+1. **核对最终版本。** 在工作目录制作并保留源文件。核对委托的题材、范围、素材、件数、模式及专项要求。重新打开可编辑的 `.blend`，核对依赖、显示网格、外观、变换和源清单的一致性。新建固定内容默认无插件、`unlimited`，按上方单体与场景规则选后端。层级或保留 ID 时按[离线 GIA 指南](scripts/offline_gia/使用说明.md)选分组或匹配基线。核对 T1 源数据、T2 写入、T3 用实际 `.gia` 回读比对最终 `.request`。
 2. **几何和构图。** 按[检查与渲染命令](references/geometry-and-visual-qa.md)完整运行 `integrity,grounding,coplanar,clipping,composition`。室内、玩法、单件分别显式传 `--scene-scale interior`、`gameplay`、`prop`。核对覆盖、截断、代理与所有候选。含拼装楼的多建筑场景须传 `--expected-assemblies N`（N 为计划拼装楼栋数）并逐栋对账，漏检、未复核的重复组或无依据的成片复制均须解决。最终审计加 `--require-complete`。查看 acceptance.blockers 与 review，核清碰撞、承托、未分类和跳过的物件。无插件工程要核实 roundtrip.preview。旧版无显示指纹时保留原件，在工作副本上按原清单重建并对照，不能用旧快照替代可见网格验证。只给有意悬浮的对象用 `--expected-float`。
 3. **实看成品。** 用 `render_preview.py --require-vista 名称` 确认关键机位，逐批实看全景、玩家视角、背侧、近景及专项机位。用 [compare_vistas.py 做定机位对照](references/art-comparisons.md)，或[定位遮挡物](references/visibility.md)。地标复刻与按图任务须将成品与原始参考同视角复核，不能只比较白模和成品。检查截图、工程、GIA 与网页来自同一版场景。
 4. **单文件 WebGL。** 用 `scripts/export_webgl_preview.py` 默认参数生成内嵌模型和运行库的 `preview.html`，不按模型大小自动拆分。将 HTML 单独放到空目录，实际在离线浏览器用 `file://` 打开，验证自动显示模型、取景、旋转、缩放和机位切换。多层或山地场景须提供经实看且位于可走面上的 spawn 或 --eye-vista 机位。无需另选文件、联网或启动服务器。加载失败或材质、构图明显失真时修复并重测。

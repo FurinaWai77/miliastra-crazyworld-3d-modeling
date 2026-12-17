@@ -18,7 +18,7 @@
 | 半翼 | 在局部坐标建立一组短三角翼、后斜撑和尾翼，把连接涵道的端点作为装配基准。 | 从上方看翼根接入机身、翼尖止于外壳；从后方看尾翼抬升。 |
 | 涵道与叶轮 | 短盒沿圆周围出通孔，内层单独安排叶片、轮毂和轴承支架。 | 从正上方检查开口；隐藏叶轮可单查外壳与翼尖。缩小看，环口仍要读得出来。 |
 
-完整构建含 **192 个独立实体**：中央组 26 个，两侧各 83 个。实际使用长方体 `10009001` × 162、球体 `10009002` × 15、圆柱 `10009008` × 9、三棱柱 `10009004` × 6。涵道的分段占了主要预算。若作品常以远景出现，优先对比减段后的外轮廓和环口，再决定保留多少段。
+完整构建含 **192 个零件**：中央组 26 个，两侧各 83 个。实际使用长方体 `10009001` × 162、球体 `10009002` × 15、圆柱 `10009008` × 9、三棱柱 `10009004` × 6。涵道的分段占了主要预算。若作品常以远景出现，优先对比减段后的外轮廓和环口，再决定保留多少段。
 
 [构建源码](../examples/skyfin/build.py)中的 `make_half()` 返回完整的半翼总成。机头沿世界 −Y，左右以 X = 0 为镜面。复用时让两次放置共用基准点：
 
@@ -28,7 +28,7 @@ builder.place_assembly("wings", "R.", half, 0, 0)
 builder.place_assembly("wings", "L.", half, 0, 0, mirror_x=True)
 ```
 
-`mirror_x` 镜像位置并调整朝向，输出仍是独立实体。替换成自带单侧舱门、刻字或不对称截面的预制件时，另查左右可见面。活动机构需要在相应后端设置挂点和运动，本例的叶轮保持静态。
+`mirror_x` 镜像位置并调整朝向，导出时作为同一个静态元件的装饰物。替换成自带单侧舱门、刻字或不对称截面的预制件时，另查左右可见面。活动机构需要在相应后端设置挂点和运动，本例的叶轮保持静态。
 
 ### 固定机位检查一次真实修改
 
@@ -44,10 +44,10 @@ builder.place_assembly("wings", "L.", half, 0, 0, mirror_x=True)
 
 ```powershell
 & $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python examples/skyfin/build.py -- --out work/skyfin --renders work/skyfin-renders
-python -B scripts/export_gia.py --verify work/skyfin/model.gia --compare work/skyfin/model.request
+python -B scripts/export_gia.py --backend prefab --verify work/skyfin/model.gia --compare work/skyfin/model.request
 & $blender --factory-startup --background --disable-autoexec work/skyfin/model.blend --python-exit-code 1 --python examples/skyfin/check_clearance.py
 ```
 
-构建会写出可编辑的 `model.blend`、静态 `model.gia`、`model.request` 和可离线打开的 `preview.html`。示例渲染使用构建器内置的基本体展示网格。GIA 回读核对实体、变换与外观字段；游戏内材质、角色碰撞和实际镜头由玩家自行审核。
+构建会写出可编辑的 `model.blend`、静态元件 `model.gia`（空模型主体和 192 个装饰物）、`model.request` 和可离线打开的 `preview.html`。示例渲染使用构建器内置的基本体展示网格。GIA 回读核对实体、变换与外观字段；游戏内材质、角色碰撞和实际镜头由玩家自行审核。
 
 维护本页配图时，可在带 Pillow 的 Python 环境运行 `python examples/skyfin/plates.py work/skyfin-renders assets/skyfin`，从上述视图重新生成爆炸图和同机位对照图。

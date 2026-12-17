@@ -102,11 +102,11 @@ if ($check.blender.status -eq 'verified' -and $check.prefab_catalog.status -eq '
 
 ### 验证纯 Python 交付
 
-下列示例从随附 JSON 导出。先创建可写工作目录。命令中不需要指定任何素材路径。
+长凳示例用 `asset_kind: prop` 标记单体，自动导出 1 个静态元件和 3 个装饰物。多物件场景用 `scene`。先创建可写工作目录。命令中不需要指定任何素材路径。
 
 ```sh
 python -B scripts/export_gia.py --components examples/no-install/bench.json --out work/bench.gia
-python -B scripts/export_gia.py --verify work/bench.gia --compare examples/no-install/bench.json
+python -B scripts/export_gia.py --backend prefab --verify work/bench.gia --compare examples/no-install/bench.json
 ```
 
 ## Check only the required capabilities
@@ -167,6 +167,7 @@ build_and_save(
     blend_path="model.blend",
     request_path="model.request",
     gia_path="model.gia",
+    asset_kind="prop",
     native_preview=False,
 )
 ```
@@ -180,7 +181,7 @@ $blender = (python -B "$skill/scripts/doctor.py" --skip-blender-probe --json | C
 python -B "$skill/scripts/export_gia.py" --verify model.gia --compare model.request
 ```
 
-Open `model.blend` to inspect the block. The readback compares `model.gia` against `model.request`. For a prefab build, remove `native_preview=False` and [pass your measured bounds](./prefab-cheatsheet.md#measure-prefab-bounds-and-silhouettes) to the builder.
+Open `model.blend` to inspect the block. The readback compares `model.gia` against `model.request`. For native library meshes, remove `native_preview=False` and [pass your measured bounds](./prefab-cheatsheet.md#measure-prefab-bounds-and-silhouettes) to the builder.
 
 ## Project layout
 

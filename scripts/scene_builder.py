@@ -887,7 +887,8 @@ def build_and_save(
     request_path: str | Path,
     gia_path: str | Path | None = None,
     pack_decorations: bool | None = None,
-    gia_backend: str = "static",
+    gia_backend: str = "auto",
+    asset_kind: str = "scene",
     budget: int = 0,
     export_mode: str = "unlimited",
     host_dir: str | None = None,
@@ -899,6 +900,8 @@ def build_and_save(
 ) -> dict[str, Any]:
     """Build `.blend` + `.request` (+ optional `.gia`).
 
+    Set asset_kind="prop", "building" or "single" for a reusable object. Up to 999 parts
+    become one static empty-model prefab. Unmarked scenes retain independent entities.
     Defaults to `use_plugin=False` (Blender + embedded snapshot + `.gia`, no miliastra_ugc).
     XingGou previews use Blender's glTF importer. Native previews use local assets when available;
     missing previews fall back to bounding boxes. `native_preview=False` disables them.
@@ -909,6 +912,9 @@ def build_and_save(
     """
     import bpy
 
+    from export_gia import ASSET_KINDS
+    if asset_kind not in ASSET_KINDS:
+        raise ValueError(f"Invalid asset_kind {asset_kind!r}")
     total = len(builder.entities)
     if budget > 0 and total > budget:
         raise ValueError(f"Entity count {total} exceeds budget {budget}")
@@ -1048,6 +1054,8 @@ def build_and_save(
             "export_mode": used_mode,
             "entities": request_entities,
         }
+        if asset_kind != "scene":
+            parsed["asset_kind"] = asset_kind
         # Blender text blocks become very slow with multi-megabyte single lines.
         header = json.dumps({k: v for k, v in parsed.items() if k != "entities"}, ensure_ascii=False, separators=(",", ":"))
         rows = (json.dumps(ent, ensure_ascii=False, separators=(",", ":")) for ent in request_entities)
@@ -1160,8 +1168,12 @@ def build_and_save(
             payload = build_gia_export_payload(base_after, rows, export_mode=used_mode)
 
         req_p.parent.mkdir(parents=True, exist_ok=True)
-        req_p.write_bytes(payload)
         parsed = json.loads(payload)
+        if asset_kind != "scene":
+            parsed["asset_kind"] = asset_kind
+            parsed.setdefault("name", builder.scene_name)
+            payload = json.dumps(parsed, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        req_p.write_bytes(payload)
     colored_out = sum(1 for e in parsed.get("entities", []) if (e.get("appearance") or {}).get("custom_color_enabled"))
 
     # Appearance readback: what the request carries must equal what the builder asked for.
@@ -1228,7 +1240,7 @@ def build_and_save(
         "export_mode": used_mode,
         "export_mode_requested": export_mode,
         "export_mode_fallback": mode_fallback,
-        "warnings": builder.warnings,
+        "warnings": list(builder.warnings),
         "blend_path": str(blend_p),
         "request_path": str(req_p),
         "vista_count": len(builder.vistas),
@@ -1241,6 +1253,9 @@ def build_and_save(
         v = gia_res["verification"]
         summary["gia_path"] = gia_res["output_path"]
         summary["gia_backend"] = gia_res["backend"]
+        summary["gia_prefab_count"] = v.get("prefab_count", 0)
+        summary["gia_decoration_count"] = v["decoration_count"]
+        summary["warnings"].extend(gia_res["warnings"])
         summary["gia_bytes"] = v["container"]["file_size"]
         summary["gia_sha256"] = v["container"]["sha256"]
         summary["gia_verified"] = bool(v["passed"])

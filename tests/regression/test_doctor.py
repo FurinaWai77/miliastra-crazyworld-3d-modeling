@@ -147,7 +147,10 @@ print('MINIMA=' + str(sorted(tuple(round(c, 3) for c in bounds_of(v)[0]) for v i
             verification = data["verification"]
             self.assertTrue(verification["passed"])
             self.assertTrue(verification["compared_input"])
-            self.assertEqual(verification["entity_count"], 3)
+            self.assertEqual(verification["prefab_count"], 1)
+            self.assertEqual(verification["primary_count"], 1)
+            self.assertEqual(verification["decoration_count"], 3)
+            self.assertEqual(verification["entity_count"], 4)
 
     def test_python_executable_and_catalog_only(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -3,7 +3,7 @@
 
 Run inside Blender with --factory-startup --background --disable-autoexec.
 Greedily merges adjacent same-color voxels into `10009001` cuboids and exports
-independent static `.gia` entities (no hosts).
+a single static prefab through 999 parts, then independent static entities.
 """
 
 from __future__ import annotations
@@ -82,6 +82,7 @@ def arguments() -> argparse.Namespace:
     ap.add_argument("--budget", type=int, default=0, help="Maximum merged entities; 0 means no cap")
     ap.add_argument("--no-collision", action="store_true", help="Disable collision on exported cuboids")
     ap.add_argument("--no-climb", action="store_true", help="Disable climbing on exported cuboids")
+    ap.add_argument("--asset-kind", choices=("single", "scene"), default="single")
     ap.add_argument("--export-mode", choices=("classic", "unlimited"), default="unlimited")
     args = ap.parse_args(argv)
     if not math.isfinite(args.voxel_size) or args.voxel_size <= 0:
@@ -133,7 +134,7 @@ def main() -> None:
         blend_path=out / f"{args.name}.blend",
         request_path=out / f"{args.name}.request",
         gia_path=out / f"{args.name}.gia",
-        gia_backend="static",
+        asset_kind=args.asset_kind,
         export_mode=args.export_mode,
     )
     summary = {
@@ -142,7 +143,7 @@ def main() -> None:
         "merged_cuboids": len(boxes),
         "compression_ratio": round(len(grid) / max(len(boxes), 1), 2),
         "voxel_size_m": vs,
-        "gia_backend": "static",
+        "gia_backend": result["gia_backend"],
         "build": result,
     }
     (out / f"{args.name}.voxel.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")

@@ -95,7 +95,45 @@ def load_environment_assets(environments, env_source, reference, baseline_report
         raise ValueError('Environment count differs from source GIA')
     return assets
 
-def build(doc, output, *, env_source=None, reference=None, baseline_report=None,
+def _prefab_asset(parent):
+    """Reuse the patched empty model's shared properties, never its entity overrides."""
+    asset = w.parse_fields(parent)
+    meta = fields_of(asset, 1)
+    w.set_varint(meta, 3, 1)
+    w.set_bytes(asset, 1, w.rebuild_message(meta))
+    w.set_varint(asset, 5, 1)
+    entity = fields_of(fields_of(asset, 12), 1)
+    # Prefab 11.1 stores a model ID directly, then properties (6) and components (7).
+    body = [w.varint_field(1, w.first_varint(entity, 1)), w.varint_field(2, 10005018)]
+    for field in entity:
+        if field.number == 5:
+            if w.first_varint(w.parse_fields(field.value), 1) in (1, 13, 14, 38, 40, 111, 61, 62):
+                body.append(w.len_field(6, field.value))
+        elif field.number == 6:
+            body.append(w.len_field(7, field.value))
+    body.append(w.varint_field(10, 1))
+    asset = [f for f in asset if f.number != 12]
+    asset.append(w.len_field(11, w.rebuild_message([w.len_field(1, w.rebuild_message(body))])))
+    return w.rebuild_message(asset)
+
+
+def _prefab_decoration(encoded):
+    # The owner discriminant and the empty oneof differ for prefab and placed entity.
+    asset = w.parse_fields(encoded)
+    wrapper = fields_of(asset, 21)
+    body = fields_of(wrapper, 1)
+    child = [f for f in body if f.number in (1, 2)]
+    child.append(w.varint_field(3, 1))
+    # Prefab decorations inherit visibility. Hidden inputs are rejected before encoding.
+    child.extend(f for f in body if f.number == 4 or
+                 (f.number == 5 and w.first_varint(w.parse_fields(f.value), 1) != 8))
+    child.append(w.len_field(11, b""))
+    w.set_bytes(wrapper, 1, w.rebuild_message(child))
+    w.set_bytes(asset, 21, w.rebuild_message(wrapper))
+    return w.rebuild_message(asset)
+
+
+def build(doc, output, *, env_source=None, reference=None, baseline_report=None, prefab=False,
           overwrite=False, source_name=None, quiet=False):
     entities=doc.get('entities',[])
     by_id={e['entity_id']:e for e in entities}
@@ -107,6 +145,9 @@ def build(doc, output, *, env_source=None, reference=None, baseline_report=None,
         raise ValueError('Independent lights and terrains not supported')
     if any(e['prefab_id']!=10005018 for e in parents):
         raise ValueError('Only empty-model hosts supported in this prototype')
+    if prefab and (len(parents) != 1 or not children or doc.get('environments')
+                   or not parents[0].get('unit', {}).get('is_static', True)):
+        raise ValueError("A static prefab needs exactly one static empty host and 1..999 decorations")
     groups={p['entity_id']:[] for p in parents}
     for e in children:
         if e['gia_parent_id'] not in groups:
@@ -151,6 +192,8 @@ def build(doc, output, *, env_source=None, reference=None, baseline_report=None,
                 owner_id=parent_id,item=item,local_position=vector(child,'position'),
                 local_scale=vector(child,'scale'))
             encoded = edit_asset_fields(encoded, False, app, display_type=item['out_of_range_display_mode'])
+            if prefab:
+                encoded = _prefab_decoration(encoded)
             decorations.append(w.len_field(2, encoded))
             metas.append(meta);ids.append(did)
             mapping.append({'source_id':child['entity_id'],'gia_id':did,'parent':parent_id,'kind':'decoration'})
@@ -163,7 +206,8 @@ def build(doc, output, *, env_source=None, reference=None, baseline_report=None,
             wrapper_enable_out_of_range_run=False,
             wrapper_out_of_range_display_mode=int(host.get('display',{}).get('display_type',0)),
             scale=vector(host,'scale'),color=None)
-        assets.append(w.len_field(1,edit_asset_fields(parent,True,app,host=host)))
+        parent = edit_asset_fields(parent, True, app, host=host)
+        assets.append(w.len_field(1, _prefab_asset(parent) if prefab else parent))
         decs.extend(decorations)
         mapping.append({'source_id':host['entity_id'],'gia_id':parent_id,'kind':'host'})
     reserved={w.first_varint(fields_of(w.parse_fields(f.value),1),4) for f in env_assets}
