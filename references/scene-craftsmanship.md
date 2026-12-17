@@ -1,6 +1,6 @@
 # 3D Scene Craftsmanship & Structural Standards
 
-Apply these engineering and visual principles when constructing or refining 3D worlds, cities, interiors, or hero props for Miliastra Wonderland (`千星奇域`).
+Apply these engineering and visual principles when building or refining 3D worlds, cities, interiors or hero props for Miliastra Wonderland.
 
 ## 1. Human-Scale Reference Benchmarks
 
@@ -46,45 +46,45 @@ Within the layout itself, build **Macro → Meso → Micro**:
 
 ### Reference-driven layouts
 
-**大陆来源优先。** 在用户允许的范围内，按缺少的证据选站。用原神官方提瓦特地图（大陆版）定位岸线、道路、地标和建筑占地，用 B站实机漫游、航拍或多角度视频核对高差、转折和遮挡，用米游社的实景截图和建筑考据补立面细节，用 B站 BWIKI 的地理志和地标条目核对主视角。先用中文地名、建筑名和视角站内检索。某站不可用时先换适用的大陆来源。仅在大陆资料无法覆盖关键视角或版本时，针对缺口补查境外来源，并在 `work/reference_checklist.md` 记明补查原因。无需为凑图数遍搜各站。
+**Prefer mainland Chinese sources.** Within the user's allowed sources, choose sites based on the missing evidence. Use the official mainland China Teyvat map for shorelines, roads, landmarks and footprints. Check elevation, turns and occlusion in Bilibili walkthroughs, aerial footage and multi-angle videos. Consult Miyoushe screenshots and architectural studies for facades, and Bilibili BWIKI geography and landmark entries for key viewpoints. Start with Chinese place names, building names and view angles in site searches. Try another suitable mainland source if one fails. Consult international sources selectively when critical views or versions are still missing. Record the reason in `work/reference_checklist.md`. Stop when the evidence is sufficient.
 
-**节省代理流量。** 先看标题、缩略图和时间点，按需查看原图或关键帧，复用已核实的本地资料，避免整段视频、批量原图和重复下载。可控的第三方参考资料请求先直连，直连失败、不稳定或明显过慢时才用已配置的 Clash。保持全局代理设置和 OpenAI 官方端点路由不变，路由无法控制或核实时如实说明。
+**Limit data transfers.** Review titles, thumbnails and timestamps first. Open full-size images or key frames only where necessary. Reuse verified local material and avoid entire videos, bulk originals and duplicate downloads. For third-party reference requests with routing controls, try a direct connection first. Use an existing Clash configuration only if the direct connection fails, stalls or is clearly slow. Leave global proxy settings and routes to official OpenAI endpoints unchanged. Disclose any limits on controlling or checking routing.
 
 Shortlist by source, caption and angle before opening images. Inspect relevant visuals in [small local batches](geometry-and-visual-qa.md#low-traffic-review) and use targeted crops for uncertain details. Reuse an existing observation for the same image and question. A caption, image hash or generated sheet alone does not establish what was seen. Keep source URLs and feature notes in the checklist.
 
 For scenery or a photo spot, compare references that show the planned view, how the player reaches it, and how the foreground meets the ground. Use the [scenic composition guide](./scenic-composition.md) for choosing asset families and reviewing clutter after dressing.
 
-**For an original build that takes visual inspiration**, search the web before blockout, or stay within the user's specified sources. Inspect references for the missing design decisions. For complex scenes, 8–12 distinct images is a planning estimate. Stop when you can explain the relevant shapes, surfaces, scale and views. Look for views and details that answer a modeling question, such as street-level entrances, roof profiles, material close-ups, or a human-scale element. When the user asks only for the style of a game, study its palette, materials and architectural motifs to design an original layout. A request to build a specific existing location follows the matching workflow below.
+**For an original build that takes visual inspiration**, start with the available references. Search within the allowed sources only for details that affect the design. Stop when you can explain the relevant shapes, surfaces, scale and views. Look for views and details that answer a modeling question, such as street-level entrances, roof profiles, material close-ups, or a human-scale element. When the user asks only for the style of a game, study its palette, materials and architectural motifs to design an original layout. A request to build a specific existing location follows the matching workflow below.
 
 **For a requested match to a specific target**, complete the following steps for a user-authored design, a real-world subject or a specific depicted location, including a named game landmark. The target can be a supplied image, a named subject, or a visual shown in a linked source. Use the primary target to settle its visible features and framing.
 
-1. **Before blockout or edits, search and inspect.** Open and inspect the supplied target, or select and inspect a primary public view of the named target. Search online even when a primary image is attached unless the user limits sources to supplied material. Respect that limit throughout. For a complex subject, **15–25 distinct useful images** can help plan effort. Judge readiness by coverage of the requested views and features. Stop when the relevant decisions are supported. Omit irrelevant angles, e.g. the back of a flat painting. Start with other angles of the same subject and version. Broaden to source-language names, front, side, rear and overhead views, detail shots, dimensions, and human-scale references as needed. For a one-off design, search related construction and details by what is visible in the supplied view. Open the images or specific video frames at enough resolution to see the relevant features. Use search results and captions to locate visuals. Count only visuals you actually inspected, with reposts and duplicate crops counted once.
-2. **Record what each image supports.** In `work/reference_checklist.md`, record the target and version, search queries when used, source links or local files, angle or timestamp, and visible features or proportions learned from the inspected views. Distinguish same-subject evidence from analogous examples used to infer unseen details. If same-subject imagery is sparse, document the coverage, inspect related views separately where useful, and label inferred features. Use an accessible browser or image viewer when a dedicated image search tool or the first source is unavailable. If search or essential visual inspection is still blocked, record the incomplete step and mark the affected match as pending verification. Continue independent preparation, such as checking input files, measuring assets, or rendering the pre-edit model. Resume the affected matching work once the evidence is accessible or the user sets a narrower scope.
-3. **Compare before fitting.** For each consequential gap, record the decision, visible evidence and inferred part. For example, a frontal view can support a portal's width but leave the depth of its passage unknown. Set the target beside a blockout render, or beside a pre-edit render of the existing build. For 3D match camera position, framing, and perspective and render `vista_ref_match.png`. Use `b.add_vista("ref_match", ...)` when building with the scene builder or `render_preview.py --cameras` with a saved camera file for an existing scene. Pass `--require-vista ref_match` for both renders, then follow the [comparison example](art-comparisons.md). For 2D use the same crop, orientation, and scale. Compare silhouette, relative proportions, layout, major openings and negative space. Use a shared visible width, height, or known feature as a scale anchor. Check other views where they establish depth or details. Log discrepancies and correct the structure before detailed fitting or decoration. [Camera setup](./geometry-and-visual-qa.md#3-visual-verification-protocol)
+1. **Inspect the target before blockout or edits.** Open and inspect the supplied target, or select and inspect a primary public view of the named target. Use the supplied material alone when it covers the requested views and features, including a narrow edit supported by an existing view. Seek additional views only for unresolved decisions and within the user’s source limits. Omit irrelevant angles, e.g. the back of a flat painting. Start with other angles of the same subject and version. Broaden to source-language names, front, side, rear and overhead views, detail shots, dimensions, and human-scale references as needed. For a one-off design, search related construction and details by what is visible in the supplied view. Open the images or specific video frames at enough resolution to see the relevant features. Use search results and captions to locate visuals. Count only visuals you actually inspected, with reposts and duplicate crops counted once.
+2. **Record what each image supports.** In `work/reference_checklist.md`, record the target and version, search queries when used, source links or local files, angle or timestamp, and visible features or proportions learned from the inspected views. Distinguish same-subject evidence from analogous examples used to infer unseen details. If same-subject imagery is sparse, document the coverage, inspect related views separately where useful, and label inferred features. Use an accessible browser or image viewer when a dedicated image search tool or the first source is unavailable. If essential details still cannot be inspected, record the incomplete step and mark the affected match as pending verification. Continue independent preparation, such as checking input files, measuring assets, or rendering the pre-edit model. Resume the affected matching work once the evidence is accessible or the user sets a narrower scope.
+3. **Compare before fitting.** For each consequential gap, record the decision, visible evidence and inferred part. For example, a frontal view can support a portal's width but leave the depth of its passage unknown. Compare the supplied image to the blockout when building from a picture alone. With an existing model, compare the target to a pre-edit render. For 3D match camera position, framing, and perspective and render `vista_ref_match.png`. Use `b.add_vista("ref_match", ...)` when building with the scene builder or `render_preview.py --cameras` with a saved camera file for an existing scene. Pass `--require-vista ref_match` for both renders, then follow the [comparison example](art-comparisons.md). For 2D use the same crop, orientation, and scale. Compare silhouette, relative proportions, layout, major openings and negative space. Use a shared visible width, height, or known feature as a scale anchor. Check other views where they establish depth or details. Log discrepancies and correct the structure before detailed fitting or decoration. [Camera setup](./geometry-and-visual-qa.md#3-visual-verification-protocol)
 4. **Compare the finished result before handoff.** Rerender the same matched view and compare it side by side with the target and the supporting views relevant to the changed parts. Compare landmark spacing, outline, visible details, color and material boundaries. Save the first and final renders under separate output directories such as `work/renders/baseline/` and `work/renders/final/`. Record the comparison paths, differences, corrections, and recheck results in the checklist. Report consequential gaps that remain due to source coverage, view uncertainty, or native piece limits.
 
 When the target image shows a road, give it a dedicated comparison in both passes. Trace its visible centerline, bends, junctions, and endpoints. Compare width against nearby doors or buildings, and use supporting views to check slopes and level changes. Then match visible paving, curbs, walls, and planting along the route. Mark parts beyond the visible route as inferred where supporting views are unavailable.
 
 #### Landmark layout check
 
-**地标复刻的白模验收。** 按委托范围核对以下内容，证据与复查结果记入 `work/reference_checklist.md`。
+**Review the landmark blockout.** Check the following within the requested scope. Record evidence and results in `work/reference_checklist.md`.
 
-- **先定位。** 确认原型、版本和范围。街区或整城优先取得同版本地图或俯视图，统一朝向，用可辨认的桥头、路口等共同点校准比例。对照同向白模俯视图，逐区核对岸线、水道、山脊、主次道路、广场留白以及主要建筑的占地、朝向和间距。缺平面图时用多角度影像交叉定位，标记推断部分。
-- **再核高差和形体。** 用沿街、侧面或高处视角确认坡道、台阶、桥岸和各层落点。主要建筑逐栋对应参考，核对层数、屋顶轮廓、入口与相邻建筑的连接。单体任务聚焦外形、比例和与场地的衔接。
-- **纠偏后再细化。** 将原图与 `ref_match` 白模并排检查，辅以俯视或侧视核对深度。地形、道路走向、主要建筑位置或轮廓明显不符时，先改白模再复看。关键关系缺证据时先补查，仍无法核实则标记待核，不得擅自改成原创布局。件数紧时先减次要装饰，保留可识别的空间关系。成品沿用同一组原始参考复核。几何审计、件数和文件回读不能替代相似度验收。
+- **Align the plan.** Confirm the subject, version and scope. For a district or city, start with a map or overhead view from the same version. Match orientation and calibrate scale using common landmarks such as bridgeheads and junctions. Compare a matching overhead blockout by area. Check shorelines, waterways, ridges, main and secondary roads, open plazas, and the footprints, orientation and spacing of major buildings. If no plan exists, cross-check several viewpoints and flag inferred positions.
+- **Verify elevation and form.** Use street, side and elevated views to check ramps, steps, bridge approaches and landings on each level. Match each major building to the reference and check floor count, roof profile, entrance and connections to neighbors. For a single building, focus on its outline, proportions and connection to the site.
+- **Correct the blockout before detailing.** Compare the original and `ref_match` blockout side by side. Use overhead or side views to assess depth. Correct significant mismatches in terrain, road alignment, major building positions or silhouettes and inspect again. Seek missing evidence within the allowed sources. Mark unresolved relationships as pending and keep the requested layout. Reduce secondary decorations first if the budget is tight. Compare the finished build to the same originals. Assess visual similarity separately from geometry, counts and file readback.
 
-**可执行证据复核。** 三维地标白模或修改前的基线和成品分别跑以下命令。需要 Pillow，与 compare_vistas.py 共用渲染清单读取逻辑。缺少依赖时保留原图、记录和对应手查证据，注明待测。命令只读取本地文件。
+**Check the evidence locally.** Run the commands below for the 3D landmark blockout or pre-edit baseline, then for the final result. The checker uses Pillow and shares the render manifest reader with `compare_vistas.py`. If dependencies are missing, retain originals, records and corresponding manual evidence, and mark the automated check pending. These commands read local files only.
 
 ~~~powershell
 python -B scripts/check_landmark.py work/landmark.json --stage blockout
 python -B scripts/check_landmark.py work/landmark.json --stage final
 ~~~
 
-在 `work/reference_checklist.md` 中记来源、版本、图像裁切与对应视角、量点依据、覆盖区域、容差选择理由、偏差和处理。将下列清单保存在 `work/landmark.json`，路径相对清单。示意值均须换成实测。白模时可省略所有 final 项，复核成品时保留白模证据。先定主要地标、控制点及容差，不能为过检事后增大容差或删掉偏差大的点。
+Record sources, versions, crops and matching views, control-point choices, coverage, tolerance rationale, differences and fixes in `work/reference_checklist.md`. Save the manifest below as `work/landmark.json` with paths relative to that file. Replace sample values with measurements. The blockout check can omit all `final` fields. Preserve the blockout evidence when checking the final build. Choose landmarks, points and tolerances in advance. Never loosen tolerances or remove outliers to pass.
 
 ~~~json
 {
-  "target": "单体入口及版本",
+  "target": "Building entrance and reference version",
   "scope": "building",
   "pending": [],
   "blockout": "renders/baseline",
@@ -92,25 +92,25 @@ python -B scripts/check_landmark.py work/landmark.json --stage final
   "views": {
     "ref_match": {
       "role": "detail",
-      "source": "原始来源、角度或时间点",
+      "source": "Original source, view angle or timestamp",
       "image": "refs/front.png",
-      "sha256": "原始对照图的 SHA256 小写十六进制",
+      "sha256": "Lowercase hexadecimal SHA-256 of the reference image",
       "tolerance": 0.03,
-      "blockout": {"sha256": "白模图哈希", "review": "说明实际差异和修正结果"},
-      "final": {"sha256": "成品图哈希", "review": "说明复看结论和剩余推断"},
+      "blockout": {"sha256": "Blockout image hash", "review": "Observed differences and corrections"},
+      "final": {"sha256": "Final image hash", "review": "Review findings and remaining inferences"},
       "points": {
-        "左门柱脚": {"reference":[0.21,0.83], "blockout":[0.20,0.82], "final":[0.21,0.82]},
-        "右门柱脚": {"reference":[0.79,0.83], "blockout":[0.80,0.83], "final":[0.79,0.83]},
-        "屋脊顶": {"reference":[0.50,0.12], "blockout":[0.51,0.12], "final":[0.50,0.12]}
+        "Left doorpost base": {"reference":[0.21,0.83], "blockout":[0.20,0.82], "final":[0.21,0.82]},
+        "Right doorpost base": {"reference":[0.79,0.83], "blockout":[0.80,0.83], "final":[0.79,0.83]},
+        "Ridge peak": {"reference":[0.50,0.12], "blockout":[0.51,0.12], "final":[0.50,0.12]}
       }
     }
   }
 }
 ~~~
 
-- 街区、整城及多层场地用 `scope=site`。保留 `ref_match` 主视角，另加具名机位确保包含相互独立的 `role=plan` 平面或高处布局证据以及 `role=height` 侧面或沿街高差证据。主视角可兼任其一，`detail` 用于局部。多区增补对应机位。按机位名分别用 --require-vista 渲染到两套目录。仅一张照片无法确定绝对高程，无法证实的关键关系列入 pending，未获支持的次要细节单列为推断。
-- 原图沿用未改内容的对应视角，需裁切时保留原件和裁切记录。图像长宽比与渲染一致。每个机位至少选三个相互分散、不共线的对应点，如桥头、路口、楼角。坐标从左上角起，向右和向下，按各自图宽、高归一化。误差为两个归一化坐标间的欧氏距离。tolerance 是该视角按图像精度和用途约定的上限。实看后用 Get-FileHash -Algorithm SHA256 取小写哈希，写明本次所见。两版机位、焦距与剖切状态须保持一致。
-- 退出码 0 表示已声明证据齐全且偏差在限内。1 表示量点超限或 pending 中有未决事项，2 表示清单、图片、哈希或机位错误。非零时先修正并重跑。工具不识别图中对象，不能代替对原始参考、控制点真实性、未覆盖街区和视线遮挡的人工核对。
+- For districts, cities and multilevel sites use `scope=site`. Keep the main `ref_match` view. Add named cameras for independent `role=plan` evidence from a plan or elevated view and `role=height` evidence from the side or street. The main view can serve one of these roles. Use `detail` for local features. Add views for each additional area. Render named views with `--require-vista` into separate baseline and final directories. A single photo cannot establish absolute elevation. Put unresolved critical relationships in `pending` and record inferred minor details separately.
+- Use unaltered source views. If cropping is necessary, retain the original and a crop record. Match the render aspect ratio. Choose at least three well-spaced, non-collinear corresponding points per view, such as a bridgehead, junction and building corner. Measure rightward and downward from the upper left and normalize by each image’s width and height. Error is the Euclidean distance between normalized coordinates. Set `tolerance` for each view based on image precision and purpose. After inspection, use `(Get-FileHash -Algorithm SHA256 FILE).Hash.ToLowerInvariant()` to obtain a lowercase hash and record the observations. Keep camera poses, focal length and cutaway state identical in both passes.
+- Exit code 0 means the declared evidence is complete and within tolerance. Code 1 indicates excessive point errors or unresolved `pending` items. Code 2 indicates manifest, image, hash or camera errors. Fix any nonzero result and rerun. The tool cannot identify objects in images. Review the originals, point correspondence, uncovered districts and occlusion by eye.
 
 ## 3. Preventing Visual Artifacts
 
@@ -141,7 +141,7 @@ Avoid the recurring failure modes observed in automated multi-scene builds:
 - **Plan a readable hierarchy.** When there is a landmark, use silhouette, location, negative space or local contrast to distinguish it. A low shrine can stand out against a quiet hill. Preserve deliberate low contrast, ordered repetition or multiple color groups when the brief calls for them. Test [shape](shape-language.md) and [light](lighting-and-atmosphere.md) separately.
 - **Review heavy use of basic primitives against the intended style.** Modern-city scenes default to 3D basic primitives. Use the [primitive assembly guide](./primitive-building-and-dressing.md) to inspect facade depth, skyline variation, and street-level dressing. For other architectural or landscape scenes where primitives are incidental and `primitive_ratio` exceeds `60%`, check whether catalog assets improve the intended appearance or fit.
 - **No stepped-cube gables, mansards, or arches**: Clip gable/side walls strictly below the exact roof slope plane (`z <= roof_z(y) - margin`), and keep bridge stair treads strictly above the arch intrados.
-- **Region-authentic roof curvature & under-eave envelope**: Never approximate Chinese roofs with convex helmet/loaf domes—use verified curved tile prefabs (`20002144` + `20002143`). Note that `20002144`'s main stepped tile slope bows **above** the straight ridge-to-eave chord by `~0.12–0.25` rise while only the final ~10% eave tip curves upward (`飞檐翘角`). Measure curved roofs and gables with `scripts/prefab_shape.py` and keep under-eave gables/bargeboards strictly below `roof_envelope` `h_low(t)`.
+- **Regional roof curvature and clearance.** For curved Chinese roofs, use measured tile prefabs such as `20002144` and `20002143`. On `20002144` the main slope bows **above** the straight ridge-to-eave chord by about 0.12–0.25 of the rise. Only the final 10% of the eave turns up. A rounded dome misses this profile. Measure curved roofs and gables with `scripts/prefab_shape.py`. Keep gables and bargeboards strictly below the lower roof envelope `h_low(t)` in `roof_envelope`.
 - **Two-point anchorage on every beam, lintel, brace, and rail**: Never leave horizontal rails, lintels, or underside struts terminating in mid-air; snap both endpoints inside supporting posts/walls.
 - **No disc-pasted water, bare-stone planting, or placeholder bar "calligraphy"**: Never stack flat cyan discs on grass for streams/ponds, never plant bamboo/trees on bare stone slabs without planters, never simulate signboard calligraphy with blank yellow rectangles, and always seat standalone statues/Paifang on a dressed plaza/courtyard base.
 - **Lighting & voxel QA hygiene**: Use `render_preview.py --lighting night|dusk` for night-market/lantern scenes and `--lighting overcast` for small-voxel pixel-art builds (prevents harsh 45° diagonal shadows from mimicking triangulated creases).

@@ -1,194 +1,194 @@
-# 千星奇域限物件搭建与细节提示词
+# Miliastra Wonderland prompts for building and detailing within an object budget
 
-把 **通用提示、一个场景类型、需要的现代风格和精修要求** 组合起来。有硬上限时，填实际数字 N，并说明它限整场总数、修改区总数还是净新增数。按默认场景规模建模时直接写出范围和观看方式。附上固定机位和参考图，便于判断哪些细节看得见。
+Combine **the general prompt, one scene type, any relevant modern style, and the refinement prompts you need**. For a hard limit, supply the actual number N and specify whether it caps the entire scene, the area being edited, or the net increase in objects. For a scene of the default size, state its extent and how it will be viewed. Include fixed camera views and reference images to help determine which details will be visible.
 
-## 通用提示词
+## General prompt
 
-> 为千星奇域【搭建或只修改指定范围】。主要从【玩家路线、固定拍照点或斜俯视】看。物件上限为【如有，填写 N 和统计范围】。局部修改先核对目前已用数量、可改区域及需要保留的设施。
+> In Miliastra Wonderland, [build the scene or edit only the specified area]. The main view is [along the player’s route, from a fixed photo spot, or from an oblique overhead angle]. The object limit is [N and what it covers, if applicable]. For local edits, first check the current count, the area open to changes, and the features to preserve.
 >
-> 先按区域分配物件，把每个模块的实际部件数乘以使用次数。优先保证通行、地形接合与主体轮廓，再细化指定机位能看到的入口、转角、近景和停留点。先搭大形、墙面与开口，后补窗台、边框、雨棚或接缝。用进退、高宽、开洞和轮廓区分相邻建筑，保留窗格、路缘、柱距和栏杆的构造节奏。
+> Allocate objects by area first. Multiply each module’s actual part count by the number of times it appears. Prioritize passage, terrain connections, and the main silhouette. Then refine entrances, corners, foreground elements, and stopping points visible from the specified cameras. Build the large forms, walls, and openings before adding sills, frames, canopies, and joints. Distinguish adjacent buildings through projections and setbacks, height and width, openings, and silhouette. Keep a consistent construction rhythm in window grids, curbs, column spacing, and railings.
 >
-> 装饰按地形或用途归组，给每组明确的落点与支撑。每个关键机位写清主景、地面或立面怎样衔接，以及应留出的通路和空处。有活动组时写明用途。近景保留真实厚度与接地细节，中景保留有用的重复节奏，远景保留大形和色块。连续且同方向、同材质的部件可合并，合并后复查接缝、开口、支撑与通行。
+> Group decorations by terrain or use, giving each group a clear location and support. For every key view, describe the focal point, how the ground or facade connects to its surroundings, and which paths and open spaces to keep clear. State the purpose of each group that suggests an activity. Preserve real thickness and ground contact in the foreground, useful repetition in the middle distance, and large shapes and color blocks in the background. Merge contiguous parts when they share an orientation and material. Recheck seams, openings, supports, and passage after merging.
 >
-> 白模或修改前画面与成品从同一玩家机位核对。最后一轮用余额修最显眼的空白、突兀的重复、断开的边线、显眼接缝或挡景。在工作目录记录各区域实际物件数和导出核对结果。只看截图给建议时，列出可见问题、建议改动和估算。
+> Compare the blockout or pre-edit view with the finished scene from the same player camera. In the last pass, spend the remaining budget on the most visible gaps, distracting repetition, broken edges, conspicuous seams, or blocked views. Record actual object counts by area and export verification results in the working directory. For advice based on screenshots alone, list visible issues, recommended changes, and estimates.
 >
-> 还原特定对象时，已有附图也在白模或修改前联网补搜，明确限定本地资料时按指定范围执行。实际打开图像，记录各视角能确认的结构、比例和疑点。分别把白模或修改前画面、交付成品与目标图并排对照，保存前后结果。详见[参考图工作流](scene-craftsmanship.md#reference-driven-layouts)。
+> When matching a specific subject, review the existing material first. Search sources the user permits only when key views or details are missing. Open the images and record the structures and proportions each view confirms, along with uncertainties. Compare the blockout or pre-edit view and the finished deliverable separately against the target image, side by side. Save both comparisons. See the [reference image workflow](scene-craftsmanship.md#reference-driven-layouts).
 
-[装饰验收](./decoration-review.md) · [参考图搜索与比对](./scene-craftsmanship.md#reference-driven-layouts)
+[Decoration review](./decoration-review.md) · [Finding and comparing reference images](./scene-craftsmanship.md#reference-driven-layouts)
 
-完整新场景可从 **500 个物件** 起估，按画面需要调整，保留有意留白。指定硬上限或更小范围时，按项目要求执行。现代城市风默认用原生 **3D 基础图形**搭建筑、道路与设施，个别饰件可以按成品效果选用合适的千星素材。
+For a complete new scene, start with an estimate of **500 objects**, adjust to what the views require, and preserve intentional open space. Follow the project requirements for a hard cap or smaller scope. In modern cities, build structures, roads, and amenities with native **3D primitives** by default. For individual decorative details, choose suitable Miliastra Wonderland assets based on the intended appearance.
 
-### 240 件街角如何分
+### Allocating 240 objects to a street corner
 
-这是排预算的例子，数字可随地图重分。机动额度由最后一次同机位检查决定用在哪里。
+This sample allocation can change to suit the map. Use the last comparison from the same camera to decide where to spend the reserve.
 
-| 区域 | 示例分配 | 细节优先顺序 |
+| Area | Sample allocation | Detail priorities |
 |---|---:|---|
-| 地基、路面与路缘 | 40 | 主通路、拐角路缘和入口台阶，连续直段合并 |
-| 主楼和主入口 | 72 | 主楼轮廓、门洞、凹窗、雨棚、立面转角 |
-| 次要楼和色块 | 52 | 不同层数或进深，标准层复用，远处保留窗带 |
-| 三处道具组 | 40 | 店口、候车、休息处，保留各自通行与停留空间 |
-| 远景 | 16 | 几个清楚的高矮剪影，以及屋顶和明暗关系 |
-| 机动额度 | 20 | 优先修遮挡、接缝、比例或近处单调面 |
-| 合计上限 | **240** | 按项目口径核对 .request 文件和实际导出的 GIA |
+| Foundations, paving, and curbs | 40 | Main route, corner curbs, and entrance steps. Merge continuous straight runs. |
+| Main building and entrance | 72 | Silhouette, doorway, recessed windows, canopy, and facade corners |
+| Secondary buildings and color blocks | 52 | Vary floor counts or depths, reuse typical floors, and retain distant window bands. |
+| Three prop groups | 40 | Shop entrance, transit stop, and rest area, each with space to pass and pause |
+| Background | 16 | A few distinct silhouettes of varying heights, roof shapes, and light and dark values |
+| Reserve | 20 | Prioritize occlusion, seams, proportions, and plain surfaces seen up close. |
+| Total cap | **240** | Check the .request file and actual GIA export using the project’s counting rules. |
 
-在 Blender 中，`build_and_save(..., budget=N)` 约束整场源实体总数，`audit_scene.py --budget N` 检查整份请求，可能还计入环境、灯光和地形条目。局部上限按选定范围统计，净新增上限与修改前基线对照。成组导出时核对 GIA 的实际计数，并按项目口径验算。[预算与导出模式](./routes-and-capabilities.md#budget-and-export-mode)
+In Blender, `build_and_save(..., budget=N)` limits source entities across the entire scene. With the `integrity` check enabled, `audit_scene.py --request FILE --budget N` includes environment, light, and terrain entries by default. Add `--budget-scope entities` to limit only source entities. For local caps, count the selected area. For a cap on net additions, compare against the pre-edit baseline. For grouped exports, check actual GIA counts and verify them using the project’s counting rules. See [budget and export mode](./routes-and-capabilities.md#budget-and-export-mode).
 
-## 现代建筑用途模板
+## Modern architecture prompts by use
 
-### 1. 现代商业街角
+### 1. Modern commercial street corner
 
-> 用低层店面、退台办公楼和转角门厅做三个可区分的主形。街墙采用共同楼层基准，首层用凹门、薄雨棚、玻璃带与不同门头区分用途。店口、候车和休息处各归一组低位小件。先从街口检查相邻楼能否从轮廓上区分，再装背街与远处支路。
+> Create three distinct forms with low storefronts, a stepped office building, and a corner lobby. Align floor levels along the street wall. Distinguish ground-floor uses with recessed doors, thin canopies, glass bands, and varied shopfront signs. Group small, low props separately at the shop entrance, transit stop, and rest area. Check that neighboring silhouettes are distinct from the street entrance before dressing back streets and distant side roads.
 
-### 2. CBD 办公塔楼
+### 2. CBD office towers
 
-> 做窄高塔、宽裙楼及有退台的次塔，让天际线有高低和间隔。近处重点做入口柱列、门厅进深和垂直幕墙分缝。远景每层用连续色带交代，保留有辨识度的冠部和轮廓。设置一个从街口仰望的机位检查主楼与次楼。
+> Build a tall, narrow tower, a broad podium, and a secondary tower with setbacks. Vary skyline heights and gaps. Up close, focus on the entrance colonnade, lobby depth, and vertical curtain wall joints. Use continuous color bands for distant floors and preserve distinct crowns and silhouettes. Set a camera at the street entrance looking up to check both towers.
 
-### 3. 公寓与住宅小区
+### 3. Apartments and residential complexes
 
-> 保持楼层和阳台模数，让塔楼、板楼和低层配套在占地形状、端面和高度上不同。重复阳台可以沿同栋的标准层延续，在楼栋入口、立面转角和顶层变化。近景给单元门、坡道、低墙、晾晒或花池留主要预算，保留连续走道。
+> Keep consistent floor and balcony modules. Distinguish towers, slab blocks, and low service buildings by footprint, end elevation, and height. Repeat balconies on typical floors of the same building, with variations at entrances, facade corners, and the top floor. Give most of the foreground budget to building entrances, ramps, low walls, laundry areas, or planters. Keep walkways continuous.
 
-### 4. 独栋住宅和联排住宅
+### 4. Detached houses and townhouses
 
-> 共用门窗框与墙面材料，变化门廊位置、首层进深、L 形围墙和二层退让。前院用矮墙、花坛或车道入口交代真实用途。用侧面检查几栋屋子有没有重复同一个外轮廓，远处保留屋顶高差与地块边界。
+> Share door and window frames and wall materials. Vary porch position, ground-floor depth, L-shaped boundary walls, and upper-floor setbacks. Show how front yards are used with low walls, flower beds, or driveway entrances. Check side views for repeated outlines across houses. Preserve roof height differences and lot boundaries in the distance.
 
-### 5. 大型商场与综合体
+### 5. Malls and mixed-use complexes
 
-> 做清楚裙楼、入口广场、中庭开口和塔楼落位。首层沿通行方向有橱窗、透明入口与实体墙段的节奏。近处补门头、柱脚、扶梯或连廊，广告集中在入口与转向点。优先完成从广场到目的地这一路的可见表面。
+> Make the podium, entrance plaza, atrium opening, and tower positions clear. Alternate display windows, transparent entrances, and solid wall sections along the ground-floor route. Add signs above doors, column bases, escalators, or connecting walkways up close. Concentrate advertising at entrances and turns. Finish the surfaces visible from the plaza to the destination first.
 
-### 6. 地铁口、车站和换乘广场
+### 6. Subway entrances, stations, and transfer plazas
 
-> 用罩棚、站房、立柱与站台形成清楚的到达顺序。将入口雨棚、台阶侧墙、站牌和等候座椅在一处完整做实。标准棚跨和路缘可以重复，端头、坡道和换乘转角单独处理。从接近、站台和出口回望三处核对视野。
+> Use shelters, station buildings, columns, and platforms to make the arrival sequence clear. Fully detail one area with an entrance canopy, stair sidewalls, a stop signboard, and waiting seats. Repeat standard canopy bays and curbs. Handle ends, ramps, and turns between connections individually. Check views on approach, from the platform, and looking back from the exit.
 
-### 7. 高架、互通与停车楼
+### 7. Elevated roads, interchanges, and parking garages
 
-> 先画车辆、行人和上下层接法，把匝道、桥头、横梁和支柱对齐。长直段复用路缘与柱跨，在汇合和转向处细化护栏、标线或灯。停车楼留连续开口读出层间关系。预算优先用于玩家靠近时能看见的桥底、立柱接地和坡道缝。
+> Sketch vehicle and pedestrian routes and connections between levels first. Align ramps, bridge approaches, crossbeams, and piers. Reuse curbs and pier spans along straight runs. Refine guardrails, markings, or lights at merges and turns. Leave continuous openings in garages to show how levels relate. Prioritize bridge undersides, column bases at ground level, and ramp seams visible to approaching players.
 
-### 8. 仓库、厂房与物流园
+### 8. Warehouses, factories, and logistics parks
 
-> 用狭长厂房、较矮附楼、卸货台三个主形分区。保留成排柱、屋架与卷闸门的节奏，变化拐角、端墙和高宽。工作道具集中在卸货、维护与入口，近处保留支撑、车道边和门轨，远处合并重复墙带。
+> Divide the site using three main forms, a long narrow factory, a lower annex, and a loading dock. Keep the rhythm of column rows, roof trusses, and rolling doors. Vary corners, end walls, heights, and widths. Cluster work props at loading, maintenance, and entrance areas. Retain nearby supports, lane edges, and door tracks. Merge repeated wall bands in the distance.
 
-### 9. 工业旧址改造
+### 9. Reused industrial sites
 
-> 保留旧厂房的柱距、开洞与桁架，让新的楼梯、步道或展厅体量能被认出来。把新旧接缝作为近看细节，用一处残墙、钢柱或设备说明历史用途。植被集中在裂缝或旧轨边，保留连续的遗址轮廓和可走通的路线。
+> Retain the old factory’s column spacing, openings, and trusses. Give new stairs, walkways, or galleries distinct forms. Detail the junctions between old and new at close range. Use a surviving wall, steel column, or piece of equipment to suggest the former use. Concentrate plants in cracks or beside old tracks. Preserve a continuous outline of the site and a walkable route through it.
 
-### 10. 美术馆、博物馆与展览馆
+### 10. Art galleries, museums, and exhibition halls
 
-> 用开阔前庭、带凹口的入口和几个高低不同的展馆体量组织来访路线。优先做大厅进深、顶光边缘、门框、展台和座椅的真实厚度。展品周围留下明确的停留面，远展厅以通道和过渡开口交代位置。
+> Guide visitors through an open forecourt and recessed entrance toward several exhibition volumes of different heights. Prioritize lobby depth and realistic thickness at skylight edges, door frames, display stands, and seats. Leave clear standing space around exhibits. Indicate distant halls with passages and openings between spaces.
 
-### 11. 图书馆、社区中心与市民广场
+### 11. Libraries, community centers, and civic plazas
 
-> 让大厅或门廊承担广场的方向。体量由公开活动、安静阅读和服务三种用途区分。玻璃与实体墙按房间用途连续分段。广场布置一两种可重复座位与树池，以铺地变化指出入口和停留，保持中心可走可看。
+> Orient the plaza toward the lobby or portico. Distinguish spaces for public activity, quiet reading, and services through their massing. Arrange continuous glass and solid wall sections according to room use. Use one or two repeatable designs for seats and tree pits in the plaza. Vary paving to mark entrances and stopping points, keeping the center open to movement and views.
 
-### 12. 校园、医院与大型公共建筑
+### 12. Campuses, hospitals, and large public buildings
 
-> 先确立入口、连廊、适用的坡道与通行。用教学、服务、休息或到达区的尺度分出主要体量。按楼层复用窗格，在入口、连廊交接和近人尺度的门廊保留颜色与尺寸区别。标识、长凳和绿化用来说明每处的用途。
+> Establish entrances, connecting walkways, suitable ramps, and circulation first. Use the scale of teaching, service, rest, or arrival areas to distinguish the main volumes. Reuse window grids by floor. Vary color and size at entrances, walkway junctions, and pedestrian-scale porches. Use signs, benches, and landscaping to indicate each area’s use.
 
-### 13. 体育馆与运动场
+### 13. Arenas and sports grounds
 
-> 远处先让入口、弧形或折线屋顶和看台读得出来。重复看台段、栏杆、灯柱与地面线条，优先细化最近的台阶、闸口、看台端头及转角。入口广场的设施归到安检、售卖、休息三种位置，留出连续到达面。
+> Make the entrance, curved or angular roof, and stands recognizable from a distance. Repeat seating sections, railings, light poles, and ground markings. Refine the nearest steps, gates, ends of stands, and corners first. Group entrance plaza amenities around security checks, sales, and rest areas. Keep the approach clear and continuous.
 
-### 14. 酒店、大堂与餐饮
+### 14. Hotels, lobbies, and dining areas
 
-> 从下客、入口到前台安排视线。用深门廊、双层大堂与低矮休息组拉开比例。在门框、柱脚、台面边缘和光带上用有限的厚度变化。家具、挂件和花器围绕停留点分组，近处主视野留完整地面与门洞。
+> Plan sightlines from drop-off through the entrance to reception. Contrast a deep portico and double-height lobby with low seating groups. Vary thickness sparingly at door frames, column bases, countertop edges, and light strips. Group furniture, hanging decorations, and vases at stopping points. Keep the floor and doorway fully visible in the main near view.
 
-### 15. 现代滨水步道与城市公园
+### 15. Modern waterfront promenades and city parks
 
-> 先安排道路、岸边慢行、桥头与看水位。用连续路缘、矮台和片状绿化组织视线，座位集中在几个停留点，护栏在开口处有收头。远处留现代天际线和连续水面，近处细化铺地、岸线和过渡缝。
+> Lay out roads, waterside paths for walking and cycling, bridge approaches, and viewpoints over the water first. Guide the eye with continuous curbs, low platforms, and patches of greenery. Concentrate seats at a few stopping points and finish railing ends at openings. Preserve a modern skyline and continuous water surface in the distance. Refine paving, the shoreline, and transition joints up close.
 
-### 16. 屋顶露台、天桥与高空观景
+### 16. Rooftop terraces, skywalks, and elevated viewpoints
 
-> 利用低栏、坐凳和局部框景保持远望面的连贯。屋顶设备集中到侧面，以合适体量遮挡。高架连廊、桥头和支撑从地面仰视与屋顶视角都能读懂。保留观景者转身的净空，饰件沿有用途的边界集中。
+> Keep long views continuous with low rails, benches, and selective framing. Group rooftop equipment to one side and screen it with appropriately sized structures. Make the elevated walkways, bridge approaches, and supports legible both from below and from the roof. Leave room for viewers to turn around. Concentrate decorations along edges that serve a purpose.
 
-## 现代风格叠加提示
+## Modern style additions
 
-### 17. 玻璃幕墙
+### 17. Glass curtain walls
 
-> 从远看把幕墙组织成连续窗带与实体分层。只给靠主路的几层做真实内退、窗肋和反射色差。天顶、首层和转角更换尺度或开间，远处尽量合并连续同色构件。
+> From a distance, organize the curtain wall into continuous window bands and solid layers. Model recesses, mullions, and variations in reflected color only on the few floors closest to the main street. Change scale or bay size at the roofline, ground floor, and corners. Merge contiguous parts of the same color in the distance where possible.
 
-### 18. 清水混凝土与粗野主义
+### 18. Exposed concrete and Brutalism
 
-> 用厚体量、深凹口、外露边梁与可读的承托表现重量感。窗和入口集中在少数空洞，外墙分缝跟着结构。优先做近看的阴影边与接地，保留完整大平面来衬托深洞。
+> Convey weight with heavy masses, deep recesses, exposed edge beams, and clear supports. Concentrate windows and entrances in a few voids. Align facade joints with the structure. Prioritize nearby shadow edges and ground contact. Preserve broad, uninterrupted planes to emphasize deep openings.
 
-### 19. 极简白盒与当代展馆
+### 19. Minimalist white boxes and contemporary galleries
 
-> 用相同色系里可辨的进退、阴影线与体量叠接做变化。深框门窗和薄边压线沿主要视角使用。每组装饰都服务入口、陈列或坐席，给大面留连续的干净轮廓。
+> Within a single color family, create variation through distinct setbacks and projections, shadow lines, and overlapping volumes. Use deep door and window frames and thin trim along principal sightlines. Give each decoration group a role at an entrance, display, or seating area. Keep large surfaces clean with continuous outlines.
 
-### 20. 装饰艺术风格、经典现代酒店
+### 20. Art Deco and classic modern hotels
 
-> 用垂直窄肋、首层厚边框、层层收窄的冠部与少量金属强调。柱线、窗格可重复，亮牌和转角饰线集中在入口与屋顶收头。把浅浮雕或饰线归为几条完整带，先做从街口读得出的形体。
+> Use narrow vertical ribs, thick ground-floor frames, a stepped tapering crown, and a few metallic accents. Repeat column lines and window grids. Concentrate illuminated signs and corner trim at entrances and roof terminations. Organize shallow reliefs or moldings into a few continuous bands. Build forms recognizable from the street entrance first.
 
-### 21. 轻型钢构与高科技风格
+### 21. Lightweight steel and high-tech architecture
 
-> 外露柱网、拉杆、管线和玻璃盒做清楚装配关系。每根显眼构件有端点和支承。控制同一面出现的方向数量，用入口和桥边的细部解释连接，其余楼层复用简单节奏。
+> Show how exposed column grids, tie rods, pipes, and glass boxes fit together. Give each prominent part clear endpoints and supports. Limit the number of directions on any one face. Show connections in detail at entrances and bridge edges, then repeat a simple pattern on other floors.
 
-### 22. 霓虹、科技商业街与夜景
+### 22. Neon, high-tech shopping streets, and night scenes
 
-> 固定楼层高差和街道边界，把招牌、灯箱和突出小件归到商铺或转角。主路保留明暗间隔，最亮的位置承担明确用途。对照中性光与夜景，复查地面、入口、轮廓和下一路口的可见性。
+> Fix the differences in floor height and the street boundaries. Group signs, light boxes, and small projecting details by shop or corner. Alternate light and dark intervals along the main street. Give the brightest spots a clear function. Compare neutral light with the night view and recheck visibility of the ground, entrances, silhouettes, and next intersection.
 
-## 传统建筑、景色与玩法模板
+## Traditional architecture, scenery, and gameplay prompts
 
-### 23. 江南水乡、滨水古镇
+### 23. Jiangnan water towns and historic waterfront towns
 
-> 先搭桥头、台基、屋檐下面的通道与亲水台阶。用山墙轮廓、门廊深浅和檐口高差区分邻楼，保留统一瓦色和窗格节奏。市场道具归到店门旁，沿水把船、木桩和小灯集中到码头。从桥上、巷口和水边复查视线。
+> Build bridge approaches, raised foundations, passages under eaves, and steps down to the water first. Distinguish neighboring buildings by gable profile, porch depth, and eave height. Keep tile colors and window rhythms consistent. Group market props beside shop doors. Concentrate boats, pilings, and small lights at the docks. Recheck sightlines from the bridge, the alley entrance, and the water’s edge.
 
-### 24. 山地传统村落
+### 24. Traditional mountain villages
 
-> 台地顺等高线组织，屋基、挡墙、台阶和栏杆彼此接实。共用墙面基调，变化进深、屋顶方向和入口层级。在主路和一处回望点完成石墙下缘、门槛与道路到建筑的过渡。远屋主要保留屋顶高低与错落台地。
+> Follow contour lines with terraces. Fit house foundations, retaining walls, steps, and railings tightly together. Share a base wall color while varying building depth, roof orientation, and entrance levels. Finish lower stone wall edges, thresholds, and road-to-building transitions along the main route and at one point looking back. Preserve roof height differences and staggered terraces for distant houses.
 
-### 25. 石堡、古遗迹与旧城门
+### 25. Stone forts, ancient ruins, and old city gates
 
-> 用主城门、角楼和较矮体量建立比例。重复石块、台阶和墙垛的规律，重点变化门洞形状、塔底进退、屋顶边和残缺轮廓。散石在断口与地面交接处成团，留出贯穿门洞的步行线和辨认主塔的视野。
+> Establish scale with the main gate, corner towers, and lower structures. Repeat patterns of masonry, steps, and battlements. Vary gateway shapes, setbacks at tower bases, roof edges, and broken silhouettes. Group rubble where fractures meet the ground. Keep a walking line through the gate and a clear view of the main tower.
 
-### 26. 地中海港镇与海崖建筑
+### 26. Mediterranean harbor towns and cliffside buildings
 
-> 从海边向坡上排开台地。用宽窄墙面、廊架、高低屋顶和一个特别醒目的屋顶形状拉开区别。近处做岸墙、台阶端头、门框和一组着地的花盆或坐席。远坡优先保留轮廓与墙面大色块。
+> Arrange terraces from the shore up the slope. Vary wall widths, pergolas, and roof heights, with one especially distinctive roof shape. Detail nearby seawalls, stair ends, door frames, and a group of pots or seats resting on the ground. Prioritize silhouettes and large areas of wall color on distant slopes.
 
-### 27. 园林、神社与庭院
+### 27. Gardens, shrines, and courtyards
 
-> 先保留窗洞、廊口、门或石组围出的取景框。屋檐、柱列和石径用一致节奏指路。在转角、过门和停留点少量换方向或加深阴影。池面、砂地或草地保留连贯的一片，花灯与植栽按视线分组。
+> First preserve views framed by windows, corridor entrances, gates, or rock groups. Use a consistent rhythm of eaves, columns, and stone paths to guide movement. Make small changes in direction or deepen shadows at corners, thresholds, and stopping points. Leave one continuous area of pond, sand, or grass. Group lanterns and plantings by sightline.
 
-### 28. 山脊、雪峰与登高观景台
+### 28. Ridges, snowy peaks, and summit viewpoints
 
-> 先定主峰和次峰的形体，留出天空缺口。大面用于雪地或裸岩，小石集中于崖脚、转角和坡面裂隙。近处完整做观景台承托、栏杆端头和坡脚接缝。从山路首次见峰、到达和回望三个角度核对高差与遮挡。
+> Establish the shapes of the main and secondary peaks, leaving gaps of sky. Use broad surfaces for snow or exposed rock. Cluster small stones at cliff bases, bends, and cracks in slopes. Fully model nearby platform supports, railing ends, and seams at the foot of slopes. Check height differences and occlusion when the peak first comes into view on the trail, on arrival, and looking back.
 
-### 29. 溪谷、湖岸、湿地和瀑布
+### 29. Stream valleys, lakeshores, wetlands, and waterfalls
 
-> 固定来水、落点、水面高度与岸坡。岩石和低植被连接干地、岸边与浅水。预算优先给桥头、近岸、落水接合及停留点。沿水面留出连续反射空间，从桥面与低位检查接缝、遮挡和看得到的下缘。
+> Fix the water source, landing point, surface level, and bank slope. Connect dry land, the bank, and shallows with rocks and low vegetation. Prioritize bridge approaches, the near bank, the base of the waterfall, and stopping points. Leave a continuous stretch of water for reflections. Check seams, occlusion, and exposed lower edges from the bridge deck and a low viewpoint.
 
-### 30. 海湾、岩岸和海崖
+### 30. Bays, rocky shores, and sea cliffs
 
-> 大水面与天空保留完整轮廓，岩岬与远岛有高低和前后。石组在冲岸处或坡脚集中。近景细化台阶、栏杆和码头支撑，远处保留水岸、海崖轮廓和必要的地标。沿栈道到海边的两个机位均能看出航向和去路。
+> Keep the outlines of open water and sky intact. Vary the heights and depths of rocky headlands and distant islands. Cluster rocks where waves strike the shore or at the foot of slopes. Detail foreground steps, railings, and pier supports. Retain the distant shoreline, cliff silhouette, and essential landmarks. Make the sailing direction and route ahead clear from both viewpoints along the boardwalk to the sea.
 
-### 31. 林地、竹径、季节花田
+### 31. Woodlands, bamboo paths, and seasonal flower fields
 
-> 先手摆主树、石组、入口框景和停留处，再分布林缘的低树、草和花。组与组之间留开口，变化树冠的高低和伸向。让花色成片沿坡面或路径转弯，近处细化接地，远处保留花带与树线。
+> Place the main trees, rock groups, entrance framing, and stopping points by hand first. Then distribute shorter trees, grasses, and flowers along woodland edges. Leave openings between groups. Vary canopy heights and the directions they extend. Let masses of flower color follow slopes or bends in the path. Refine ground contact up close and preserve bands of flowers and the tree line in the distance.
 
-### 32. 荒漠、裸岩峡谷和风蚀地貌
+### 32. Deserts, bare rock canyons, and wind-eroded terrain
 
-> 统一砂纹或岩层的方向，让大形形成连续剖面。把低矮植被放在凹地、石脚和庇荫处，大片裸地表现尺度。近处用片状碎石或层错说明风化，远处留山脊和沟的深度。检查由窄处走向开阔处时，主景如何露出来。
+> Align sand ripples or rock strata so the large forms create a continuous profile. Place low plants in hollows, at rock bases, and in sheltered spots. Use broad stretches of bare ground to convey scale. Show weathering with patches of loose stone or displaced strata up close. Preserve distant ridges and the depth of gullies. Check how the main view opens up when moving from a narrow passage into open space.
 
-### 33. 溶洞、矿坑与地下遗迹
+### 33. Caves, mines, and underground ruins
 
-> 用暗顶、开洞、岩壁和亮点交代纵深。优先细化第一处可停的洞室、支护、脚下边缘和出口。晶体、湿反光或灯按路线节奏成组，暗面保持大块。沿沉降与转弯各看一次，确认洞口和实际可走边界可辨。
+> Show depth with dark ceilings, openings, rock walls, and points of light. Refine the first chamber where players can stop, structural supports, edges underfoot, and exits first. Group crystals, wet highlights, or lamps at intervals along the route. Keep dark surfaces broad. Check the descent and the turn separately to confirm that cave openings and the actual walkable boundaries are distinct.
 
-### 34. 浮岛、天空城与幻想观景
+### 34. Floating islands, sky cities, and fantasy vistas
 
-> 用主岛、次岛和连接件分出体量层级。前景保留脚下边缘和支撑，中景让悬桥、落脚点和可见地标有清楚关系。远处浮体在天空上留足间隔，从地面抬头、同层平视与到达俯视比较轮廓。
+> Establish a hierarchy of forms with the main island, secondary islands, and connecting structures. Preserve edges underfoot and supports in the foreground. Make the relationship between suspended bridges, landing points, and visible landmarks clear in the middle distance. Leave generous sky gaps between distant floating forms. Compare silhouettes looking up from the ground, straight across at the same level, and down on arrival.
 
-### 35. 道路、赛道与户外玩法地图
+### 35. Roads, racetracks, and outdoor gameplay maps
 
-> 先固定主线、坡顶、桥头、分流和回接，用实际玩家机位和车辆尺度验通行。预算优先给有坡度的接点、路肩、标记和看得到下一段的地方。装饰放在转角、停留和观察处，完成后重新量净宽并复查远近视距。
+> Fix the main route, crests, bridge approaches, splits, and rejoins first. Check passage with the actual player camera and vehicle dimensions. Prioritize sloped junctions, shoulders, markers, and places where the next section comes into view. Place decorations at turns, stopping points, and overlooks. Remeasure clear width and recheck near and far sight distances when finished.
 
-### 36. 独立道具、家具和小型雕塑
+### 36. Standalone props, furniture, and small sculptures
 
-> 用有限图元先做能认出来的正面、侧面与开孔。需要一组道具或多种变体时，变化高矮、开合、支腿或承托，沿用一套连接件和颜色关系。细节优先放手能接触、门能打开或玩家从近处看的位置。有明确上限时，按该上限验算实际部件数。
+> Use a limited set of primitives to establish recognizable front and side profiles and openings first. For a group of props or several variants, vary heights, open and closed states, legs, or supports. Reuse a common set of connectors and color relationships. Prioritize details within reach, at moving doors, or where players look closely. Verify the actual part count against any specified cap.
 
-## 四条可单独追加的精修提示
+## Four optional refinement prompts
 
-- **建筑太像。** “保持街宽和统一窗格标准。并排看同框建筑的占地、层高、退台、开口和入口。先改最相似的两组，用从街角和侧面都能认出的形体变化。保留有用的柱距与窗格节奏。”
-- **装饰太乱。** “给每组装饰一个用途。按店面、候车、休息或地貌归组，清出入口、走路范围和主景周围的留白。用同机位临时隐藏最抢眼的一组，按画面差异决定移动、降低还是保留。”
-- **上限快用完。** “列出物件成本最高的几组和它们在哪些视角能看清。保留必需结构、近处可见接缝和重要开口。合并连续平面、简化远景分段，将额度给主入口、桥头或最显眼的缺口。”
-- **还有额度。** “沿玩家路线走到主景再回望。把剩余物件用在能新增形体、清楚收边、补接地或说明空间用途的地方。按最终导出核对上限，并保存同机位前后对照。”
+- **Buildings look too similar.** “Keep the street width and common window grid. Compare footprints, floor heights, setbacks, openings, and entrances side by side for buildings visible together. Start with the two most similar groups. Change their forms in ways visible from both the street corner and the side. Retain useful column spacing and window rhythms.”
+- **Decorations look cluttered.** “Give each group a purpose. Group decorations by storefront, transit stop, rest area, or landform. Clear entrances, walking space, and the open area around the focal point. Temporarily hide the most conspicuous group from the same camera. Use the visual difference to decide whether to move it, lower it, or keep it.”
+- **The budget is nearly exhausted.** “List the groups that use the most objects and the views where they are clearly visible. Keep essential structures, seams visible up close, and important openings. Merge continuous planes and simplify distant subdivisions. Spend the savings on the main entrance, bridge approach, or most conspicuous gap.”
+- **Budget remains.** “Follow the player’s route to the focal point and look back. Spend remaining objects where they add a distinct form, finish an edge, improve ground contact, or clarify how the space is used. Check the cap against the final export and save before-and-after views from the same camera.”
 
-各模板背后的构造、装饰与预算案例见[基础图形与装饰参考库](./primitive-building-and-dressing.md)。
+See [building and scene dressing with primitives](./primitive-building-and-dressing.md) for examples of the construction, decoration, and budget choices behind these prompts.

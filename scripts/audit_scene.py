@@ -29,7 +29,7 @@ except ImportError:  # Allow importing pure-Python helpers outside Blender for u
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from assembly_repetition import assembly_repetition
 from output_paths import scene_inputs, validate_outputs
-from planting import BEDS, check_planting, is_rooted
+from planting import BEDS, check_planting, is_vegetation
 
 try:
     from offline_gia.offline_blend_extract import entity_local_matrix, matrix_error, mismatched_special_roots, objects_missing_export_roles
@@ -78,7 +78,9 @@ def parse_args(argv=None):
     ap.add_argument("--composition-goal", action="append", default=[],
                     choices=("landmark", "terraces", "ridge"),
                     help="Check an intended dominant skyline, stepped ground, or continuous ridge (repeatable)")
-    ap.add_argument("--budget", type=int, default=0, help="Optional total item cap (0 = report counts only)")
+    ap.add_argument("--budget", type=int, default=0, help="Optional item cap (0 = report counts only)")
+    ap.add_argument("--budget-scope", choices=("request", "entities"), default="request",
+                    help="Count the whole request (default), or only source entities as in build_and_save")
     ap.add_argument("--ignore-object", action="append", default=[],
                     help="Omit a named Blender-only reference from plugin-free roundtrip checks (repeatable)")
     ap.add_argument("--export-mode", default="", help="Optional export mode override for round-trip check")
@@ -103,11 +105,14 @@ def parse_args(argv=None):
         ap.error("--gap-threshold must be finite and positive")
     if args.ground_z is not None and not math.isfinite(args.ground_z):
         ap.error("--ground-z must be finite")
+    checks = {c.strip().lower() for c in args.checks.split(",")}
+    if args.budget < 0 or (args.budget and (not args.request or "integrity" not in checks)):
+        ap.error("A positive --budget requires --request and integrity. Use 0 for counts only.")
     if args.expected_plants is not None:
-        if args.expected_plants < 0 or "grounding" not in {c.strip().lower() for c in args.checks.split(",")}:
+        if args.expected_plants < 0 or "grounding" not in checks:
             ap.error("--expected-plants must be non-negative and requires grounding")
     if args.expected_assemblies is not None:
-        if args.expected_assemblies < 0 or "composition" not in {c.strip().lower() for c in args.checks.split(",")}:
+        if args.expected_assemblies < 0 or "composition" not in checks:
             ap.error("--expected-assemblies must be non-negative and requires composition")
     if args.max_findings < 0:
         ap.error("--max-findings must be non-negative")
@@ -421,7 +426,7 @@ def analyze_request_entities(ents: list[dict], scene_scale: str = "auto", catalo
     nonuniform_scale = []
     semi_transparent = []
     walkable_no_col = []
-    rooted_collision = []
+    plant_collision = []
 
     for e in ents:
         if not isinstance(e, dict):
@@ -456,9 +461,9 @@ def analyze_request_entities(ents: list[dict], scene_scale: str = "auto", catalo
         col = e.get("collision") or {}
         catalog = catalog_text.get(pid, "")
         identity = {"key": e.get("entity_id", e.get("local_id")), "name": name, "prefab_id": pid}
-        if is_rooted(name, catalog):
+        if is_vegetation(name, catalog):
             if col.get("is_active", True):
-                rooted_collision.append(identity)
+                plant_collision.append(identity)
         elif col.get("is_active") is False:
             hay = f"{name} {catalog}".lower()
             if not NON_WALKABLE_PART.search(name) and any(k in hay for k in WALKABLE_COLLISION_KW):
@@ -469,8 +474,8 @@ def analyze_request_entities(ents: list[dict], scene_scale: str = "auto", catalo
         "extreme_nonuniform_scale_count": len(nonuniform_scale),
         "semi_transparent_count": len(semi_transparent),
         "walkable_collision_disabled_count": len(walkable_no_col),
-        "plant_collision_enabled_count": len(rooted_collision),
-        "collision_review": {"walkable_disabled": walkable_no_col, "plant_enabled": rooted_collision},
+        "plant_collision_enabled_count": len(plant_collision),
+        "collision_review": {"walkable_disabled": walkable_no_col, "plant_enabled": plant_collision},
     }
     warnings = []
     if neg_scale:
@@ -505,11 +510,11 @@ def analyze_request_entities(ents: list[dict], scene_scale: str = "auto", catalo
                 "whereas Yuanxing static-decoration color_argb uses the 4th byte as color-blend strength, not alpha."
             ),
         })
-    if rooted_collision:
+    if plant_collision:
         warnings.append({
-            "code": "plant_collision_enabled", "count": len(rooted_collision),
-            "sample": rooted_collision[:10],
-            "message": "Rooted vegetation has active collision. Review the full collision_review inventory.",
+            "code": "plant_collision_enabled", "count": len(plant_collision),
+            "sample": plant_collision[:10],
+            "message": "Vegetation has active collision. Review the full collision_review inventory.",
         })
     if walkable_no_col:
         warnings.append({
@@ -561,11 +566,12 @@ def check_integrity(scene, args, ugc_mod, ugc_err, catalog_text=None):
             out.update(ent_metrics)
             integrity_warnings.extend(ent_warnings)
         if args.budget > 0:
-            out["within_budget"] = total <= args.budget
-            util = round(total / args.budget, 3)
-            out["budget_utilization"] = util
-            if total > args.budget:
-                integrity_warnings.append({"code": "budget_exceeded", "message": f"{total} items exceed the cap of {args.budget}."})
+            scope = args.budget_scope
+            used = len(ents) if scope == "entities" else total
+            out.update(budget_scope=scope, budget_count=used, within_budget=used <= args.budget,
+                       budget_utilization=round(used / args.budget, 3))
+            if used > args.budget:
+                integrity_warnings.append({"code": "budget_exceeded", "message": f"{used} items ({scope}) exceed the cap of {args.budget}."})
         if integrity_warnings:
             out["warnings"] = integrity_warnings
         text_name = scene.get("miliastra_ugc_scene_text_name")
@@ -577,14 +583,14 @@ def check_integrity(scene, args, ugc_mod, ugc_err, catalog_text=None):
         else:
             try:
                 from miliastra_ugc.scene import load_base_scene, transform_rows
-                from miliastra_ugc.runtime import build_gia_export_payload
+                from scene_builder import plugin_request
 
                 modes = resolve_export_modes(args, saved, scene)
                 s_map = {int(e["entity_id"]): e for e in saved.get("entities", [])}
                 base_scene, rows = load_base_scene(scene), transform_rows(scene)
                 tried, rebuilt, mode, mode_src = [], None, None, None
                 for mode_try, src in modes:
-                    rebuilt_try = json.loads(build_gia_export_payload(base_scene, rows, export_mode=mode_try))
+                    rebuilt_try = plugin_request(scene, base_scene, rows, mode_try)
                     equal = saved == rebuilt_try
                     tried.append({"mode": mode_try, "source": src, "exact_equal": equal})
                     if rebuilt is None or equal:
@@ -1017,7 +1023,7 @@ def check_clipping(ent_verts, ent_faces, ent_names, max_findings: int, meta=None
         c = _semantic_cats(label, cat_desc)
         if NON_WALKABLE_PART.search(label):
             c.discard("road_stair")
-        if is_rooted(label, cat_desc):
+        if is_vegetation(label, cat_desc):
             c.add("foliage")
         if not c:
             unclassified.append(key)

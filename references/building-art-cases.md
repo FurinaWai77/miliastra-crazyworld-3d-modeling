@@ -1,31 +1,31 @@
-# 建筑美术案例与同几何配色实验
+# Building case studies and color tests on fixed geometry
 
-配合[建筑美术决策指南](building-art-direction.md)使用。以下经验来自五栋现代城市建筑的对照；色值是可替换的实例。优先采用当前 brief 与实际参考中的材料。
+Use this with the [building art direction guide](building-art-direction.md). These observations come from comparing five modern urban buildings. The colors are examples. Choose materials based on the current brief and the actual references.
 
-## 五类建筑分别把预算花在哪里
+## Where to spend the budget for each building type
 
-| 类型 | 最值得保留的外观 | 最容易做过头的地方 | 一个可操作的小样 |
+| Type | Features worth preserving | Common excesses | A small test build |
 |---|---|---|---|
-| 幕墙办公塔 | 裙楼、退台和设备冠部决定远景；连续反射色与少量实体带建立办公尺度。街边少量绿化能把高塔接到地面 | 横竖分格一样白、一样宽，会切碎玻璃；尖顶做得好也不能代替清楚的首层 | 做一个跨两层、含转角的窗带。只减弱次要横框，在远景看玻璃是否连成片；街面另看铜色柱是否把人引入较暗门厅 |
-| 转角商业 | 两条街墙围出公共转角；橱窗、暖墙和深门洞有清晰前后关系。普通店面也要保留活力 | 普通店棚和主店门雨棚一样醒目；公交站、灯箱和门厅同时落在转角。大面积侧墙若完全空白，改小招牌颜色收效有限 | 同一街面图保留店铺几何，把普通雨棚降饱和，仅门厅框和檐边用暖金属。若灯柱仍落在门前，再单独做一次移位对照 |
-| 板式公寓 | 深阳台形成可重复阴影，楼梯核、端部和顶层打断重复。住宅绿化和门前活动交代人的尺度 | 每户随机一种鲜色会让住户组团消失；栏板过厚会把真正的阳台空间挤掉 | 保留灰白板边，将暖色放在少数相邻阳台的侧壁。在正面看开间，在斜侧看栏板后净深；分别判断颜色与几何 |
-| 地铁站口 | 顶盖下清楚的承重、可见的第一步、连续的扶手与站牌，一起表达“从这里下去” | 整条檐口和站牌同样亮；过厚的灯具、檐梁或导向砖在眼高挡住入口。只有好看的顶面，可能被读成公交棚 | 先从广场看站牌，再到门口看第一步，最后从井内回望。顶盖给一片次强色，方向提示给独立亮色；把色标与实际下行轮廓对齐 |
-| 立体停车楼 | 深色连续开口与浅板边负责数层，楼梯核提供垂直参照，入口和转弯色标讲清车流 | 每层端墙都有强条纹会压住真正的驶入口。俯视中大灰屋面也可能吞掉立面特色 | 试将长色带缩到端部一段，保留入口门架的明暗对比。从司机接近方向看一次，再从斜俯看屋面与楼层边缘的面积关系 |
+| Office tower with a curtain wall | The podium, setbacks and mechanical crown define the distant view. Continuous bands of reflected color and a few solid strips establish the scale of the offices. A little street planting ties the tower to the ground. | Equally wide, bright white divisions in both directions break up the glass. A striking spire cannot compensate for a confusing ground floor. | Build a window band that spans two stories and turns a corner. Soften only the secondary horizontal framing and check whether the glass reads as a continuous surface from a distance. At street level, check separately whether the copper-colored columns lead people into the darker lobby. |
+| Corner retail building | Two street walls frame a public corner. The display windows, warm walls and deep doorway occupy distinct planes. Keep the smaller storefronts lively too. | Ordinary shop awnings draw as much attention as the main entrance canopy. The bus stop, light box and lobby all converge on the corner. Recoloring a small sign has little effect on a large blank side wall. | Keep the storefront geometry and street view fixed. Desaturate the ordinary awnings and use warm metal only on the lobby frame and canopy edge. If the lamppost still stands in front of the door, test moving it in a separate comparison. |
+| Slab apartment block | Deep balconies cast a repeating pattern of shadows. The stair core, ends and top floor break the rhythm. Residential planting and activity at the entrances establish human scale. | A random bright color for every unit obscures groups of homes. Thick parapets consume usable balcony space. | Keep the slab edges off-white and use warm color on the side walls of a few adjacent balconies. Check the bay spacing head-on and the clear depth behind the parapets at an angle. Assess color and geometry separately. |
+| Subway entrance | Visible supports under the canopy, a clear first step, continuous handrails and a station sign work together to say “go down here.” | The entire roof edge shines as brightly as the station sign. Oversized lights, edge beams or tactile paving obscure the entrance at eye level. A striking roof alone can suggest a bus shelter. | Check the sign from the plaza, the first step from the entrance and the view back from inside the stairwell, in that order. Give the canopy a secondary color and reserve a distinct bright color for wayfinding. Align the color cue with the actual outline of the descent. |
+| Multistory parking garage | Continuous dark openings and light slab edges make the floors easy to count. The stair core gives a vertical reference. Color at the entrance and turns explains traffic flow. | Strong stripes on every end wall overpower the actual vehicle entrance. A broad gray roof can also dominate the facade from above. | Shorten a long color band to a section at one end, keeping the value contrast of the entrance portal. Check the driver's approach, then compare how much of an oblique overhead view the roof and floor edges occupy. |
 
-## 同模型实验怎样读
+## How to read the color comparison
 
-下图左右分别是原配色与替代配色；同一行使用同一模型、相机、光照、曝光和材质粗糙度。它验证特定构件的颜色分工，不能证明几何改动或游戏内渲染的效果。
+The original palette appears on the left and the alternative on the right. Each row uses the same model, camera, lighting, exposure and material roughness. The comparison tests how color directs attention to specific components. It cannot establish the effects of geometry changes or in-game rendering.
 
-![商业转角和地铁入口的固定视角配色对照](building-art-color-study.webp)
+![Fixed-camera color comparison of a retail corner and a subway entrance](building-art-color-study.webp)
 
-- **商业转角。** 暖石材 #D8C6AD 占主要墙面，青灰 #597576 用于次材，门后用更深的 #28454A，铜色 #C08B56 落在主门边。观察浅暖墙、暗门、铜边这三个相邻部位。门旁灯柱仍显粗，单独调整位置才能腾出视线。
-- **地铁入口。** 青灰 #63847F 将原先分散的顶盖组织为整体，深钢色 #335455 指出支撑，琥珀黄 #E3A744 提醒站牌位置。图中前景横块着黄后更像路障，这是一次有用的反例；若实际要表达地面导向，应先修轮廓、厚度或放置方式。
-- **分享色盘的边界。** 测试中每栋用了 15–18 种原生色，五栋共享其中 13 种。共用街区色本身能建立统一感。固定斜俯视里，商业模型一种浅灰约占可见表面的 43%，橙色不到 1%；住宅的三种中浅灰合计约 75%。当问题来自大面积主材或遮挡，只改小招牌很难改变整栋印象。这里的百分比包含屋面、配景与地面，排除背景与灯光，只对这个机位有效。
+- **Retail corner.** Warm stone #D8C6AD covers the main walls. Use blue-gray #597576 for the secondary material, a darker shade #28454A behind the door and copper #C08B56 around the main entrance. Look at how the light warm wall, dark door and copper trim meet. The lamppost beside the door still looks bulky. Move it separately to clear the sightline.
+- **Subway entrance.** Blue-gray #63847F unifies the previously fragmented canopy. Dark steel #335455 picks out the supports and amber #E3A744 draws attention to the station sign. The horizontal block in the foreground looks more like a barrier once painted yellow. This is a useful counterexample. To indicate a route along the ground, first fix the silhouette, thickness or placement.
+- **Limits of a shared palette.** Each building in the test used 15–18 native colors, with 13 common to all five. A shared neighborhood palette can create a sense of unity on its own. In the fixed oblique overhead view, one light gray covered about 43% of visible surfaces in the retail model and orange covered less than 1%. Three light to medium grays together covered about 75% in the residential model. Recoloring a small sign rarely changes the overall impression when the issue is a large expanse of the primary material or an obstruction. These percentages include roofs, scene dressing and ground surfaces, exclude the background and lighting, and apply only to this camera.
 
-## 从一句审美意见到一次可复核的修改
+## Turn an aesthetic comment into a change you can check
 
-记录可以很短，放在现有工作笔记中即可：
+A short entry in the existing work notes is enough.
 
-> 想表达的用途与气质 → 参考图中支撑这种判断的具体关系 → 最该先被看见的构件 → 先改的一项 → 固定视角看到的差别 → 仍需要解决的造型问题。
+> Intended use and character → specific relationships in the reference that support this reading → component the viewer should notice first → first change to try → difference visible from a fixed camera → remaining issues with the form.
 
-例：社区图书馆希望安静而开放。参考中深窗洞连成阅读窗带，浅色柱廊延伸到门口。选择临街入口和阅览区为主次，先降低相邻售卖亭的顶边对比，在同一街面镜头观察柱廊的连续性。如果行道树仍盖住最后一跨，则另试移动一组树池。给具体场地重新选材，保留原本有效的街道生活感。
+For example, a community library should feel calm and open. In the reference, deep window recesses form a continuous band along the reading room, and a light colonnade extends to the door. Make the street entrance the focal point and the reading area secondary. Start by reducing contrast along the top edge of a nearby kiosk and check the continuity of the colonnade in the same street view. If street trees still cover the last bay, try moving a group of tree pits in a separate test. Select materials for the specific site and preserve the street life that already works.

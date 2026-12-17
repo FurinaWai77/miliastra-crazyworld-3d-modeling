@@ -77,15 +77,15 @@ street_slots = [
 
 ---
 
-## Reduce Asset Repetition (降低素材重复度)
+## Reduce Asset Repetition
 
-### 街区辨识与建筑分层
+### District identity and building layers
 
-白模时为主要街区各记一句「人从哪里来、在这里做什么、哪里要留空」。远看山脊、屋面和空地，中看街墙退进、连廊和路口，近看入口与使用痕迹。用相近的铺材、梁柱和檐口统一地域风格，让相邻街区在交界处共用部分特征。复刻以原图为准，只有缺少依据的部分才按用途推演。
+In the blockout, give each major district a one-sentence description of who arrives, what they do and which spaces must stay open. Check ridges, roofs and open ground at a distance, setbacks, galleries and junctions at midrange, and entrances and signs of use up close. Tie districts together with related paving, beams, columns and eaves. Let adjacent districts share some features along their boundary. For reference matches, infer from function only where the original leaves gaps.
 
-- **先定基座和首层。** 顺坡处理台基，按来路选内退、侧入、转角开口或架空。临水仓库可让卸货口直对栈桥，巷口茶楼可把茶座退进檐下。把搬运带、入座空间与连续步道画出来，保留便于识路的入口规律。
-- **再定上层和屋面。** 对照首层承托与邻楼轮廓，选收分、阳台、侧翼或外梯，再定屋脊方向和檐线。可共用上层构造，让首层随地块变化。先并排验证相邻楼，复查跨层支撑、门前净空和屋檐冲突。仅换门灯或添一层不足以区分整栋。
-- **沿路分配细节。** 优先打磨玩家接近时看得清的入口、转角和停留处。广场和通路留出完整空面，远处成组处理屋顶与林带。固定件数时从远处不可辨的小件调剂，保留必要承托与导航线索。
+- **Start at the base and ground floor.** Step plinths with the slope. Choose a recessed entry, side access, corner opening or raised floor according to the approach. A waterfront warehouse might open directly onto a loading pier. A corner teahouse could tuck its seating under the eaves. Map delivery paths, seating clearance and a continuous walkway. Keep entrance patterns that help with navigation.
+- **Develop upper floors and roofs.** Check supports below and nearby silhouettes. Choose setbacks, balconies, wings or exterior stairs before setting ridge direction and eave height. Reuse upper-floor construction where appropriate while adapting ground floors to individual lots. Compare neighbors side by side for vertical support, entrance clearance and roof conflicts. A new entrance light or an extra floor alone does not distinguish a building.
+- **Allocate detail along the route.** Prioritize entrances, corners and stopping points that players can see as they approach. Leave clear areas in plazas and paths. Group distant roofs and woodland. Under a fixed cap, reclaim parts from details too small to see while preserving supports and navigation cues.
 
 ### Buildings: the strictest budget
 - **Shortlist before placing.** Search by use and shape with `search_prefabs.py`. A varied town might use 4–6 archetypes, a small cluster 2–3. In a planned row, vary the crossing or entrance rather than every bay. Measure unfamiliar or tight fits with `prefab_bounds.py`.
@@ -101,22 +101,22 @@ street_slots = [
 
 ### Assembled building review
 
-**从白模开始。** 在工作记录中逐栋列出楼号、用途、对应原型或参考位置、主体轮廓、屋顶和街面入口。先把同街、同镜头的代表楼放在一起，隐藏招牌、灯笼、植被并用中性光比较。共用梁柱和瓦片没有问题。若整排仍像同一座楼，先按参考和用途改占地、进深、侧翼、退台或檐线，再处理入口、开间和外梯。原创街区同一整栋模板默认最多两次，近邻和同一视野内的两栋也要复查。复刻任务按原型逐栋对应，保留确有依据的成排民居、对称门塔等。
+**Start at blockout.** Record each building's ID, purpose, reference or prototype location, silhouette, roof and street entrance. Compare representative neighbors from the same street or view in neutral light with signs, lanterns and plants hidden. Beams, columns and tiles may repeat. If the row still looks cloned, change footprint, depth, wings, setbacks or eaves to reflect function and references. Then refine entrances, bays and external stairs. In original districts, use each whole-building design at most twice by default. Recheck close neighbors and buildings visible together. For a match, map buildings individually to the original and keep documented rows of houses or symmetrical gate towers.
 
-**统一楼号。** 每座拼装楼使用唯一的 `楼号·构件` 前缀，例如 `南街03·主体`、`南街03·屋顶·东坡`、`南街03·入口`、`南街03·窗02`。同一栋各层沿用楼号。用 `b.place_assembly(...)` 时传 `prefix="南街03·"` 并以构件名命名部件。主体与屋顶必标，入口、窗、侧翼、外梯、阳台按实标注。不要用同一个街区名合并数栋楼。整栋预制件单独查 ID，无需拆成拼装楼。
+**Use a unique building ID.** Name parts `buildingID·role`, for example `SouthStreet03·body`, `SouthStreet03·roof·east`, `SouthStreet03·entrance` and `SouthStreet03·window02`. Keep the same ID across floors. With `b.place_assembly(...)`, use `prefix="SouthStreet03·"` and name each part by role. Tag the body and roof, plus any doors, windows, wings, exterior stairs and balconies. A district name alone would merge multiple buildings. Check whole-building prefab IDs separately without splitting them into assemblies.
 
-**贴合后和交稿前各查一次。** 给原有 `audit_scene.py` 命令带上 `--request` 和 `--expected-assemblies N`，检查项包含 `composition`。N 取本阶段逐栋清单中应检查的拼装楼数，不从审计结果反推。核对 `assembly_names`、`assembly_count` 和 `assemblies_with_openings`。无门窗的敞亭只做整体比较。未识别、少标或合并的楼须先补正。只读旧工程不能改名时，逐栋对照清单和实景图补查缺口，注明自动检查覆盖范围。
+**Audit after fitting and before handoff.** Add `--request FILE` and `--expected-assemblies N` to the `audit_scene.py` command and include `composition`. Take N from the independent list of buildings assembled from parts at this stage. Reconcile `assembly_names`, `assembly_count` and `assemblies_with_openings` against that list. Compare open pavilions without doors or windows by overall form. Correct omitted, incomplete or merged labels. For read-only legacy projects, inspect uncovered buildings individually against the list and actual views, then document automated coverage.
 
-**逐组处理。** 看 `assembly_repetition_candidates` 中的楼号，同一栋可能出现在两类候选里。`shape` 表示至少两栋的主要构件相对位置和尺寸近似。脚本在楼栋局部坐标中按角色合并 10×10×10 网格的占用，比较主体、屋面等体量与门窗分布。切成多件的墙也可能被识别。较细的凹凸、高度差和不规则形体仍须从同机位对照。`opening_roof` 表示至少三栋的低层门窗与顶部屋面分布近似，即便楼层数不同也要复核。两项均为筛查线索，无法判断真实轮廓、视线遮挡或原型意图。没有候选也要看相邻街景和俯视图，尤其检查只增加楼层的变体和轮廓相同的异构拼法。
+**Review each group.** Read the IDs in `assembly_repetition_candidates`. One building can appear in both categories. A `shape` group contains at least two buildings with similar relative positions and sizes of main parts. The script combines occupancy by role on a local 10×10×10 grid and compares body and roof volumes and opening layouts. It can recognize walls split across pieces. Compare small reliefs, height differences and irregular forms from the same camera. An `opening_roof` group contains at least three buildings with similar low-level openings and upper roof patterns, including buildings of different heights. Both checks identify candidates. Inspect silhouettes, occlusion and reference intent visually. Even without flags, check nearby streets and overhead views for variants that only add floors or use different parts to make the same outline.
 
-每组记录楼号、同机位图、判断依据和处理结果。误报指出实际形体差别，有意重复给出原图位置或设计理由。无依据的同质化须改结构，重跑审计并复看原机位。漏检、列表截断或未复核的组不得按通过处理。
+For each group, record the building IDs, matched views, reasoning and outcome. Identify actual differences for false positives and cite the reference location or design reason for deliberate repeats. Revise unsupported copies structurally, rerun the audit and revisit the same cameras. Missing coverage, truncated lists and unreviewed groups block acceptance.
 
 ### Props, foliage and rocks
 
 Use arc_line over 0–360° or 360–0° for a full ring of evenly spaced instances. Partial arcs include both endpoints. Do not add a closing copy at the start of a full ring.
 - Modular structure (fence runs, wall panels, stair treads, roof tiles, lantern strings) may repeat; that is how it is designed to read.
-- 人工布景按服务面、挂点和来路定位置与朝向。批量前[比较整组摆法](./decoration-review.md#成组摆法与三项复核)，同屏与沿路多次出现的组合可用[布景查重](./dressing-repetition.md)定位。避免按序号循环配套，整组旋转后同样的左右关系依然可辨。
-- 山石沿地层和坡向衔接，按[林带与可种面](./planting.md#自然林地与城区树池)安排疏密。仅在朝向、承托和尺寸允许的范围内随机变化。
+- Place and orient props around their service side, attachment points and approach. [Compare complete group layouts](./decoration-review.md#arrange-groups-and-run-three-checks) before bulk placement. [Locate repeated dressing](./dressing-repetition.md) within the same frame and along a route. Avoid cycling through numbered kits. Rotating a group preserves its recognizable left-right relationships.
+- Connect rocks along strata and slope directions. Vary density according to [woodland and plantable surfaces](./planting.md#natural-woodland-and-urban-tree-pits). Keep random variation within the limits of orientation, support and scale.
 
 ### Repetition at a route decision
 
@@ -167,7 +167,7 @@ For a macro scene, verify the layout, fitted architecture and detail in three pa
 - In a stepped harbor, check quay and terrace connections. In a plains village, check level routes, spacing between dwellings and the open horizon. Carry forward the terrain features that fit the scene.
 
 ### Pass 2 — Architecture and fit
-- Fit the selected prefabs and check pivots, junctions and traversable routes. Complete the [assembled building review](#assembled-building-review) before dressing. Apply the [repetition budget](#reduce-asset-repetition-降低素材重复度): no building prefab more than twice unless the brief or reference calls for uniform rows.
+- Fit the selected prefabs and check pivots, junctions and traversable routes. Complete the [assembled building review](#assembled-building-review) before dressing. Apply the [repetition budget](#reduce-asset-repetition). Use each building prefab at most twice unless the brief or reference calls for uniform rows.
 - Run `audit_scene.py --checks integrity,grounding,coplanar,composition`. Pass `--composition-goal landmark`, `--composition-goal terraces` or `--composition-goal ridge` for each intended feature. Review the measurements alongside the renders.
 
 ### Pass 3 — Detail and lighting

@@ -15,6 +15,11 @@ import struct
 import sys
 from pathlib import Path
 
+if __package__:
+    from .prefab_id import HOST_PREFAB_ID, is_prefab_id
+else:
+    from prefab_id import HOST_PREFAB_ID, is_prefab_id
+
 
 ROOT = Path(__file__).resolve().parent / 'vendor_sources'
 sys.path.insert(0, str(ROOT / 'vendor' / 'format_support'))
@@ -224,7 +229,7 @@ def check_static_gia(blob, expected_entities=None, *, match_ids=False):
         core = _nested(entity, 1)
         reference = _nested(core, 2)
         tid = _single(entity, 4, 0)
-        if not isinstance(tid, int) or not 0 < tid <= 0xffffffff or tid == 10005018:
+        if not is_prefab_id(tid) or tid == HOST_PREFAB_ID:
             raise ValueError('Invalid prefab ID or empty-model host in static export')
         if (_single(core, 1, 0) != ident or _single(reference, 1, 0) != tid
                 or _single(core, 8, 0) != tid or _single(reference, 2, 0) != 1):
@@ -359,9 +364,9 @@ def build(entities, output, *, overwrite=False, source_name=None):
         original_ids.add(original_id)
         if ent.get('gia_parent_id') is not None:
             raise ValueError('Parented entities require explicit, verified hierarchy flattening')
-        if ent['prefab_id'] == 10005018:
+        if ent['prefab_id'] == HOST_PREFAB_ID:
             raise ValueError('Empty-model hosts are not supported by independent static export')
-        if not isinstance(ent['prefab_id'], int) or not 0 < ent['prefab_id'] <= 0xffffffff:
+        if not is_prefab_id(ent['prefab_id']):
             raise ValueError('Static entity requires a valid native prefab ID')
         if not ent['unit']['is_static']:
             raise ValueError('Dynamic entities cannot be converted to static without semantic loss')
@@ -397,14 +402,15 @@ def build(entities, output, *, overwrite=False, source_name=None):
     rest.append(w.len_field(3, (source_name or 'generated\\' + output.name).encode('utf-8')))
     payload = w.rebuild_message(assets + rest)
     blob = struct.pack('>5I', len(payload) + 20, 1, 0x326, 3, len(payload)) + payload + template_blob[-4:]
-    verification = check_static_gia(blob, expected)
+    # Compare source fields in order, then verify remapped IDs on the saved file.
+    verification = check_static_gia(blob, entities)
     if not verification['passed']:
         raise ValueError('Static export readback failed: ' + '; '.join(verification['errors']))
     if output.exists() and not overwrite:
         raise FileExistsError(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(blob)
-    verification = check_static_gia(output.read_bytes(), expected)
+    verification = check_static_gia(output.read_bytes(), expected, match_ids=True)
     if not verification['passed']:
         raise ValueError('Saved static export readback failed: ' + '; '.join(verification['errors']))
     return {'expected_entities': expected, 'mapping': mapping, 'verification': verification,

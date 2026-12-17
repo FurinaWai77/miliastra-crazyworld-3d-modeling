@@ -33,6 +33,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
+from offline_gia.prefab_id import HOST_PREFAB_ID, is_prefab_id, parse_prefab_id
 from output_paths import validate_outputs
 
 # ---------------------------------------------------------------------------
@@ -48,7 +49,6 @@ DEFAULT_GIA_VERSION = "6.7.0"
 WIRE_TRANSFORM_TOLERANCE = 1e-4
 ENVIRONMENT_ASSET_TYPE = 49
 
-HOST_PREFAB_ID = 10005018
 DEFAULT_SHELL_ID = 1402
 MAX_DECORATIONS_PER_PARENT = 999
 DEFAULT_HOST_NAME_PREFIX = "SceneGroup"
@@ -355,7 +355,7 @@ def normalize_input_document(data: Any) -> tuple[list[dict[str, Any]], list[str]
             if mixed:
                 raise ValueError(f"Entity #{idx} has component-only field(s): {sorted(mixed)}")
             eid = int(ent.get("entity_id", DEFAULT_ENTITY_ID_START + idx))
-            pid = int(ent["prefab_id"])
+            pid = parse_prefab_id(ent.get("prefab_id"))
             parent_id = ent.get("gia_parent_id")
             if parent_id is not None:
                 parent_id = int(parent_id)
@@ -399,18 +399,12 @@ def normalize_input_document(data: Any) -> tuple[list[dict[str, Any]], list[str]
         mixed = {"visibility", "display", "unit"} & item.keys()
         if mixed:
             raise ValueError(f"Item #{idx} has entity-only field(s): {sorted(mixed)}")
-        raw_pid = item.get("prefab_id", item.get("template_id", item.get("type_id", item.get("shape", item.get("type")))))
+        raw_pid = _single_input(item, ("prefab_id", "template_id", "type_id", "shape", "type"), None)
         if raw_pid is None:
             raise ValueError(f"Item #{idx} missing prefab_id/template_id/shape")
-        if isinstance(raw_pid, int):
-            pid = raw_pid
-        elif isinstance(raw_pid, str) and raw_pid.isdigit():
-            pid = int(raw_pid)
-        else:
-            key = str(raw_pid).strip().lower()
-            pid = SHAPE_TO_PREFAB_ID.get(key) or SHAPE_TO_PREFAB_ID.get(str(raw_pid).strip())
-            if pid is None:
-                raise ValueError(f"Unknown primitive shape/prefab_id: {raw_pid!r}")
+        if isinstance(raw_pid, str):
+            raw_pid = SHAPE_TO_PREFAB_ID.get(raw_pid.strip().lower(), raw_pid)
+        pid = parse_prefab_id(raw_pid)
 
         eid = int(item.get("entity_id", item.get("object_id", DEFAULT_ENTITY_ID_START + idx)))
         name = str(item.get("name", item.get("id", f"Part_{idx + 1}")))
@@ -695,6 +689,8 @@ def encode_gia_bytes(
     by_id: dict[int, dict[str, Any]] = {}
     for ent in entities:
         eid = int(ent["entity_id"])
+        if not is_prefab_id(ent.get("prefab_id")):
+            raise ValueError(f"Invalid native prefab_id for entity {eid}")
         if not (1 <= eid <= 0xFFFFFFFF):
             raise ValueError(f"entity_id out of uint32 range: {eid}")
         if eid in by_id:
@@ -835,16 +831,21 @@ def decode_gia_bytes(data: bytes) -> dict[str, Any]:
     decoration_meta = {}
 
     for f in top:
-        if f.number == 1 and f.wire_type == 2:
-            asset = parse_wire(bytes(f.value))
-            atype = _first_varint(asset, 5)
-            meta = parse_wire(_first_bytes(asset, 1) or b"")
-            asset_id = _first_varint(meta, 4)
-            name = (_first_bytes(asset, 3) or b"").decode("utf-8", errors="replace")
-            prefab = atype == 1 and _first_bytes(asset, 11) is not None
-            if atype != 3 and not prefab:
-                other_assets.append({"asset_type": atype, "asset_id": asset_id, "name": name})
-                continue
+        if f.number not in (1, 2):
+            continue
+        if f.wire_type != 2:
+            raise WireError("Invalid GIA asset record")
+        asset = parse_wire(bytes(f.value))
+        atype = _first_varint(asset, 5)
+        raw_meta = _first_bytes(asset, 1) or b""
+        meta = parse_wire(raw_meta)
+        asset_id = _first_varint(meta, 4)
+        name = (_first_bytes(asset, 3) or b"").decode("utf-8", errors="replace")
+        prefab = f.number == 1 and atype == 1 and _first_bytes(asset, 11) is not None
+        if not prefab and (f.number, atype) not in ((1, 3), (2, 28)):
+            other_assets.append({"asset_type": atype, "asset_id": asset_id, "name": name})
+            continue
+        if f.number == 1:
             dep_ids = [
                 int(_first_varint(parse_wire(bytes(df.value)), 4) or 0)
                 for df in asset
@@ -857,6 +858,8 @@ def decode_gia_bytes(data: bytes) -> dict[str, Any]:
                 if (not eid or eid != asset_id or _first_varint(meta, 2) != 1 or _first_varint(meta, 3) != 1
                         or _first_bytes(asset, 12) is not None):
                     raise WireError("Invalid prefab identity or payload")
+                if [field for field in core if field.number == 10] != [WireField(10, 0, 1)]:
+                    raise WireError("Expected static prefab field 11.1.10 = 1")
                 prefab_ids.add(eid)
                 prefab_deps[eid] = [df.value for df in asset if df.number == 2 and df.wire_type == 2]
                 pid = int(_first_varint(core, 2) or 0)
@@ -865,6 +868,8 @@ def decode_gia_bytes(data: bytes) -> dict[str, Any]:
                 pid = int(_first_varint(ed, 4) or _first_varint(core, 8) or 0)
                 shell_id = int(_first_varint(ed, 2, DEFAULT_SHELL_ID))
                 variant = int(_first_varint(ed, 3, 0) or 0)
+            if not is_prefab_id(pid):
+                raise WireError(f"Invalid native prefab_id for entity {eid}")
             properties = 6 if prefab else 5
 
             is_static = False
@@ -904,16 +909,13 @@ def decode_gia_bytes(data: bytes) -> dict[str, Any]:
                 "unit": {"is_static": is_static},
                 **comps,
             })
-        elif f.number == 2 and f.wire_type == 2:
-            asset = parse_wire(bytes(f.value))
-            atype = _first_varint(asset, 5)
-            if atype != 28:
-                continue
-            name = (_first_bytes(asset, 3) or b"").decode("utf-8", errors="replace")
+        else:
             wrapper = parse_wire(_first_bytes(asset, 21) or b"")
             body = parse_wire(_first_bytes(wrapper, 1) or b"")
             did = int(_first_varint(body, 1) or 0)
             pid = int(_first_varint(body, 2) or 0)
+            if not is_prefab_id(pid):
+                raise WireError(f"Invalid native prefab_id for decoration {did}")
             owner_id = None
             for pf in body:
                 if pf.number == 4 and pf.wire_type == 2:
@@ -924,8 +926,6 @@ def decode_gia_bytes(data: bytes) -> dict[str, Any]:
             components = [bytes(cf.value) for cf in body if cf.number == 5 and cf.wire_type == 2]
             comps = _decode_components(components)
             if owner_id in prefab_ids:
-                raw_meta = _first_bytes(asset, 1) or b""
-                meta = parse_wire(raw_meta)
                 if (_first_varint(meta, 2) != 1 or _first_varint(meta, 3) != 14 or _first_varint(meta, 4) != did
                         or _first_varint(body, 3) != 1 or _first_bytes(body, 11) is None
                         or _first_bytes(body, 12) is not None):
@@ -972,6 +972,8 @@ def verify_gia_roundtrip(expected_entities: Sequence[dict[str, Any]], gia_bytes:
 def _verify_decoded_gia(expected_entities: Sequence[dict[str, Any]], decoded: dict[str, Any]) -> dict[str, Any]:
     actual_list = decoded["entities"]
     errors: list[str] = []
+    if decoded["prefab_count"] and decoded["other_assets"]:
+        errors.append("Static prefab contains unexpected assets")
 
     if len(actual_list) != len(expected_entities):
         errors.append(f"Entity count mismatch: expected {len(expected_entities)}, got {len(actual_list)}")
@@ -1378,9 +1380,7 @@ def export_request_to_gia(
         try:
             tmp_p.unlink(missing_ok=True)
             static_res = static_export.build(entities, tmp_p, overwrite=True, source_name=f"generated\\{out_p.name}")
-            verification = static_export.check_static_gia(tmp_p.read_bytes(), entities)
-            if not verification["passed"]:
-                raise RuntimeError(f"Static .gia wire verification failed: {verification['errors']}")
+            verification = static_res["verification"]
             os.replace(tmp_p, out_p)
         finally:
             tmp_p.unlink(missing_ok=True)
@@ -1565,7 +1565,7 @@ def _extract_request_from_blend(
         helper_py = Path(td) / "extract_req.py"
         helper_py.write_text(
             "\n".join([
-                "import os, sys, bpy",
+                "import json, os, sys, bpy",
                 f"sys.path.insert(0, {str(detected_host)!r})",
                 f"os.environ['MILIASTRA_ASSET_LIBRARY_ROOT'] = {str(lib_root or '')!r}",
                 "import miliastra_ugc",
@@ -1573,11 +1573,14 @@ def _extract_request_from_blend(
                 "    miliastra_ugc.register()",
                 f"bpy.ops.wm.open_mainfile(filepath={str(blend_path.resolve())!r}, use_scripts=False)",
                 "from miliastra_ugc.scene import load_base_scene, transform_rows",
-                "from miliastra_ugc.runtime import build_gia_export_payload",
+                "sys.dont_write_bytecode = True",
+                f"sys.path.insert(0, {str(script_dir)!r})",
+                "from scene_builder import plugin_request",
                 "base = load_base_scene(bpy.context.scene)",
                 "rows = transform_rows(bpy.context.scene)",
-                f"payload = build_gia_export_payload(base, rows, export_mode={export_mode!r})",
-                f"open({str(tmp_req)!r}, 'wb').write(payload)",
+                f"doc = plugin_request(bpy.context.scene, base, rows, {export_mode!r})",
+                f"with open({str(tmp_req)!r}, 'w', encoding='utf-8') as output:",
+                "    json.dump(doc, output, ensure_ascii=False)",
             ]),
             encoding="utf-8",
         )

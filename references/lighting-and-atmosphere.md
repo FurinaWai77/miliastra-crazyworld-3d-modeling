@@ -1,36 +1,36 @@
-# 光影、环境与使用痕迹
+# Lighting, atmosphere and signs of use
 
-灯光负责说明体积、时间与方向。先约定玩家在哪一步需要认出什么，再安排亮面。这里的预设用于 Blender 比较，游戏实际光照、雾、水面和动态表现需要单独验证。
+Lighting conveys volume, time of day and direction. Decide what the player needs to recognize at each step before arranging the lit surfaces. These presets are for comparisons in Blender. Verify actual in-game lighting, fog, water surfaces and dynamic effects separately.
 
-## 先安排受光面
+## Plan which surfaces receive light first
 
-以夜市为例。路口要找到热食摊，走近后要认出取餐台。先让亮棚底托住暗招牌边，再让操作台亮过相邻空桌。摊位之间留一小段暗墙。若灯笼很亮但照不到台面，先看灯与棚沿、柜台的前后位置。把每根灯柱都加亮会让远处的出口失去方向。
+At a night market, for example, the player needs to find a hot food stall from the intersection and recognize the pickup counter on approach. Let the bright underside of the canopy set off the dark edge of the sign, then make the worktop brighter than the empty table beside it. Leave a short stretch of dark wall between stalls. If the lanterns shine brightly but miss the worktop, first check how far forward or back they sit relative to the canopy edge and counter. Brightening every lamppost makes the distant exit harder to locate.
 
-1. 固定玩家镜头和曝光。先看普通光下的开口、台面厚度、路缘与支撑。缺少这些线索时优先改结构，受限于只调色的委托则记录限制。
-2. 切到目标时段。指出亮源、实际接光的面、附近保留的暗面。缩图看先认出哪里，同图灰阶看主要边界；逐步揭示和低对比气氛可以保留。
-3. 判断问题来自光还是材质。调色时锁光，调光时锁材质和几何。光照实验用[同机位对照](art-comparisons.md)的 `--lighting-study`，前后都保留原始渲染。重要线路在普通光下还应有开口、台阶或标志指引。
+1. Lock the player camera and exposure. Start in ordinary light and check openings, countertop thickness, curbs and supports. If these cues are missing, fix the structure first. For a color-only brief, record the limitation.
+2. Switch to the target time of day. Identify the light source, the surface it actually illuminates and a nearby surface left dark. Check what you recognize first in a thumbnail and inspect the main boundaries in a grayscale copy of the same image. Keep gradual reveals and deliberately low-contrast moods.
+3. Determine whether the issue comes from lighting or materials. Lock lighting when adjusting color. Lock materials and geometry when adjusting light. Use `--lighting-study` from the [fixed-camera comparison guide](art-comparisons.md) for lighting tests and keep the original renders from before and after each change. Important routes should also have openings, steps or signs to guide players in ordinary light.
 
-| 意图 | 预览起点 | 优先调整 | 何时停手 |
+| Intent | Starting preset | Adjust first | When to stop |
 |---|---|---|---|
-| 晴天街道 | `day` | 用檐口影说明板厚，入口背光时保留侧墙或门框亮边 | 街口辨认门洞，走近能看出第一步 |
-| 阴天、雨后 | `overcast` | 靠连续湿石面和檐下干区区分内外，树下暗部连片 | 去掉反光仍能读出岸线、台阶与通路 |
-| 黄昏港口 | `dusk` | 让棚与船桅形成清楚的剪影，码头尽头保留一处暖色落点 | 近处窗带不切碎远景，能分清岸边和水 |
-| 夜市、月夜 | `night` | 市集按摊成组，月夜把亮部留给台阶外缘与开阔水面 | 在行进方向能找到下一处线索，暗部仍有层次 |
-| 洞穴、室内 | `interior` | 从门洞、天井或服务台找受光面，保留前后两层明暗 | 顶盖完整时能认出主景和退路，剖视只用于查结构 |
-| 雪景、雾景 | `overcast` | 远山降低细节，雪面靠冷暖与转折分层，近处留尺度参照 | 全图缩小后能区分地面与远坡，避免一片纯白 |
-| 幻想庭院 | 选与时段相近的预设 | 让一个异常现象支配周边，如发光树下朝向树心的座位和环形开口 | 临时弱化辉光仍能认出树心和接近方向 |
+| Sunny street | `day` | Use eave shadows to show slab thickness. Keep a bright edge on a side wall or door frame when the entrance is backlit. | The doorway is recognizable from the intersection and the first step is visible on approach. |
+| Overcast or after rain | `overcast` | Distinguish outside from inside with continuous wet stone and dry areas under the eaves. Connect the shadows under trees. | The shoreline, steps and paths remain clear with reflections removed. |
+| Harbor at dusk | `dusk` | Give shelters and masts clear silhouettes. Keep one warm accent at the end of the pier. | Nearby window bands leave the distant view intact and the shore is distinct from the water. |
+| Night market or moonlit night | `night` | Group market lighting by stall. In moonlight, reserve highlights for outer step edges and open water. | The next cue is visible in the direction of travel and shadows retain depth. |
+| Cave or interior | `interior` | Look for lit surfaces at a doorway, light well or service desk. Preserve distinct light and dark values in the foreground and background. | With the roof intact, the focal point and way back are clear. Use a cutaway only to inspect structure. |
+| Snow or fog | `overcast` | Reduce detail on distant mountains, separate snowy surfaces through temperature and changes of plane, and keep a nearby scale reference. | The ground and distant slopes remain distinct when the whole image is reduced, avoiding a field of pure white. |
+| Fantasy courtyard | Choose the preset closest to the time of day | Let one unusual feature shape its surroundings. For example, arrange seats facing the heart of a glowing tree and leave a circular opening under it. | The tree's center and the approach remain clear when you temporarily reduce the glow. |
 
-`dusk`、`night`、`interior` 可在灯具附近增加预览点光。新增灯具会同时改变照明条件。检查 [原生外观字段](backend-compatibility.md)与 WebGL。只在展示照明下成立的部分要明确标出。
+`dusk`, `night` and `interior` can add preview point lights near fixtures. Adding fixtures also changes the lighting conditions. Check the [native appearance fields](backend-compatibility.md) and WebGL. Clearly flag effects that work only under presentation lighting.
 
-## 从一个动作推导一组环境
+## Build a group of environmental details around one action
 
-问“谁刚刚在这里做了什么，下一步往哪走”。将动作拆成物资来源、工作面、去向。三个位置可以共用一个物件，不必按清单添满。
+Ask “Who just did what here, and where will they go next?” Trace the action from the source of supplies to the work surface and then to the destination. A single object can serve all three roles. Add only what the scene needs.
 
-| 场所 | 物件间的关系 | 应保留的空处 |
+| Place | Relationships between objects | Space to keep open |
 |---|---|---|
-| 渔村修船台 | 长料顺台架靠岸，余料归在切割端，短推车朝出库方向 | 从船身到岸边的搬运带 |
-| 雨后茶亭 | 湿色止于滴水线，凳脚在干区，杯盘靠坐席能触到的边 | 面向水的视线和进出座位的空间 |
-| 旧山道 | 石层沿同一大方向延伸，外弯见冲刷，低洼处聚水草，踏步中段露石 | 常走的路径和转折处的落脚点 |
-| 新展馆 | 把票务、等候、展品各自成组，金属收边只落在受力或常触位置 | 展品周围的完整背景与排队回转区 |
+| Boat repair platform in a fishing village | Long stock lies along the shoreside supports, offcuts collect at the cutting end and a short cart faces the way out of storage. | The carrying route between hull and shore |
+| Tea pavilion after rain | The wet color stops at the drip line. Stool legs stand in the dry area and cups and plates sit near the edge within reach of seated guests. | Sightlines to the water and room to get in and out of seats |
+| Old mountain path | Rock strata run in a common direction. Outer bends show erosion, aquatic plants gather in damp hollows and exposed stone shows through the middle of the steps. | The well-traveled path and footholds at turns |
+| New exhibition hall | Group ticketing, waiting and exhibits separately. Place metal trim only where surfaces bear loads or receive frequent contact. | An uninterrupted backdrop around the exhibits and room for the queue to turn |
 
-**自然环境先找一个原因**。风口看树冠偏向，坡脚看水与碎石汇集，岸边区分流急的冲刷面和背水的浅湾。近处做一处能解释原因的接触细节，中景重复成组关系，远处只保留地形大线。人工堤岸、整齐树阵、新建场所按设计保留规整与洁净。用[装饰复查](decoration-review.md)确认这些安排没有堵住通路。
+**Start with a cause in natural settings.** Look for crowns leaning in the wind at exposed passes, water and rubble collecting at the foot of slopes, and a contrast between eroded banks in fast currents and sheltered shallow coves. Model one close-up contact detail that explains the cause. Repeat the relationships in groups in the middle distance and keep only the broad terrain contours far away. Preserve the intended regularity and cleanliness of engineered embankments, formal rows of trees and new construction. Use the [decoration review](decoration-review.md) to verify that these arrangements leave routes clear.

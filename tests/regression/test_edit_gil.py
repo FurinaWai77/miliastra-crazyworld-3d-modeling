@@ -71,6 +71,15 @@ class GilTests(unittest.TestCase):
         self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
         self.assertNotIn(b"Traceback", result.stderr)
 
+    def test_reject_invalid_prefab_ids_before_preview_or_write(self):
+        request = self.root / "invalid.json"
+        for value in (True, 0, 1.5, 2**32):
+            with self.subTest(value=value):
+                request.write_text(json.dumps({"components": [{"prefab_id": value}]}), encoding="utf-8")
+                self.cli("gil-prefab", "--dry-run", request=request, ok=False)
+        self.cli("gil-place", "--at", "1", "2", "3", "90", "--out", self.out, request=request, ok=False)
+        self.assertFalse(self.out.exists())
+
     def test_prefab_then_place_twice(self):
         self.cli("gil-prefab", "--out", self.out)
         first = self.out.read_bytes()[20:-4]

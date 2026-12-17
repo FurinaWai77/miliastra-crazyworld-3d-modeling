@@ -1,4 +1,4 @@
-# Scenic Composition · 观景选材与排布
+# Scenic Composition
 
 Use this guide for scenery-led maps, overlooks, photo spots, and scenic moments in gameplay maps. Apply it to the relevant viewing areas. Keep traversal requirements from the [roads and terrain guide](./roads-and-terrain.md) where they apply.
 

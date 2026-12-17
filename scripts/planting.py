@@ -13,15 +13,27 @@ BEDS = {
     20002822: (1.25, .348, .02), 20002821: (.55, 2.197, .02),
     20002002: (.34, .824, .10), 20003382: (.52, 2.056, .02),
 }
-_ROOTED = re.compile(r"乔木|竹子|灌木|花丛|草丛|菌丛|花卉|花朵|荆棘|_Tree_|_Grass_|^地栽·", re.I)
+_ROOTED = re.compile(r"乔木|竹子|灌木|花丛|草丛|菌丛|花卉|花朵|荆棘|_Tree_|_Grass_", re.I)
+# The library's 植被 category also includes empty containers and frames.
+_FOLIAGE = re.compile(r"藤蔓(?!架)|攀缘植物|荷[花叶]|莲[花叶]|睡莲|水草|盆栽(?!架)|盆景|树枝|树木枝杈|_Lvy_", re.I)
 _ROAD = re.compile(r"道路|路面|铺路|铺面|石质平台|石阶|台阶|楼梯|步道|桥面|栈道|街面|地砖|路缘|road|walkway|paving|stair", re.I)
 
 
 PLANTERS = {20002822, 20002821, 20002002, 20003382}
+_ROOT_PREFIXES = ("Rooted·", "地栽·")
+_FOLIAGE_PREFIXES = ("Foliage·", "植被·")
 
 
 def is_rooted(name, catalog_name):
-    return name.startswith("地栽·") or bool(_ROOTED.search(catalog_name or name))
+    # Only one part of a voxel plant carries its ground contact.
+    if name.startswith(_FOLIAGE_PREFIXES):
+        return False
+    return name.startswith(_ROOT_PREFIXES) or bool(_ROOTED.search(catalog_name or name))
+
+
+def is_vegetation(name, catalog_name):
+    return (name.startswith(_FOLIAGE_PREFIXES) or is_rooted(name, catalog_name)
+            or bool(_FOLIAGE.search(catalog_name or name)))
 
 
 def surface_issue(pid, description, local_point):
@@ -39,7 +51,7 @@ def surface_issue(pid, description, local_point):
 
 
 def check_planting(vertices, triangles, boxes, names, meta, catalog, mesh, inverse, limit):
-    """Exclude all foliage before casting so coincident root faces cannot mask the ground."""
+    """Exclude ground plants and marked subparts so low foliage cannot mask the ground."""
     from mathutils.bvhtree import BVHTree
     from mathutils import Vector
 
@@ -48,10 +60,14 @@ def check_planting(vertices, triangles, boxes, names, meta, catalog, mesh, inver
         return int(pid or 0), label or names.get(key, str(key))
 
     plants = {}
+    foliage = set()
     for key in boxes.keys() | meta.keys():
         pid, name = info(key)
         if is_rooted(name, catalog.get(pid)):
             plants[key] = (pid, name)
+            foliage.add(key)
+        elif name.startswith(_FOLIAGE_PREFIXES):
+            foliage.add(key)
 
     bvh = None
     down = Vector((0, 0, -1))
@@ -59,7 +75,7 @@ def check_planting(vertices, triangles, boxes, names, meta, catalog, mesh, inver
         points, faces, owners = mesh
         surfaces, keys = [], []
         for face, owner in zip(faces, owners):
-            if owner not in plants:
+            if owner not in foliage:
                 surfaces.append(face)
                 keys.append(owner)
         if surfaces:

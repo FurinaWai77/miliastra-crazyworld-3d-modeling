@@ -1,45 +1,45 @@
-# 同机位美术诊断
+# Diagnose visual issues from the same camera
 
-先指出**该机位应该看见的具体部位**。从下面挑一个最相似的问题，只改一个原因，再回到原位验证。需要的文件和命令在本页下方。
+First identify **the exact part that should be visible from this camera**. Choose the closest example below, change one cause at a time, and verify from the original viewpoint. The files and commands are at the bottom of the page.
 
-## 展馆入口 · 配色能解决遮挡吗
+## Gallery entrance · Can color fix an occlusion?
 
-委托为“从正门认出完整的红色圆盘，保留展板、展品、建筑和相机”。图中每一行左边是修改前，右边是修改后。依次看原色、灰阶、同一区域的局部。
+The brief was “Make the full red disc recognizable from the main entrance. Keep the display panel, exhibits, architecture, and camera.” Each row shows the original on the left and the revision on the right. Compare the full-color views, then grayscale, then crops of the same area.
 
-![门口的深色展板遮住圆盘大半。把展板移到左侧后，圆盘的外轮廓和底座同时露出。](../assets/gallery/entry.webp)
+![A dark display panel at the entrance hides most of the disc. Moving the panel to the left reveals both the disc's outline and its base.](../assets/gallery/entry.webp)
 
-- **可见事实**　左图的红色很醒目，但展板右边缘切进圆盘。灰阶中前板和背墙都暗，露出的弧线很短。只把圆盘调亮仍会留下切口。
-- **改变一项**　展板连底座从 X = −0.42 m 平移到 −3.28 m。上方檐口、柱列、主景与光照不动。右图正门能读到圆盘轮廓和浅色基座。
-- **复核**　横向 240 点采样，正门的圆盘可见采样由 218/982 到 972/982，原来主要被 `panel_face` 与 `panel_trim` 遮挡。侧面的两版均为 1302/1315。支座与圆盘底边相接，保留这一小处遮挡。侧面看得清，无法保证正面也成立。
-- **例外**　若用户要求只改颜色，则保持展板位置，说明遮挡限制。若要入内才揭示主景，在揭示机位检查。数字用于定位原因，不能作为通用通过线。
+- **Observation.** The red stands out on the left, but the panel's right edge cuts into the disc. In grayscale, both the foreground panel and the back wall look dark, with only a short arc visible. Brightening the disc alone would leave the outline interrupted.
+- **One change.** Move the panel and its base together from X = −0.42 m to −3.28 m. Keep the overhead eaves, colonnade, main exhibit, and lighting fixed. In the right image, the disc's outline and pale base are visible from the main entrance.
+- **Verification.** At 240 samples across the image, visible samples of the disc from the entrance rose from 218/982 to 972/982. The main original occluders were `panel_face` and `panel_trim`. Both side views measured 1302/1315. Keep the slight occlusion where the support meets the bottom of the disc. A clear side view alone cannot establish visibility from the front.
+- **Exceptions.** If the user allows only color changes, keep the panel in place and explain the visibility constraint. If the main exhibit should appear only after entry, check the view at the intended reveal. Use the measurements to identify the cause. They provide no universal pass threshold.
 
-**再看审计中的两个悬空候选。** 这组模型使用轴对齐的长方体。向下抽样会错过挑檐下方的四根细柱，也看不到檐口侧贴的铜边。用实际网格检查，两版柱顶和 `roof_porch` 底面都在 Z = 4.38 m，四个柱头都落在檐板范围内。`beam_lip` 后面与檐板前面同在 Y = −0.65 m，高度在檐板厚度内。保留接触关系并记下复核结果。不要为消警告移动结构或把它们标成有意漂浮。此处的外接框复核只适合这组未旋转的实心长方体。
+**Recheck the two potential floating parts in the audit.** This model uses axis-aligned boxes. Downward sampling can miss the four slender columns beneath the overhang and the copper trim attached to the side of the eaves. In both versions, the actual meshes put the column tops and the underside of `roof_porch` at Z = 4.38 m, with all four capitals inside the eave slab's footprint. The back of `beam_lip` and the front of the slab both lie at Y = −0.65 m, with the trim within the slab's vertical extent. Keep these contacts and record the findings. Never move the structure or mark the parts as intentionally floating just to silence warnings. This bounding-box check is valid only for these unrotated solid boxes.
 
-## 换一种问题再判断
+## Choose a comparison for a different problem
 
-| 对照 | 画面中发生了什么 | 先做的试验 | 不该破坏什么 |
+| Comparison | What changed in the view | First test | What to preserve |
 |---|---|---|---|
-| [弯道对照](road-bend-example.md) | 最窄处居中净宽从 2.88 m 到 4.78 m，外侧另有灯笼指向弯道 | 隐藏灯笼复看方向，净宽用实测判断。原案例同时改了护栏、种植与路标，不能把变宽归功于灯笼 | 4 m 目标通道与弯外护栏支撑 |
-| [地铁口配色](building-art-cases.md) | 前景横条变黄后更像一道路障 | 固定颜色，另试将横条压薄或嵌入铺地，再看第一步。此处是待试的几何方案 | 只准改色时保留厚度与位置 |
-| [石门与机关](room-entry-example.md) | 门外只露出部分方碑，进门后能看清方碑和底座 | 先核对目标是门外即见还是逐步揭示。后者在门外检查开口，进入后检查方碑 | 机关位置和实际行走高度 |
-| [连续回廊](macro-worldbuilding-guide.md#repetition-at-a-route-decision) | 扶栏跨过门前，玩家无法进入 | 仅在落脚处断开一跨，从上一个转折复看 | 其余跨距、柱列的节奏与临空边防护 |
-| [双涵道勘探艇](hero-props.md) | 降件时容易让环口合成实心饼 | 先合并次要叶片，再比较俯视的通孔、侧视的首尾 | 叶轮支架和翼根的真实连接 |
+| [Road bend](road-bend-example.md) | The narrowest centered clearance increased from 2.88 m to 4.78 m. A lantern on the outside also marks the curve. | Hide the lantern to reassess direction. Measure the clearance directly. The example changed railings, planting, and wayfinding cues together, so the lantern cannot take credit for the extra width. | The 4 m target passage and supports for the outer railing |
+| [Subway entrance colors](building-art-cases.md) | The foreground strip looks more like a barrier after turning yellow. | Keep the colors fixed, try thinning the strip or recessing it into the paving, and check the first step again. These geometry changes still need testing. | Thickness and position when only color edits are allowed |
+| [Stone doorway and Hydro Monument](room-entry-example.md) | Only part of the monument is visible outside. The monument and its base become clear after entry. | Confirm whether the goal is immediate visibility or a gradual reveal. For the latter, check the opening from outside and the monument after entering. | The mechanism's position and the actual walking surface elevation |
+| [Continuous gallery](macro-worldbuilding-guide.md#repetition-at-a-route-decision) | A railing crosses the doorway and blocks entry. | Open only one bay at the landing and look again from the preceding turn. | The other spans, the rhythm of the columns, and protection along exposed edges |
+| [Twin-duct survey craft](hero-props.md) | Cutting the part count can turn the duct openings into solid discs. | Merge secondary blades first, then compare the openings from above and the bow and stern from the side. | Actual connections at the rotor supports and wing roots |
 
-## 用自己的两次渲染比较
+## Compare two renders of your own
 
-从技能根目录执行。两次在不同目录使用 `render_preview.py`，为必需机位重复传 `--require-vista entry` 等参数。按图任务换成 `ref_match`。只要一个必需机位缺失、重复或数据无效，先修机位再继续。每次渲染完成后保留 `render_manifest.json` 和相邻 PNG。
+Run from the skill root. Use separate output directories for the two `render_preview.py` runs. Repeat `--require-vista entry` with each required camera name. For reference matching, use `ref_match`. If any required camera is missing, duplicated, or invalid, fix it before proceeding. After each render, keep `render_manifest.json` and the PNGs beside it.
 
 ```powershell
 python -B scripts/compare_vistas.py work/baseline work/final --vista entry --out work/entry.png
 ```
 
-对照脚本需要 Pillow。它按原始机位名检查清单、文件校验值、取景、分辨率、灯光和色彩设置，输出两列彩色和灰阶小图。可加 `--crop X Y 宽 高`，从原图左上角按像素截取同一局部。仅比较光照时加 `--lighting-study` 允许灯和背景改变，仍固定镜头和曝光。它无法证明只改动了某个物件，局改需另核源数据。比较图生成后仍须实际看图。按图还原另把用户目标与两个阶段分别对照。
+The comparison script requires Pillow. It uses the original camera names to check the manifests, file checksums, framing, resolution, lighting, and color settings, then outputs two columns of color and grayscale thumbnails. Add `--crop X Y WIDTH HEIGHT` to extract the same region in pixels from the top-left corner of each original. For a lighting-only study, use `--lighting-study` to allow changes to lights and the background while holding the camera and exposure fixed. The script cannot prove that only one object changed. Check source data separately for local edits. Inspect the comparison image after generating it. For reference matching, also compare the user's target with each stage separately.
 
-清单只比较已记录的设置，例如灯型、能量、位置、阴影开关、太阳角度和灯面尺寸。自定义灯光节点、世界节点、合成处理和外部贴图还需另行核实。
+The manifest comparison covers only recorded settings such as light type, energy, position, shadow toggle, sun angle, and area light dimensions. Verify custom light nodes, world nodes, compositing, and external textures separately.
 
-## 复做展馆案例
+## Reproduce the gallery example
 
-用[环境检查](getting-started.md#resolve-the-blender-executable)找到 Blender。示例为基础图元教学片段，生成两份独立的工程、机位和诊断，输出在工作目录。最后一条命令也可用于从源码重新生成图版。
+[Locate Blender](getting-started.md#resolve-the-blender-executable) with the environment check. This short example uses basic primitives to generate two independent sets of project files, camera views, and diagnostics in the working directory. The final command also regenerates the comparison sheet from the source renders.
 
 ```powershell
 $blender = (python -B scripts/doctor.py --skip-blender-probe --json | ConvertFrom-Json).blender.path
@@ -53,4 +53,4 @@ foreach ($stage in @('blocked','clear')) {
 python -B scripts/compare_vistas.py work/gallery/blocked/views work/gallery/clear/views --vista entry --crop 216 114 368 224 --out work/gallery/entry.webp
 ```
 
-[检查脚本的采样范围与局限](visibility.md) · [展馆源码](../examples/gallery/build.py) · [完整审计](geometry-and-visual-qa.md)
+[Sampling coverage and limitations](visibility.md) · [Gallery source](../examples/gallery/build.py) · [Full audit](geometry-and-visual-qa.md)

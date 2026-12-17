@@ -1,6 +1,7 @@
 """Exercise real prefab bytes, including the distinction between a prefab and a placed entity."""
 import json
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
@@ -9,6 +10,7 @@ import unittest
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import export_gia as gia
+from offline_gia.vendor_sources.vendor.format_support.format_core.protobuf import wire as w
 
 
 def asset(n, kind="building"):
@@ -57,6 +59,50 @@ class PrefabExportTests(unittest.TestCase):
         bad = data.replace(b"\xb0\x1f\x81\x80\x80\x82\x04", b"\xb0\x1f\x82\x80\x80\x82\x04", 1)
         with self.assertRaises(gia.WireError):
             gia.decode_gia_bytes(bad)
+
+    def test_reject_invalid_model_ids_before_writing(self):
+        for key in ("entities", "components"):
+            for value in (True, False, 0, -1, 1.5, "0", 2**32, "4294967296"):
+                for backend in ("static", "grouped", "prefab", "legacy"):
+                    with self.subTest(key=key, value=value, backend=backend):
+                        with self.assertRaisesRegex(ValueError, "prefab_id"):
+                            gia.export_request_to_gia({key: [{"prefab_id": value}]}, self.out, backend=backend)
+                        self.assertFalse(self.out.exists())
+        for key in ("prefab_id", "template_id", "type_id", "shape", "type"):
+            with self.subTest(alias=key), self.assertRaises(ValueError):
+                gia.normalize_input_document([{key: True}])
+        parts, _ = gia.normalize_input_document([
+            {"template_id": "10009001"}, {"shape": "Cube"}, {"type": "长方体"},
+            {"type_id": 1}, {"prefab_id": "4294967295"},
+        ])
+        self.assertEqual([e["prefab_id"] for e in parts], [10009001] * 3 + [1, 2**32 - 1])
+
+    def test_strict_prefab_rejects_extra_asset_and_changed_core(self):
+        doc = asset(1)
+        src = self.out.with_suffix(".json")
+        src.write_text(json.dumps(doc), encoding="utf8")
+        gia.export_request_to_gia(doc, self.out)
+        data = self.out.read_bytes()
+        extra = gia._w_bytes(2, gia._w_varint(5, 27))
+        payload = data[20:-4] + extra
+        mixed = struct.pack(">I", len(payload) + 20) + data[4:16] + struct.pack(">I", len(payload)) + payload + data[-4:]
+        self.assertEqual(gia.decode_gia_bytes(mixed)["other_assets"][0]["asset_type"], 27)
+        parts, _ = gia.normalize_input_document(doc)
+        self.assertFalse(gia.verify_gia_against_input(parts, mixed, prefab_name=doc["name"])["passed"])
+
+        root = w.parse_fields(w.first_bytes(w.parse_fields(data[20:-4]), 1))
+        core = w.first_bytes(w.parse_fields(w.first_bytes(root, 11)), 1)
+        fields = w.parse_fields(core)
+        w.set_varint(fields, 10, 0)
+        changed = data.replace(core, w.rebuild_message(fields), 1)
+        for blob, message in ((mixed, b"Expected one static"), (changed, b"11.1.10")):
+            with self.subTest(message=message):
+                self.out.write_bytes(blob)
+                result = subprocess.run(
+                    [sys.executable, "-B", SCRIPTS / "export_gia.py", "--backend", "prefab",
+                     "--verify", self.out, "--compare", src], capture_output=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
 
     def test_limits(self):
         for n, kind, backend, primary, decorations in [

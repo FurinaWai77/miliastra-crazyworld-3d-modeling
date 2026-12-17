@@ -1,6 +1,6 @@
-# Mossbank Bend · 搭接直道与弯道
+# Mossbank Bend · Joining a straight to a curve
 
-**仅用于用户明确允许矩形板搭接过弯的练习。** 普通素材库路网执行[三角收口规则](roads-and-terrain.md#素材库场景的铺路与衔接)，只参考此例的净宽量法。首版刻意保留三处压路灌木及狭窄通道作为负例，不能交稿。修订版的 10 株植被全部关闭碰撞，根部落在 `20001041` 草顶。旧拼图只说明机位和净宽，植被位置与承托以重建结果为准。
+**Use this exercise only when the user explicitly allows rectangular slabs to overlap at bends.** For standard prefab road networks, follow the [triangular joint rules](roads-and-terrain.md#paving-and-joining-roads-in-prefab-based-scenes) and reuse only the clear-width measurement method from this example. The first version deliberately leaves shrubs encroaching on the road in three places and a narrow passage to illustrate failures. Do not deliver it. In the revision, all 10 plants have collision disabled and are rooted on grass-topped `20001041` platforms. The older comparison image illustrates only camera positions and clear widths. Use the rebuilt scene for plant positions and supports.
 
 This original walking-route example joins an 11 m straight to a 65° right turn and a short exit. The brief asks for a **4.00 m clear band centered on the route** after the railings, planting, and route cue are in place. The slab kit is 5.50 m wide in both versions.
 
@@ -36,10 +36,10 @@ foreach ($stage in @('first', 'revised')) {
     $folder = "$out/$stage"
     & $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python examples/road-bend/build.py -- --stage $stage --bounds "$out/bounds.json" --out $folder
     & $blender --factory-startup --background --disable-autoexec "$folder/bend.blend" --python-exit-code 1 --python examples/road-bend/check.py -- --stage $stage --out "$folder/measure.json"
-    & $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python scripts/audit_scene.py -- --blend "$folder/bend.blend" --request "$folder/bend.request" --checks grounding --out "$folder/grounding.json"
+    & $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python scripts/audit_scene.py -- --blend "$folder/bend.blend" --request "$folder/bend.request" --checks integrity,grounding --expected-plants 10 --out "$folder/grounding.json"
     & $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python scripts/render_preview.py -- --blend "$folder/bend.blend" --request "$folder/bend.request" --width 640 --height 360 --lighting day --out-dir "$folder/renders"
 }
 
 python -B examples/road-bend/plate.py $out "$out/before-after.jpg"
-python -B scripts/export_gia.py --verify "$out/revised/bend.gia" --compare "$out/revised/bend.request"
+python -B scripts/export_gia.py --backend static --verify "$out/revised/bend.gia" --compare "$out/revised/bend.request"
 ```

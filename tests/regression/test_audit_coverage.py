@@ -15,6 +15,12 @@ from doctor import find_blender
 
 
 class AuditCoverageTests(unittest.TestCase):
+    def test_budget_cannot_be_silently_skipped(self):
+        for args in (["--budget", "-1"], ["--budget", "5"],
+                     ["--budget", "5", "--request", "scene.request", "--checks", "grounding"]):
+            with self.subTest(args=args), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                audit.parse_args(["--blend", "scene.blend", *args])
+
     def test_skyline_uses_street_level_not_foundation_depth(self):
         verts = {i: [(i * 5, 0, 3), (i * 5 + 3, 3, z)] for i, z in enumerate((7, 7, 7, 11))}
         names = {i: f"house_{i}" for i in verts}
@@ -90,7 +96,8 @@ class AuditCoverageTests(unittest.TestCase):
         self.assertEqual(audit.audit_decision(checks)["delivery"], "not_assessed")
 
     def test_collision_and_explicit_background(self):
-        catalog = {20001198: "乔木3 树木", 20001307: "方形石质平台2", 20001477: "盆栽"}
+        catalog = {20001198: "乔木3 树木", 20001307: "方形石质平台2", 20001477: "盆栽",
+                   20001191: "藤蔓 植被 藤蔓 vine", 20001197: "荷花 植被 荷花 blossom flora flower"}
         entities = [{"prefab_id": pid, "entity_id": pid, "name": "街角",
                      "collision": {"is_active": pid != 20001307}} for pid in catalog]
         entities.append({"prefab_id": 20001352, "name": "栈道·剪刀撑", "collision": {"is_active": False}})
@@ -98,7 +105,9 @@ class AuditCoverageTests(unittest.TestCase):
             metrics, warnings = audit.analyze_request_entities(entities, mode, catalog)
             self.assertEqual({w["code"] for w in warnings},
                              {"plant_collision_enabled", "walkable_collision_disabled"})
-            self.assertEqual(metrics["plant_collision_enabled_count"], 1)
+            self.assertEqual(metrics["plant_collision_enabled_count"], 4)
+            self.assertEqual({r["key"] for r in metrics["collision_review"]["plant_enabled"]},
+                             {20001198, 20001477, 20001191, 20001197})
             self.assertEqual(metrics["walkable_collision_disabled_count"], 1)
             self.assertEqual(metrics["collision_review"]["walkable_disabled"][0]["key"], 20001307)
         names = {1: "倚山坊·山窗", 2: "Bridge", 3: "远山·西"}

@@ -1,53 +1,58 @@
-# 植被落点与素材编号
+# Plant placement and asset IDs
 
-## 先留绿地，再落根
+Apply this guide to 3D scenes. Use native vegetation from the asset library by default. When the user explicitly requests voxel vegetation, apply the same checks within the specified scope. Skip these checks for plants in 2D artwork.
 
-1. 白模先划道路净宽、台阶、桥面、建筑基座、裸岩和种植区。复刻按原图保留绿地与树池的位置、边界和树种。用下表找同用途素材，核对本机版本、实际网格和贴图。先搭一组「通道边缘、绿地、植株」实看，再批量铺设。
-2. 优先用连片草面。山地选草顶岩台，在草面内种。街区把绿地嵌入铺装预留口，或在通行带外放带土的完整花坛。道路铺材在树池处收边，避免铺面贯穿根部。空间不够时移栽、减量或改用成品盆栽。不能把铺石染绿、以灌木盖缝、在地下藏草台、整体下沉植被来掩盖穿插。
-3. 按每块地的可用范围生成根部位置。先扣除根盘宽度及道路、挡墙和石边的占用，再筛选候选点。每处沿竖直方向查实际裸露表面，根心和根盘边缘都要落在可种区。上面覆盖了路面、石头或台阶就换点。树冠可以探出，树干和低枝须给玩家留出净空。关闭植被碰撞，保留路面与地形支撑。
-4. 按实测根颈调高，斜坡逐点取高。禁止一批树共用固定下沉量。侧看根颈是否接地、有无穿出崖壁或花坛底，俯看是否压住路缘。藤蔓、水生植物、成品盆栽分别看附着面、水位、盆底。原型有岩缝生长等特例时，记录具体参考位置和近景证据。
+## Reserve planting areas before placing roots
 
-## 自然林地与城区树池
+1. Mark clear road widths, stairs, bridge decks, building bases, bare rock, and planting areas in the blockout. When matching a reference, preserve the locations and boundaries of green spaces and tree pits, along with the plant species. Use the table below to find assets that serve the same purpose. Check the local version, actual meshes, and textures. Build and inspect one path edge with its planting area and plants before placing more in bulk.
+2. Prefer continuous grass surfaces. In the mountains, plant within the grassy tops of rock platforms. In town, fit green spaces into openings reserved in the paving, or place complete planters with soil outside the travel lane. End paving at tree pits so it does not run through roots. If space is tight, move plants, reduce their number, or use ready-made potted plants. Never hide intersections by tinting paving green, covering seams with shrubs, hiding grass platforms underground, or sinking whole plants.
+3. Generate root positions within the usable area of each patch. Allow for the root footprint and exclude space occupied by roads, retaining walls, and stone borders before filtering candidates. Check the actual exposed surface vertically at each location. Both the center and edges of the root footprint must lie in the planting area. Move the plant if paving, rocks, or steps cover the spot. Canopies may overhang, but trunks and low branches must leave players enough clearance. Disable vegetation collision and retain support from roads and terrain.
+4. Set elevation from the measured root collar. Sample heights at each point on slopes. Never apply a fixed burial depth to a batch of trees. Check from the side that the root collar meets the ground and roots do not poke through cliff faces or planter bottoms. Look down to check for encroachment on curbs. Check attachment surfaces for vines, water levels for aquatic plants, and pot bases for ready-made potted plants. For exceptions such as plants growing in rock cracks in the reference, record the exact reference location and close-up evidence.
 
-- 先从城区望向山坡，划出要连成片的树冠、露出的石壁与保留的山脊轮廓。已有大块草顶时，沿同一可种面分组落根，林心较密，边缘留空。草面不足时先调整主岩台的选型和朝向。除原型有独立花坛或小岛外，避免给每株或每小簇树另垫一块草台。
-- 先定林带和空隙，再按原型、海拔、坡向与距水远近选择优势树种，局部混入伴生树种。远看树冠能否连成预期轮廓，中看林缘与裸岩的过渡，近看树干、灌木和地被的层次。保留有依据的纯林和规则行道树。
-- 批量散布时按冠幅与局部疏密调整候选点间距。密处允许树冠交叠，林缘逐渐放宽间距，步道、观景缺口及不可种面先排除。跨相邻岩台也要查株距，避免沿拼缝排成两列。随机采样后仍逐株核对根盘与低枝净空。
-- 批量前俯看地形与一组树，再从城内或路边侧看。若能一眼数出重复的小底座，先合并种植面。根部筛查通过后仍要查树冠是否从上层铺装穿出，尤其是覆路、栈桥和水面附近。移动岩台时重算其上全部落点。复查[网页中的草顶与岩壁](geometry-and-visual-qa.md#草顶与岩壁)。
+## Natural woodland and urban tree pits
 
-## 实测选材表
+- Look from town toward the hillside first. Mark where canopies should form continuous masses, where rock should show, and which ridge silhouettes to preserve. On large grassy tops, group roots on the same plantable surface. Keep the center denser and leave gaps at the edges. If grass is scarce, first adjust the choice and orientation of the main rock platform. Avoid a separate grass platform for each plant or small cluster unless the reference shows isolated beds or islands.
+- Establish woodland belts and gaps first. Choose dominant species based on the reference, elevation, slope aspect, and distance from water, then mix in companion species locally. Check the combined canopy outline from afar, transitions from forest edge to exposed rock at middle distance, and layers of trunks, shrubs, and ground cover up close. Keep single-species stands and regular rows of street trees where supported by evidence.
+- For batch scattering, space candidates by canopy spread and local density. Allow canopies to overlap in dense areas. Increase spacing gradually toward the forest edge. Exclude trails, view openings, and unsuitable surfaces first. Check spacing across adjacent rock platforms to prevent double rows along seams. After random sampling, verify the root footprint and low-branch clearance of every plant.
+- Before placing in bulk, inspect the terrain and one group of trees from above, then from the side in town or along the road. If the repeated small bases are easy to count, merge the planting surfaces first. Even after root checks pass, look for canopies poking through paving above, especially near overlying roads, trestle bridges, and water surfaces. Recompute all planting positions on any platform you move. Recheck [grass tops and rock faces in the web preview](geometry-and-visual-qa.md#grassy-tops-and-rock-faces).
 
-以下用 Yuanxing 原生预览网格和贴图核实。单位为米，坐标为 Blender 局部坐标，原始比例。R 为绕素材原点的保守试种半径，Z 为中心表面相对原点的高度。R 不代表整块绿地，Z 只供中心定位。放大缩小、倾斜或改外观后重查实际落点。同名素材按编号区分。
+## Measured asset selection
 
-| 素材编号 | 库内名称 | R | 中心 Z | 用法 |
+These measurements use native Yuanxing preview meshes and textures at original scale, in meters and Blender local coordinates. R is a conservative trial planting radius around the asset origin. Z is the center surface height relative to the origin. R covers only a trial patch, and Z is for positioning at the center only. Recheck actual positions after scaling, tilting, or changing appearance. The names below are English descriptions. Use IDs to distinguish assets with identical names.
+
+| Asset ID | English name | R | Center Z | Use |
 |---|---|---:|---:|---|
-| 20001041 | 岩石平台7 | 3.30 | 2.506 | 方形大片草顶，庭院绿地、成组乔灌木。处理好侧面高差 |
-| 20001038 | 岩石平台4 | 2.70 | 3.000 | 岩岸草顶，外围裸石留空 |
-| 20001039 | 岩石平台5 | 1.10 | 3.000 | 狭长草顶，小树、竹丛，避开缺口 |
-| 20001040 | 岩石平台6 | 3.00 | 3.169 | 宽草顶高台，适合林缘 |
-| 20001204 | 岩石平台10 | 2.50 | 1.912 | 长条缓坡，逐点取高 |
-| 20001209 | 岩石平台14 | 2.00 | 2.112 | 非对称草坡，逐点取高 |
-| 20002385 | 岩石 | 1.80 | 1.611 | 长形草顶，避开断层和崖边 |
-| 20002618 | 山石 | 2.30 | 6.605 | 红岩上的草台，检查坡折与裂隙 |
-| 20002822 | 石质花坛 | 1.25 | 0.348 | 低矮圆形绿地，街边小树、灌丛。石边约 0.40，高于草面 |
-| 20002821 | 石质花坛 | 0.55 | 2.197 | 分层圆坛，只取上层中心小绿地，避开金边 |
-| 20002002 | 石质花坛3 | 0.34 | 0.824 | 矩形土面，矮花草，避开边框 |
-| 20003382 | 石质花坛 | 0.52 | 2.056 | 高身长槽，沿槽种小花灌，超出中心圈逐点查内沿 |
+| 20001041 | Rock Platform 7 | 3.30 | 2.506 | Large square grass top for courtyard lawns and groups of trees and shrubs. Resolve height changes along the sides. |
+| 20001038 | Rock Platform 4 | 2.70 | 3.000 | Rocky bank with a grass top. Leave the exposed stone perimeter clear. |
+| 20001039 | Rock Platform 5 | 1.10 | 3.000 | Narrow grass top for small trees or bamboo. Avoid gaps. |
+| 20001040 | Rock Platform 6 | 3.00 | 3.169 | Tall platform with a broad grassy top for woodland edges |
+| 20001204 | Rock Platform 10 | 2.50 | 1.912 | Long gentle slope. Sample each location separately. |
+| 20001209 | Rock Platform 14 | 2.00 | 2.112 | Asymmetric grassy slope. Sample each location separately. |
+| 20002385 | Rock | 1.80 | 1.611 | Elongated grass top. Avoid breaks and cliff edges. |
+| 20002618 | Mountain Rock | 2.30 | 6.605 | Grass platform on red rock. Check slope breaks and cracks. |
+| 20002822 | Stone Planter | 1.25 | 0.348 | Low round bed for small street trees and shrubs. The stone rim at about 0.40 sits above the grass. |
+| 20002821 | Stone Planter | 0.55 | 2.197 | Tiered round planter. Use only the small green center of the upper tier and avoid the gold rim. |
+| 20002002 | Stone Planter 3 | 0.34 | 0.824 | Rectangular soil patch for low flowers and grasses. Avoid the frame. |
+| 20003382 | Stone Planter | 0.52 | 2.056 | Tall trough. Plant small flowering shrubs along it and check the inner rim at each point beyond the central circle. |
 
-乔木3（20001198）、竹子2（20002184）优先试宽草台。灌木3（20001187）、花丛2（20001185）按实际根幅选花坛或草地。石质道路（20001052）、方形石质平台2（20001307）、岩石16（20002171）、岩石17（20002172）不能直接种。盆景（20002331）先查实际内面，命名为“植池”无法证明有土。
+Try broad grass platforms first for Tree 3 (20001198) and Bamboo 2 (20002184). For Shrub 3 (20001187) and Flower Cluster 2 (20001185), choose a planter or lawn according to the actual root spread. Do not plant directly on Stone Road (20001052), Square Stone Platform 2 (20001307), Rock 16 (20002171), or Rock 17 (20002172). Inspect the actual interior of Bonsai (20002331) first. Calling it a planting bed does not establish that it contains soil.
 
-### 放置示例
+### Placement example
 
-以未倾斜、原比例的方草台和竹子示范。先用 prefab_bounds.py 实测两件并让 b 读取本场景测量文件。草顶预定世界 Z 为 4 米，平台主体须与周围地形衔接。
+This example uses a square grass platform and bamboo, upright and at original scale. Measure both with `prefab_bounds.py` first and have `b` load the scene’s measurements. The grass top should sit at world Z = 4 m. Connect the platform body to the surrounding terrain.
 
 ~~~python
-b.add_entity("庭院", 20001041, "东院·草台", 0, 0, 4.0 - 2.506)
-b.fit("庭院", "地栽·东院竹", 20002184, 0, 0, 4.0, anchor="bottom",
+b.add_entity("Courtyard", 20001041, "EastCourt·GrassPlatform", 0, 0, 4.0 - 2.506)
+b.fit("Courtyard", "Rooted·EastCourtBamboo", 20002184, 0, 0, 4.0, anchor="bottom",
       collision=False, climbable=False)
 ~~~
 
-## 自动筛查与验收
+## Automated screening and acceptance
 
-- 使用原有 audit_scene.py 命令，带 --request、--out 和 --expected-plants N，N 取独立清单中的地栽株数。检查项包含 grounding。脚本优先按本地库名识别乔木、竹子、灌木、草丛和花丛等。自建地栽、库名不明确的植株用「地栽·」开头。将 planting_count 与设计清单对账。未识别、代理或版本不同的逐件补查。
-- 先按真实网格最低 5 厘米估算根心与四个方向的极点，排除植株自身和其他地栽，沿世界 Z 从样点上方 0.85 米向下探测 2 米。只在上表的局部范围内初筛。另对附近四种花坛检测近地三角面与凸起边框的真实相交。最低点以上 35 厘米内有顶点的面参与复查。rim_intersection 需看花坛内壁和低垂枝叶，区分轻触与穿透。树根形状、倾角、低垂叶片、同高重叠面或材质替换可能使结果失准，须看贴图和近景。数值为筛查范围，不能作为允许下沉的标准。
-- integrity.collision_review.plant_enabled 列出仍有碰撞的地栽。橙色表示植被候选，同时悬空时优先标红。planting_pairs 按「植物编号/承托编号」汇总无候选组合。planting_candidates 列出实体、prefab_id、support_prefab_id、命中原因和采样坐标。同株可有多条，按 planting_review_count 看涉及株数。paving、rock 检查铺装和岩面，outside_patch 核对花坛边框或草面外缘，check_slope_or_gap 查坡度和高差。no_surface、unverified_surface、missing_transform、missing_mesh 需补证。未知素材、圈外绿地不直接判错。
-- 批量种植前和交稿前复核。按区记录实用的植物与绿地素材编号、落点证据及修正。列表截断提高 --max-findings 后重跑。每项修正后用同机位俯视和眼高复看。裸岩或路面穿根、缺漏或未解释候选须处理完再交稿。float_ok、关闭碰撞均不豁免。
+- Run `audit_scene.py` with `integrity,grounding,clipping` and pass `--request FILE --out REPORT --expected-plants N`. Take N from the number of plants rooted in the ground in the design inventory. Use 0 if the scene contains only vines, aquatic plants, or potted plants. Verify `grounding.planting_count`. The script recognizes trees, bamboo, shrubs, grass clumps, flower clusters, and similar plants by local library names. Check unrecognized assets, proxies, and version differences individually.
+- **Mark exactly one root entity for each custom plant rooted in the ground.** Prefix the ground-contact entity with `Rooted·`. Use `Foliage·` for the remaining branches and leaves and for custom plants that do not root in the ground. The equivalent legacy Chinese prefixes still work. For example, `Rooted·EastCourtTree01·Trunk` and `Foliage·EastCourtTree01·Crown` count as 1 plant. Check both parts for collision and clipping. If several parts touch the ground, inspect the other contacts manually. Use these names when library names are ambiguous as well.
+- **Build voxel plants only when requested.** For a street with two voxel trees, call `merge_voxels_3d` from `scripts/voxel_art.py` separately for each tree. Add the resulting boxes to the scene with `b.box(..., collision=False, climbable=False)`, using the prefixes above. Audit with `--expected-plants 2`. The standalone voxel command assigns generic names and writes a GIA. For a Blender-only build, call `build_and_save` with `blend_path` and `request_path` and omit `gia_path`.
+- **Check collision per entity.** `integrity.collision_review.plant_enabled` lists recognized ground plants, vines, aquatic plants, potted plants, and tagged parts with collision enabled. Match entity IDs to the planting inventory. Inspect attachment surfaces, water levels, and pot bases in the scene.
+- **Check placement per plant.** The checker estimates the root center and four extreme points from the lowest 5 cm of the actual mesh. It excludes ground plants and parts marked `Foliage·` from support geometry and casts rays down world Z for 2 m, starting 0.85 m above each sample. Initial screening covers only the local patches in the table. For nearby planters of the four listed types, it also tests actual intersections between low triangles and raised rims. Faces with a vertex within 35 cm above the lowest point enter this check. For `rim_intersection`, inspect the inner wall and drooping branches or leaves to distinguish light contact from penetration. Root shape, tilt, low leaves, overlapping surfaces at the same elevation, or material substitutions can distort the result. Check textures and close views. The numerical ranges define the screening area and do not authorize burial.
+- Orange marks planting candidates. Red takes precedence for plants also flagged as floating. `planting_pairs` summarizes combinations with no findings by plant ID/support ID. `planting_candidates` lists entities, `prefab_id`, `support_prefab_id`, issue types, and sample coordinates where available. One plant may generate several entries. Use `planting_review_count` for the number of affected plants. Inspect paving and rock surfaces for `paving` and `rock`, planter rims or grass edges for `outside_patch`, and grade or height differences for `check_slope_or_gap`. Gather more evidence for `no_surface`, `unverified_surface`, `missing_transform`, and `missing_mesh`. Unknown assets and green surfaces outside the trial radius are not automatic failures.
+- Review before batch planting and before delivery. Record the plant and support asset IDs actually used in each area, placement evidence, and corrections. If a list is truncated, raise `--max-findings` and rerun. After each fix, recheck from the same overhead and eye-level cameras. Resolve roots penetrating bare rock or roads, omissions, and unexplained candidates before delivery. Neither `float_ok` nor disabled collision exempts a plant from these checks.

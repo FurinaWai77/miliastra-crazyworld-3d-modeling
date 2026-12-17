@@ -1,4 +1,4 @@
-# Primitive Assemblies, Variety, and Dressing · 基础图形、去重复与装饰
+# Primitive Assemblies, Variety, and Dressing
 
 Use this workflow when native basic shapes form much of a scene, building, prop set, or landscape. For a full map, apply it to the assemblies visible together at important viewpoints. For a prop or a limited revision, focus on the requested object or area. Choose relevant examples from the [scene prompt library](./primitive-scene-prompts.md).
 

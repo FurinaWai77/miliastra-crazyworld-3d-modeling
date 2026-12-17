@@ -10,6 +10,11 @@ import struct
 import sys
 from pathlib import Path
 
+if __package__:
+    from .prefab_id import HOST_PREFAB_ID, parse_prefab_id
+else:
+    from prefab_id import HOST_PREFAB_ID, parse_prefab_id
+
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / 'vendor_sources' / 'vendor' / 'format_support'))
 from format_core.export.decoration import _load_template, _patch_parent_asset, _patch_decoration_asset
@@ -104,7 +109,7 @@ def _prefab_asset(parent):
     w.set_varint(asset, 5, 1)
     entity = fields_of(fields_of(asset, 12), 1)
     # Prefab 11.1 stores a model ID directly, then properties (6) and components (7).
-    body = [w.varint_field(1, w.first_varint(entity, 1)), w.varint_field(2, 10005018)]
+    body = [w.varint_field(1, w.first_varint(entity, 1)), w.varint_field(2, HOST_PREFAB_ID)]
     for field in entity:
         if field.number == 5:
             if w.first_varint(w.parse_fields(field.value), 1) in (1, 13, 14, 38, 40, 111, 61, 62):
@@ -143,7 +148,7 @@ def build(doc, output, *, env_source=None, reference=None, baseline_report=None,
     children=[e for e in entities if e.get('gia_parent_id') is not None]
     if doc.get('lights') or doc.get('terrains'):
         raise ValueError('Independent lights and terrains not supported')
-    if any(e['prefab_id']!=10005018 for e in parents):
+    if any(parse_prefab_id(e.get('prefab_id')) != HOST_PREFAB_ID for e in parents):
         raise ValueError('Only empty-model hosts supported in this prototype')
     if prefab and (len(parents) != 1 or not children or doc.get('environments')
                    or not parents[0].get('unit', {}).get('is_static', True)):
@@ -181,7 +186,7 @@ def build(doc, output, *, env_source=None, reference=None, baseline_report=None,
             did=0x40000000+1+len(decs)+len(decorations)
             app=child.get('appearance',{});c=child.get('collision',{})
             rgb=int(app.get('color_rgb',0xffffff))
-            item={'template_id':child['prefab_id'],'name':child['name'],
+            item={'template_id':parse_prefab_id(child.get('prefab_id')),'name':child['name'],
                   'rotation':vector(child,'rotation'),'scale':vector(child,'scale'),
                   'color':[(rgb>>16)&255,(rgb>>8)&255,rgb&255,float(app.get('opacity',100))],
                   'custom_color_enabled':bool(app.get('custom_color_enabled',False)),
@@ -200,7 +205,7 @@ def build(doc, output, *, env_source=None, reference=None, baseline_report=None,
         app=host.get('appearance',{});c=host.get('collision',{})
         parent=_patch_parent_asset(parent_template,parent_id=parent_id,name=host['name'],
             position=vector(host,'position'),rotation=vector(host,'rotation'),
-            decoration_metas=metas,decoration_ids=ids,wrapper_template_id=host['prefab_id'],
+            decoration_metas=metas,decoration_ids=ids,wrapper_template_id=HOST_PREFAB_ID,
             wrapper_static=bool(host.get('unit',{}).get('is_static',True)),
             wrapper_collision=bool(c.get('is_active',False)),wrapper_climb=bool(c.get('penetrable',False)),
             wrapper_enable_out_of_range_run=False,

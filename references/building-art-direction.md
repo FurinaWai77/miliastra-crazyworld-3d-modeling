@@ -1,80 +1,80 @@
-# 体素建筑与街景美术
+# Art direction for voxel buildings and streetscapes
 
-用于新建建筑、成组街区、外观修改和美术审查。按当前问题选读。若任务只改颜色，仍可指出遮挡或比例问题，实际改动遵循委托范围。图像复刻沿用[视觉参考匹配流程](scene-craftsmanship.md#reference-driven-layouts)，原作的明暗、比例和用色优先。
+Use this guide to design buildings and groups of city blocks, revise exteriors or review the art. Read the sections relevant to the current issue. For a color-only task, you can flag obstructions or proportion issues, but keep edits within the brief. When recreating an image, follow the [visual reference matching workflow](scene-craftsmanship.md#reference-driven-layouts). Give the original values, proportions and colors priority.
 
-**定位问题**：远看像同一个盒子 → 体量与轮廓；近看像棋盘 → 立面与材质；建筑像同一套积木换名字 → 调色与街区家族；门口看不懂 → 入口、街景与尺度；效果图好看、原生预览不成立 → 镜头与复核。分类型案例见[建筑案例与配色实验](building-art-cases.md)。
+**Locate the problem.** If everything looks like the same box from afar, check massing and silhouette. For a checkerboard effect up close, check the facade and materials. If the buildings look like one kit with different names, review the palettes and what ties the block together. For a confusing doorway, check the entrance, streetscape and scale. If the presentation render works but the native preview fails, check the cameras and repeat the review. See [building case studies and color tests](building-art-cases.md) for examples by type.
 
-## 从参考中提取可以搭出来的关系
+## Identify spatial relationships in the reference
 
-- 先定使用者和动作。办公楼是访客从人行道走向门厅；停车楼可能是司机从路口辨认驶入方向。同一张漂亮的正立面无法同时回答这两个问题。按题面固定主视点，并选一个补充视点看受遮挡的一侧。
-- 阅读已查看的参考时，记录最大的连续材料面、最深的空间、最抢眼的边缘，以及三者在哪里相接。将“高级、通透、温暖”改写为可搭建的关系，例如“暖石带在转角连续，玻璃退到石带之后；暗门框旁留一根铜色柱”。用能看清该关系的照片指导相应部分。
-- 有多张参考时分别标用途：一张定体量，一张定窗墙交界，一张定入口尺度。出现矛盾时按指定目标或主参考取舍。宣传图的天空、反射、夜景辉光只作为拍摄条件记录，另找能转成原生形体或颜色的证据。
+- Start with the person and their action. At an office building, a visitor walks from the sidewalk to the lobby. At a garage, a driver may need to spot the way in from an intersection. A single attractive front elevation cannot answer both questions. Fix the main viewpoint according to the brief and choose a second view of the obscured side.
+- For each reference you have inspected, record the largest continuous area of one material, the deepest space, the most conspicuous edge and where the three meet. Turn words like “upscale,” “airy” and “warm” into relationships you can build. For example, “The warm stone band wraps around the corner. The glass sits behind the stone. One copper-colored column stands beside the dark door frame.” Use a photo that clearly shows the relationship to guide that part of the model.
+- Assign each reference a role when you have several. One may establish massing, another the window-to-wall junction and a third the entrance scale. Resolve conflicts in favor of the specified target or primary reference. Record skies, reflections and nighttime glow in promotional images as shooting conditions. Look separately for evidence you can translate into native shapes or colors.
 
-## 体量、比例与留白
+## Massing, proportions and negative space
 
-- 用中性灰从街对面看轮廓。高塔分清裙楼、塔身和冠部；低层公共建筑看顶盖、承重与下方开口；板楼看长边、端墙和屋顶如何转折。若涂成同色后只剩一个方盒，回到体块、退台或开洞调整。
-- 对照人体、门宽、单个窗跨或车道。整米体素容易把灯柱做得和门柱一样粗，把栏板变成封墙。在硬网格内可合并零碎部件、加宽周围可见开口、移走前景设施，或用墙面内嵌色带表达细件。精确尺寸与网格冲突时明确取舍。
-- 处理负空间：看入口两柱之间、罩棚下方、板楼阳台凹槽和街角缺口的形状。让空隙从主要接近方向保持可见；转角刚好被树冠填满时，横移树池通常比给洞口刷亮色有效。
-- 预算有限时先做决定远景的凸出、收进、缺口和轮廓。入口尺度和主楼形态确定后，再用细件完成手能触及的边、使用痕迹和近景。
+- Check the silhouette in neutral gray from across the street. Distinguish a tower's podium, shaft and crown. For a low public building, inspect the roof, supports and openings beneath. For a slab block, study the transitions between the long side, end wall and roof. If a single color leaves only a box, revisit the volumes, setbacks or openings.
+- Compare dimensions with a person, doorway, window bay or traffic lane. Whole-meter voxels can make a lamppost as thick as a doorpost or turn a parapet into a solid wall. On a fixed grid, combine small parts, widen visible openings around them, move foreground fixtures or suggest thin features with inset color strips in the wall. Explain the trade-off if precise dimensions conflict with the grid.
+- Study the shapes of the gaps between entrance columns, under canopies, inside recessed balconies on slab blocks and at street corners. Keep them visible on the main approach. If a tree crown fills the corner opening, moving the tree pit sideways usually does more than brightening the opening.
+- On a tight budget, start with the projections, recesses, cutouts and outlines that define the distant view. Once the entrance scale and main building form are clear, use small parts for edges within reach, signs of use and close-up details.
 
-## 立面节奏、边缘与厚度
+## Facade rhythm, edges and thickness
 
-- 将基本开间编成可辨认的组。办公窗可数跨共享一块玻璃反射色；公寓可由楼梯核打断阳台长带；车库用连续暗开口读出楼层，再以局部色带标方向。保留结构重复，让首层、端部或顶层承担有理由的变化。
-- 区分主轮廓、深接缝和次要分格。高反差留给需要从街面识别的层板或门框。每条横竖缝都用亮白、同宽、同深，远处会读成格纸。先弱化其中一个方向，再看窗面是否重新连成片。
-- 侧后视检查阳台转角、山墙、机房和屋面设备的根部。给出可见的转接，如板端、托座、侧壁、收边；规则体之间留一道真实阴影，比画黑线更能说明哪一块在前。
-- 屋面常在斜俯图中成为最大的一面。以女儿墙、设备平台、检修通道和遮挡关系做出尺度；根据实际维护用途聚集设备，留一片安静的屋面。若是街面任务，另给能看见立面的角度，保留真实屋面尺寸。
+- Group basic bays into recognizable units. Several office bays can share a reflected glass color. A stair core can interrupt a long apartment balcony band. Continuous dark openings can mark garage floors, with short color strips to show direction. Preserve structural repetition and give the ground floor, ends or top floor a reason to vary.
+- Distinguish the main outline, deep joints and secondary divisions. Reserve high contrast for slabs or door frames that people need to recognize from the street. Equally wide, deep, bright white joints in both directions look like graph paper from a distance. Soften one direction first, then check whether the windows read as a continuous surface again.
+- From the side and rear, check balcony corners, gables, mechanical rooms and the bases of rooftop equipment. Show how elements join with slab ends, brackets, side walls or trim. A real shadow gap between regular solids makes the front-to-back order clearer than a painted black line.
+- The roof often occupies the largest area in an oblique overhead view. Establish scale with parapets, equipment platforms, service paths and the way they overlap. Group equipment by maintenance needs and leave part of the roof visually quiet. For a street-level brief, include another angle that shows the facade and keep the actual roof dimensions.
 
-## 配色、明暗与材料
+## Color, value and materials
 
-| 决策 | 建模时怎么做 | 回看画面时检查什么 |
+| Decision | How to model it | What to check in the image |
 |---|---|---|
-| 共享色与单栋身份 | 街区可共享路缘、铺地、灯具与绿化的色系；每栋选定最显眼的一种主材关系，如冷玻璃包在浅框内、暖石带围深门厅 | 遮住招牌后仍能从大色面与开口辨出建筑用途 |
-| 明度与冷暖 | 先将最亮面、最大中间调、最深凹部定位到具体构件。相邻材料明度接近时，可利用冷暖、厚度或连续面积区分 | 缩成灰阶看门洞是否仍与墙面分开；恢复彩色后看色相有没有引向预期位置 |
-| 饱和度与强调色 | 把强色给有任务的部件，如主门边、线路标志或车行转向。普通店棚可沿用同色系的灰调。目标本来是热闹市场时，允许多个色簇，按摊位或街段成组 | 检查第一眼停在哪儿。同样大小的一块橙色，放在冷色背景与暖色背景上的醒目程度不同 |
-| 可见面积 | 估算主机位中天空以外的大色块。做定量比较时说明视角、是否含屋面、绿化与铺地，以及统计的是原生颜色还是带光照像素 | 60/30/10 用于起草方案。验收看角色和位置；一个小站牌也能比占满画面的低对比铺装更醒目 |
-| 色差与变化尺度 | 在一个面或数个相邻窗跨上成组变化。石材色差沿铺装分区或板块变化，玻璃色差沿完整窗带变化 | 远看能看出连续材质；近看才出现次级变化。若远处先读到彩色噪点，扩大分组、收窄色差 |
-| 无障碍导向 | 重点色配合开口、边框、对比或可辨轮廓。线路标志、进出口和车行方向尤其需要两个线索 | 灰阶缩图里仍能找到方向；彩色图上不会被附近广告或设施盖过 |
+| Shared colors and individual identity | Curbs, paving, lamps and planting can share a palette across the block. Choose one prominent material relationship per building, such as cool glass inside a light frame or a warm stone band around a dark lobby. | Cover the signs. The main areas of color and the openings should still convey the building's use. |
+| Value and color temperature | Assign the brightest surface, largest midtone and darkest recess to specific components first. Distinguish adjacent materials of similar value through temperature, thickness or the extent of a continuous surface. | In a grayscale thumbnail, check that the doorway still separates from the wall. Restore color and see whether hue leads the eye to the intended spot. |
+| Saturation and accents | Give strong colors to working cues such as the main door trim, a transit line marker or a turn for vehicles. Ordinary shop awnings can use muted shades of the same hue. A lively market can have several clusters of color, grouped by stall or street segment. | Check where the eye lands first. The same patch of orange stands out differently against cool and warm backgrounds. |
+| Visible area | Estimate the large color areas outside the sky in the primary view. For quantitative comparisons, specify the viewpoint, whether the count includes roofs, planting and paving, and whether it measures native colors or lit pixels. | Use 60/30/10 as a starting ratio. Judge the result by the role and position of each color. A small station sign can attract more attention than low-contrast paving that fills the view. |
+| Color differences and scale of variation | Vary color in groups across one face or several adjacent window bays. Change stone color by paving zone or slab and glass color by complete window band. | Materials should look continuous at a distance, with secondary variations appearing up close. If color noise registers first from afar, enlarge the groups and reduce the color differences. |
+| Accessible wayfinding | Pair a key color with an opening, frame, contrast or recognizable silhouette. Transit line markers, entrances, exits and traffic directions especially need two cues. | The direction should remain clear in a grayscale thumbnail. In color, nearby ads or fixtures should leave the cue easy to see. |
 
-**原生长方体如何表现材料**
+**Suggest materials with native boxes**
 
-- 玻璃：用连续玻璃面、窗洞进深和较窄的框构成层次。先试深浅相邻的两种灰蓝或灰绿色。哑光体素也应读得出窗墙关系；若请求确实有透明外观，再核对背后能看到什么以及导出支持。
-- 石与混凝土：用大块中间调承重，适量区分板边、石基和背阴面。拼缝有明确板块尺寸时才表现；一米宽的浅缝有时比整块石材更抢眼。
-- 金属与木：金属可通过短而连续的窄边、薄檐和紧凑节点表现；木材可通过板条方向、端部及坐面与支脚的色温差表现。铜色沿门把、柱边、雨棚下缘呼应即可，铺满立面会改变材料主次。
-- 水平铺地：路缘、盲道、站口面层和车行面按使用范围转材。竖向视角下，密集对比缝容易像棋盘；优先给路口、转向和门槛留明确信号。
-- 查清原生颜色、材质、透明度与本地显示近似的差别。若效果依赖 Blender 专用纹理、粗糙度、发光或后期，回到可导出的色面、开口和构件层次复核。参见[后端外观说明](backend-compatibility.md)。
+- For glass, build up layers with continuous panes, recessed openings and relatively narrow frames. Start with two adjacent values of muted blue or green. Even matte voxels should convey how the windows sit in the wall. If the brief calls for transparency, also check what is visible behind the glass and whether export supports it.
+- For stone and concrete, use broad areas of midtone on load-bearing elements, with modest differences at slab edges, stone bases and shaded faces. Show joints only when the panel dimensions are clear. A light joint one meter wide can draw more attention than the entire stone.
+- Suggest metal with short runs of continuous narrow trim, thin eaves and compact joints. For wood, use the direction of slats, exposed ends and a difference in color temperature between the seat and its legs. Repeat copper on a door handle, column edge and canopy underside. Covering the facade in copper changes which material dominates.
+- Change paving materials at the boundaries between curbs, tactile paths, station entrances and driving surfaces. Dense contrasting joints can look like a checkerboard from directly above. Prioritize clear signals at intersections, turns and thresholds.
+- Check how native colors, materials and transparency differ from their local display approximations. If the effect relies on Blender-specific textures, roughness, emission or post-processing, review it again using the exportable color areas, openings and layers of components. See [backend appearance support](backend-compatibility.md).
 
-## 街区空地与植被
+## Open spaces and planting on the block
 
-- **先看玩家会看见哪里。** 沿实际路线检查连续视野。高空跑酷场景从预期高度作斜俯视和垂直俯视，找大片无用途的平地、屋顶重复和断开的街面。只委托下方城区时，保留跑酷空间和件数，不自行加踏板或机关。
-- **先分用途再填空。** 保留原型广场、集会区、通路、门前净空和地标视廊。可建的硬铺空地优先补符合街巷尺度的整屋、店宅、街铺、门廊或市亭。小余地可组合摊棚、货架、座椅和灯具。让入口朝向街道，检查门前与路面的连接。对应[素材库道路规则](roads-and-terrain.md#素材库场景的铺路与衔接)。
-- **打散近邻重复。** 从上方和街面同时看相邻建筑，结合功能调整占地、进深、高度、朝向、前后退界、屋脊方向和立面开口。保留当地建筑共性，避免整排同楼只换颜色。
-- **按地域种植。** 先按[地栽素材编号与落点检查](planting.md)留出实际种植面。 按当地气候、海拔、水岸与原型选树种、冠形、灌木、草花和地被。自然坡岸、庭院与林缘成组疏密变化。硬铺地避免树干直接穿砖，需要绿化时用有种植空间的树池、花坛、花器或庭院。检查根部落地、树冠与屋檐和视线的关系，植被关闭碰撞。
-- **按可见度取舍。** 优先保留[原型主街与转角](roads-and-terrain.md)、可见房区和地标。预算紧时先精简远端背街、外围碎饰及重复植被，保留远景轮廓、地形承托和必要导航线索。用相同玩家机位复看调整前后，兼顾高空可读性和街面通行。
+- **Start with what players will see.** Check successive views along the actual route. For high-altitude parkour, look down both obliquely and vertically from the expected height. Find large unused flat areas, repeating roofs and gaps in the street frontage. If the brief covers only the city below, reserve space and parts for parkour. Add platforms or mechanisms only if requested.
+- **Assign uses before filling gaps.** Preserve the plazas, gathering areas, routes, clearances at doors and sightlines to landmarks in the reference. On buildable paved areas, first consider full buildings, shophouses, street shops, porches or market kiosks at the scale of the surrounding streets and alleys. Smaller spaces can hold groups of stalls, shelving, seats and lamps. Face entrances toward the street and check the connection from each doorstep to the road. Follow the [road rules for asset library scenes](roads-and-terrain.md#paving-and-joining-roads-in-prefab-based-scenes).
+- **Break up repetition between neighbors.** Compare adjacent buildings from above and at street level. Vary footprint, depth, height, orientation, front and rear setbacks, ridge direction and facade openings to suit their uses. Retain shared local traits and avoid relying on color alone to distinguish a whole row of identical buildings.
+- **Plant for the region.** Reserve real planting surfaces first using the [ground planting ID and placement checks](planting.md). Choose tree species, crown shapes, shrubs, grasses, flowers and ground cover to suit the local climate, elevation, shoreline and reference. Vary the density of groups on natural banks and slopes, in courtyards and along woodland edges. Keep trunks from growing straight through paving. Use tree pits, beds, planters or courtyards with room for planting. Check root contact with the ground and where crowns meet eaves and sightlines. Disable collision for vegetation.
+- **Prioritize by visibility.** Preserve the [main streets and corners in the reference](roads-and-terrain.md), visible groups of buildings and landmarks first. When the budget is tight, simplify distant backstreets, small peripheral decorations and repeated plants first. Preserve distant silhouettes, terrain support and essential navigation cues. Compare before and after from the same player cameras, checking readability from above and movement at street level.
 
-## 入口、街景与场地气氛
+## Entrances, streetscapes and atmosphere
 
-- 让入口在接近序列中逐步清晰。远看是雨棚或站牌，中看是凹口与柱列，近看是门槛、第一步或扶手。分别指出各个距离上可见的线索。特别检查第一步是否被高亮的铺地凸块读成路障。
-- 植被和家具按活动成组。长椅、树池和候车牌可以围出候车区，给主要步行带留连续空间。从眼高检查树冠是否刚好遮门、路灯是否与入口柱重叠；可以移位、降低对比或调整树冠，而不必清空街景。
-- 前景可交代尺度，中景承载入口，背景解释街墙或天际线。控制同一视线上的高亮数量；背景商铺的色彩和细节可随距离减弱。对于简洁广场，利用铺装方向、阴影或路缘转折组织留白；空处有可辨的去向即可。
-- 城市拼组中，保留共用材质的街道基底，改变各建筑的檐口高度、开口密度、主材面积和重点部位。单栋任务把配景留在使建筑用途更清楚的位置。
-- 老化和生活痕迹跟随使用：台阶前缘、车行转弯、遮雨范围或设备检修区可以局部变色。若题目是崭新建筑或极简公共设施，干净连续的面就是有效选择。
+- Reveal the entrance in stages on the approach. A canopy or station sign should register from afar, a recess and columns at middle distance, and a threshold, first step or handrail up close. Identify the cues visible at each distance. In particular, check whether a bright raised paving block makes the first step look like a barrier.
+- Group planting and furniture around activities. A bench, tree pit and bus stop sign can define a waiting area while leaving the main pedestrian path continuous. At eye level, check whether a tree crown covers the door or a streetlight overlaps an entrance column. Reposition elements, lower contrast or adjust the crown while retaining street life.
+- The foreground can show scale, the middle ground can hold the entrance and the background can explain the street wall or skyline. Limit the number of bright accents along a single sightline. Let the color and detail of background shops fade with distance. In a simple plaza, organize open space through paving direction, shadows or a bend in the curb. It is enough to show where the space leads.
+- When assembling a city, keep common street materials and vary the buildings' eave heights, density of openings, extent of the main material and focal areas. For a single building, keep scene dressing where it makes the building's use clearer.
+- Let wear follow use. Local color changes can mark the front edges of steps, vehicle turns, areas sheltered from rain or equipment service zones. Clean continuous surfaces work well for a brand-new building or a minimalist public facility.
 
-## 灯光、镜头与风格迁移
+## Lighting, cameras and adapting to other styles
 
-- 用能照出凹槽与板厚的中性光先看一次。入口背光时，观察者应能凭轮廓、背景对比或边缘找到它。若必须依赖极端侧光才看出门洞，检查真实进深和墙体关系。
-- 黄昏或夜景按功能分主次：门厅、站牌或安全导向承担最亮点，其次才是普通窗口和背景。保留一定暗部。对仅支持颜色的原生件，另用日间或普通光照检查，记录预览灯光的作用。
-- 俯视检验场地组织和屋面，街面检验尺度与第一眼的方向，侧后检验厚度和转接。眼高相对实际铺装面取值；上坡、台地和地下入口从各自当前行走面量起。固定比较机位时也固定焦距、朝向、曝光、背景和色彩管理。
-- 迁移到不同风格时，从新参考替换材料语言。工业场地可留管线与支架的节奏，历史街区可由檐影和木构分格建立层次；高饱和幻想城市可按区域组织强色。继续用轮廓、明暗和使用线索复核，色值随题目改变。
+- Start with neutral light that reveals recesses and slab thickness. A backlit entrance should remain visible by its outline, contrast with the background or edges. If the doorway appears only in extreme side lighting, inspect its actual depth and relationship to the wall.
+- In dusk or night scenes, rank lights by function. Give the brightest points to the lobby, station sign or safety guidance, followed by ordinary windows and the background. Preserve some dark areas. For native parts that support color alone, also check daylight or ordinary lighting and record what the preview lights contribute.
+- Use overhead views to check site organization and roofs, street views for scale and the first direction the eye takes, and side and rear views for thickness and connections. Set eye height relative to the actual paved surface. On slopes, terraces and at underground entrances, measure from the current walking surface in each location. For fixed-camera comparisons, also lock focal length, orientation, exposure, background and color management.
+- When changing styles, use new references to choose materials and how to represent them. An industrial site may retain the rhythm of pipes and brackets. Eave shadows and timber divisions can give a historic district depth. A highly saturated fantasy city can group strong colors by area. Keep checking the silhouette, light and dark areas and cues that explain each building's function. Adapt the palette to the brief.
 
-## 修改时怎样判断原因
+## Diagnose the cause of a problem before revising
 
-| 看到的症状 | 先试的改变 | 成立的证据 |
+| Symptom | First change to try | Evidence that it worked |
 |---|---|---|
-| 同组建筑远看像同楼换牌 | 隐去招牌，比较剪影、窗墙比例、最大材料面。选最贴合用途的一项改变 | 缩略图里能指出办公室、住宅或车库各自的识别线索 |
-| 画面发灰、入口仍不明显 | 用灰阶定位入口与墙面的明度差，再临时弱化旁边一组设施 | 同一街面镜头里门洞更清楚，周围设施用途仍可辨 |
-| 玻璃像蓝色贴纸 | 先改一个代表窗跨的凹进、板边或竖梃，和未改窗口并排看 | 侧视下窗面位置有差异，远处仍有成片反射色 |
-| 空地显空或街景显乱 | 暂时隐藏或移动一组树池、长椅、灯柱，再查看入口和活动区 | 主体、活动和空地去向同时可读 |
-| 换色后识别仍失败 | 从同一机位比较单色、原配色和替代配色，检查哪里确实被几何挡住 | 能具体指出应改变哪根柱、哪条边或哪个开口 |
-| 漂亮的效果图与交付预览不一致 | 固定几何和镜头，对照原生色、普通照明和展示照明 | 能区分颜色、真实凹凸和渲染条件各自的贡献 |
+| Buildings in a group look identical from afar except for their signs | Hide the signs. Compare silhouette, window-to-wall ratio and largest material area. Change the feature most closely tied to use. | In thumbnails, you can point to distinct cues for offices, housing or garages. |
+| The view looks gray and the entrance is still hard to spot | In grayscale, locate the value difference between entrance and wall. Temporarily soften one nearby group of fixtures. | The doorway is clearer in the same street view and the other fixtures still have a recognizable use. |
+| The glass looks like a blue sticker | Change the recess, slab edge or mullion of one representative bay first and compare it alongside untouched windows. | The side view shows different window depths while reflected color still forms a continuous area at a distance. |
+| Open space feels empty or the street looks cluttered | Temporarily hide or move one group of tree pits, benches or lampposts and recheck the entrance and activity area. | The subject, activity and direction of the open space are all clear. |
+| The building remains hard to identify after recoloring | Compare a monochrome version, the original palette and an alternative from the same camera. Check what the geometry actually obscures. | You can identify the particular column, edge or opening to change. |
+| An attractive render differs from the delivery preview | Lock geometry and camera, then compare native colors, ordinary lighting and presentation lighting. | You can distinguish the contributions of color, modeled relief and rendering conditions. |
 
-在重要修改处保留一对小尺寸定机位图或文字检查点：改了哪个构件、原先先看见什么、修改后先看见什么、仍有哪些问题。代表性窗跨或一个入口验证有效后，再把改动推广至整栋。小改动只复核受影响的机位与部位。
+For each important change, keep a pair of small fixed-camera images or a written checkpoint. Record the component you changed, what stood out first before and after, and what issues remain. Verify the change on a representative window bay or a single entrance before applying it to the whole building. For a minor change, recheck only the affected views and parts.

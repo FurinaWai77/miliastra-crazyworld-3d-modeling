@@ -1,13 +1,13 @@
-# 从油画抠图、椭圆拟合到折叠纸雕
+# From painting cutouts and ellipse fitting to folded paper art
 
-任务提到油画拟合、前景立起、折叠画、纸雕或精简已有椭圆画时，沿用请求或已有工程的参考图、主视角和物件预算。平面画可以从第 2 节直接进入已有的平面导出器。以下命令从技能根目录运行，输入、缓存以外的中间结果和导出物放在项目工作目录。示例变量 `$w` 指向这次拟合的绝对工作路径，`$blender` 为已定位的 Blender 可执行文件。
+For oil painting fits, upright foregrounds, folded paintings, paper sculptures, or simplified versions of existing ellipse art, keep the reference image, main viewpoint, and object budget from the request or existing project. For flat art, use the existing flat exporter from section 2 onward. Run the commands below from the skill root. Keep intermediate results and exports in the project's working directory, leaving inputs and caches in place. In these examples, `$w` is the absolute path to the working directory for this fit and `$blender` is the resolved Blender executable.
 
-## 1. 描轮廓，保存前景，补全背景
+## 1. Trace outlines, save the foreground, and fill the background
 
-1. 将参考图转成方向已校正的 RGB 图，裁去画框。保留一份原始裁图；各层共用同一坐标系。用原画检查一次粗分层。为每个要独立站立的对象或同深度物件组描一个蒙版，顶点加在尖角、凹口、转折和基脚处。细船桨和尖塔可在放大图上描，再按比例映回。反射、投影一般留在水平面。
-2. 蒙版与输入图同尺寸，白色为前景。也可传多边形 JSON：`{"size":[W,H],"polygons":[{"outer":[[x,y],...],"holes":[[[x,y],...]]}]}`。描点以左上像素中心为整数 (0,0)。孔洞可表达桨与船员之间的水面。一幅蒙版可含多个分离部件；需要不同基脚的对象仍要保存各自蒙版。
-3. 色调修边只用于轮廓附近。例：柏树比周围的蓝天更暖、更暗，距离场与局部色差结合，在窄带内推移边界。通用暖暗阈值容易吃掉背景；蓝色屋顶、浅色尖塔优先用描好的多边形。把掩模边缘叠到原画上检查，再单独看树尖、桨、负空间。
-4. 分别保存前景的**原画颜色**。对所有待移走的前景蒙版求并集，用这张并集补底一次。行补底从同一行缺口两端采水纹并混合，适合小船。大面积遮挡从边缘向内补，每次用已有重叠像素匹配相近高度的完好图块。默认在重叠处羽化；若拼接缝仍显眼，可用屏蔽泊松融合供体梯度。遮挡后的真实纹理未知，检查是否重复出一颗星、是否弯折了水面倒影。
+1. Correct the reference image's orientation, convert it to RGB, and crop out the frame. Save a copy of the original crop. Use one coordinate system for all layers. Check the initial layer separation against the original painting. Trace a mask for each object that will stand independently or each group at the same depth. Add vertices at sharp corners, notches, changes in direction, and contact points at the base. Trace thin oars and spires on an enlarged image if needed, then scale the coordinates back. Reflections and cast shadows usually stay on the horizontal plane.
+2. Use a mask the same size as the input image, with white for the foreground. Alternatively, supply polygon JSON in the form `{"size":[W,H],"polygons":[{"outer":[[x,y],...],"holes":[[[x,y],...]]}]}`. For tracing, use the center of the top-left pixel as integer (0,0). Holes can preserve the water between an oar and a rower. A single mask may contain several disconnected parts. Keep separate masks for objects that need different bases.
+3. Limit color-based refinement to the outline. For example, a cypress is warmer and darker than the surrounding blue sky. Combine a distance field with local color differences to shift the boundary within a narrow band. A global warm-and-dark threshold can capture background pixels. Prefer the traced polygons for blue roofs and pale spires. Overlay the mask edges on the original, then inspect the treetop, oars, and negative space separately.
+4. Save each foreground element in its **original painted colors**. Combine all masks for foregrounds to be removed and fill the background once using their union. For small boats, row filling samples water patterns on both sides of the gap in the same row and blends them. For large occlusions, fill inward from the edges. At each step, use existing overlap pixels to match intact patches at a similar height. Overlaps are feathered by default. If seams remain visible, use screened Poisson blending to integrate the donor gradients. The actual texture behind an occlusion is unknown. Look for duplicated stars and bent reflections in the water.
 
 ```powershell
 python scripts/prepare_painting_cutout.py "$w/painting.png" --polygons "$w/boats-traced.json" --out-mask "$w/boats.png" --fill rows --margin 2 --out-background "$w/clean.png"
@@ -15,17 +15,17 @@ python scripts/prepare_painting_cutout.py "$w/painting.png" --polygons "$w/tree-
 python scripts/prepare_painting_cutout.py "$w/painting.png" --mask "$w/foreground-union.png" --out-mask "$w/union-checked.png" --fill patches --seams poisson --out-background "$w/clean-sky.png"
 ```
 
-脚本按参考图和位图蒙版的 EXIF 方向读取图像。多边形坐标以图像的显示方向为准。
+The script respects EXIF orientation in both reference images and bitmap masks. Use the displayed image orientation for polygon coordinates.
 
-## 2. 按层预算，沿笔触拟合
+## 2. Allocate parts by layer and fit ellipses along the brushstrokes
 
-先切开折线两边的背景，再分别拟合。前景以其**原画和蒙版的相同矩形裁区**输入，记录裁区左上角与原尺寸。这样一根小船桨可以用整块局部工作分辨率。例如下面的 250 件近船样例，先把第 1 节生成的 clean.png 裁出天空与水面，再从原图和该船的单独蒙版裁出同一个局部。多艘船独立放置时，对每船重复最后两行并记录各自偏移。
+Split the background at the fold and fit each side separately. For a foreground object, use **the same rectangular crop from the original painting and its mask**. Record the top-left offset and original dimensions of the crop. This lets a small oar use the full local working resolution. In the 250-part example with a foreground boat below, first crop the sky and water from `clean.png` generated in section 1. Then crop the same region from the original image and the individual boat mask. To place several boats independently, repeat the last two lines for each boat, keeping separate filenames and offsets.
 
 ```python
 from pathlib import Path
 from PIL import Image
 
-w = Path("work/painting")  # 替换为本次工作目录
+w = Path("work/painting")  # Replace with this fit's working directory.
 boat_box = (278, 334, 359, 395)
 clean = Image.open(w / "clean.png")
 clean.crop((0, 0, 670, 233)).save(w / "sky.png")
@@ -34,7 +34,7 @@ Image.open(w / "painting.png").crop(boat_box).save(w / "boat-rgb.png")
 Image.open(w / "boats.png").crop(boat_box).save(w / "boat-local.png")
 ```
 
-拟合需要 Pillow 和 NumPy，抠图补底还需要 SciPy。有需要时可在普通 Python 环境运行 `python -m pip install pillow numpy scipy`。拟合器初次通过 PATH 上的 g++ 或 clang++ 编译 C++17 核心，之后复用本机缓存。
+Fitting requires Pillow and NumPy. Cutouts and background filling also require SciPy. If needed, run `python -m pip install pillow numpy scipy` in a regular Python environment. On first use, the fitter compiles its C++17 core with `g++` or `clang++` on `PATH`. Subsequent runs reuse the local cache.
 
 ```powershell
 python scripts/fit_painting_ellipses.py "$w/sky.png" --output "$w/sky.json" --budget 120 --max-side 335
@@ -42,27 +42,27 @@ python scripts/fit_painting_ellipses.py "$w/water.png" --output "$w/water.json" 
 python scripts/fit_painting_ellipses.py "$w/boat-rgb.png" --mask "$w/boat-local.png" --output "$w/boat.json" --budget 40 --preview "$w/boat-fit.png" --report "$w/boat-fit-report.json"
 ```
 
-- **方向场。** 对亮度求梯度，局部累加梯度的二阶乘积（结构张量）。让多数椭圆长轴沿边缘切线，另留随机方向供搜索。这样《星夜》的笔触能随涡旋转向，水面横纹也能自然延展。
-- **选片。** 从高残差处抽取候选中心，尝试不同长短轴与角度。每个候选在其覆盖范围内求最佳 RGB 均值，以替换前后的 RGB 平方误差下降量评分。为未覆盖像素设初始代价，前期优先铺形，后期追踪细节。用局部扫描、增量误差和固定随机种子控制开销；对得分最高的候选微调位置、尺度、旋转。蒙版边界参与打分和约束，最终几何保持在画幅内。
-- **遮挡与指标。** 按输出顺序重绘，记录每个像素最终属于哪片。去掉完全被遮住的片，按剩余可见像素重算颜色。检查 `mask_coverage`、`outside_mask_pixels`、`min_visible_pixels`、`covered_rgb_rmse` 和透明底预览。覆盖率按工作栅格统计，RMSE 仅覆盖区有效。一条桨只占几像素，整体覆盖率很高也可能丢桨。
-- **低预算的细尖。** 有蒙版时比较报告中 `mask_topology_8.components` 与 `covered_mask_topology_8.components`（8 邻接）。用同一工作分辨率比较，原本分开的多艘船应保持分开。一次 25 片的柏树小样覆盖了 86.7%，但原蒙版的一个连通块变成了两个，树尖已断开。此时把树尖或桨单独圈出，给它沿轮廓且与主体搭接的椭圆，或从低对比背景调入预算；复核连通数和局部投影。
-- **可选精修。** 在轮廓与分层通过后加 `--refine-passes 1`；还需细化时可试 2–4 轮。按上层遮挡更新当前可见面积，仅在能改善局部拟合的区域试改位置、角度和半轴。700 片《星夜》在本机四轮后，可见 RGB RMSE 从 28.23 降至 26.28。25 片柏树四轮后覆盖升到约 92.9%，断尖仍在，说明连通性要单独检验。
-- **件数和速度。** `--budget` 为单次拟合上限；实际件数读 `shape_count`。总预算严格时，先给树、船、尖塔及关键天体留量，再分给大面积底色。件数不足时可提高局部分辨率，或把余额分给有真实残差的层。减件时以新预算重新求解，保留遮挡前后的颜色与轮廓。从短边只有几像素的特征开始检查，优先裁区或提高 `--max-side`；候选方向或尺度不佳时再增加 `--candidates`。需要精修局部涡旋时，给该区域单独的掩模及预算，并在合成图上复核重叠顺序。
-- **两画的分配实例。** 《日出·印象》5000 片中，三船及人物占 900 片，港口占 480 片，留住桨旁的空隙与船底倒影。《星夜》从 8000 片重拟合到 2000 片时，天空 1080、地面 265、山脊 75、柏树 320、村庄 260。这些是具体构图的分配例子。内置快速拟合器在 384 像素长边、96 个候选下测试《星夜》整画，700 片和 50 片都覆盖超过 99%，但可见像素 RGB RMSE 分别约为 28 和 39，减件主要损失细笔触。本机暖缓存实测 700 片《星夜》整画约 1 秒、120 片柏树蒙版约 0.2 秒，只计拟合命令内部处理；工作分辨率、候选数、CPU 和编译器都会影响耗时。
+- **Orientation field.** Compute the luminance gradient and locally accumulate its second-order products into a structure tensor. Align the major axes of most ellipses with the edge tangents. Keep some random orientations for the search. This lets the brushstrokes follow the swirls in *The Starry Night* and the horizontal ripples extend naturally across water.
+- **Select ellipses.** Sample candidate centers in high-residual areas and try different major axes, minor axes, and angles. For each candidate, find the optimal mean RGB over its footprint and score the reduction in squared RGB error after replacement. Assign an initial cost to uncovered pixels to favor broad forms early and fine detail later. Limit computation with local scans, incremental error updates, and a fixed random seed. Fine-tune the position, scale, and rotation of the best candidates. Include the mask boundary in scoring and constraints, and keep the final geometry within the canvas.
+- **Occlusion and metrics.** Redraw in output order and record which ellipse ultimately owns each pixel. Remove fully occluded ellipses and recompute colors from the remaining visible pixels. Inspect `mask_coverage`, `outside_mask_pixels`, `min_visible_pixels`, `covered_rgb_rmse`, and the transparent-background preview. Coverage is measured on the working raster. RMSE applies only to covered regions. A thin oar may occupy just a few pixels and disappear even at high overall coverage.
+- **Fine tips on a tight budget.** With a mask, compare `mask_topology_8.components` and `covered_mask_topology_8.components` in the report using 8-connectivity at the same working resolution. Boats that started separate should stay separate. In a 25-ellipse cypress test, coverage reached 86.7%, but one connected component in the original mask became two as the treetop broke away. Isolate the tip or oar and fit ellipses along the outline that overlap the main body, or reallocate parts from a low-contrast background. Recheck the component count and the local projection.
+- **Optional refinement.** Once outlines and layers pass review, add `--refine-passes 1`. Try 2–4 passes if further refinement is needed. Update the visible area to account for occlusion by upper layers. Try changes to position, angle, and semiaxes only where they can improve the local fit. In a local 700-ellipse fit of *The Starry Night*, four passes reduced visible RGB RMSE from 28.23 to 26.28. After four passes on the 25-ellipse cypress, coverage rose to about 92.9% but the tip stayed detached. Check connectivity separately.
+- **Part count and speed.** `--budget` caps a single fit. Read the actual count from `shape_count`. For a strict total budget, reserve parts for trees, boats, spires, and key celestial objects before allocating broad background colors. If the fit uses fewer parts than planned, raise the local resolution or assign the balance to layers with measurable residuals. When reducing the count, refit with the new budget and preserve the colors and outlines on both sides of occlusions. Start by checking features only a few pixels across their narrow dimension. Try a tighter crop or a larger `--max-side` first. Increase `--candidates` if the proposed orientations or scales are poor. To refine a particular swirl, give that region its own mask and budget, then check the overlap order in the composite.
+- **Two example allocations.** In a 5000-ellipse fit of *Impression, Sunrise*, the three boats and their occupants used 900 ellipses and the harbor used 480, preserving the gaps beside the oars and the reflections below the hulls. Refitting *The Starry Night* from 8000 to 2000 ellipses allocated 1080 to the sky, 265 to the ground, 75 to the ridge, 320 to the cypress, and 260 to the village. These allocations are specific to those compositions. In whole-image tests of *The Starry Night* with the built-in fast fitter, a 384-pixel long side, and 96 candidates, both 700 and 50 ellipses covered over 99%. Visible-pixel RGB RMSE was about 28 and 39 respectively. Fewer parts mainly cost fine brushstrokes. With a warm local cache, the 700-ellipse full painting took about 1 second and a 120-ellipse cypress mask about 0.2 seconds, counting only processing inside the fitting command. Working resolution, candidate count, CPU, and compiler all affect runtime.
 
-## 3. 将二维椭圆折成立体
+## 3. Fold the 2D ellipses into a 3D scene
 
-采用从 −Y 朝 +Y 的正交主视角，俯视角为 θ。设每原图像素宽 s 米，图宽 W，折线行 f，竖立对象基脚行 b。令 x、y 为同一原图的连续边界坐标，图像 y 向下。拟合器 JSON 的第一个像素中心已是 (0.5,0.5)。把裁区拟合坐标按尺寸缩放后加裁区偏移，半像素换算一次即可。
+Use an orthographic main view looking from −Y toward +Y at a downward angle θ. Let s be the width of one original image pixel in meters, W the image width in pixels, f the fold row, and b the base row of an upright object. Use continuous pixel-edge coordinates x and y in the same original image, with y increasing downward. The fitter's JSON already places the first pixel center at (0.5,0.5). Scale the fitted crop coordinates to the source crop dimensions, then add the crop offset. Apply the half-pixel conversion only once.
 
-| 部位 | Blender 中心坐标 (X,Y,Z)，未加叠层厚度 |
+| Part | Blender center (X,Y,Z) before adding layer thickness |
 |---|---|
-| 水或地面 | ((x−W/2)s, (f−y)s/sinθ, 0) |
-| 天空背景 | ((x−W/2)s, 0, (f−y)s/cosθ) |
-| 竖立对象 | ((x−W/2)s, (f−b)s/sinθ, (b−y)s/cosθ) |
+| Water or ground | ((x−W/2)s, (f−y)s/sinθ, 0) |
+| Sky backdrop | ((x−W/2)s, 0, (f−y)s/cosθ) |
+| Upright object | ((x−W/2)s, (f−b)s/sinθ, (b−y)s/cosθ) |
 
-θ=30° 时，水平纵深放大 2 倍，竖直高度放大约 1.155 倍。中心和**两条半轴向量**都必须经过相同的线性变换。斜椭圆经非等比缩放后，两条向量可能不再正交；用 3×2 矩阵的 SVD 还原主轴及半径，再用原生可染色圆柱 `10009008` 的两个直径及薄厚放置。叠片向镜头方向小幅错开以保持正面投影，需复查斜视时的累计深度。
+At θ=30°, horizontal depth doubles (2×) and vertical height scales by about 1.155×. Apply the same linear transform to the center and **both semiaxis vectors**. After nonuniform scaling of a tilted ellipse, the two vectors may no longer be perpendicular. Use the SVD of the 3×2 matrix to recover the principal axes and radii. Set the two diameters and a small thickness on the native tintable cylinder `10009008`. Offset successive layers slightly toward the camera to preserve the front projection. Recheck the accumulated depth from an oblique angle.
 
-下面是一份可直接按尺寸替换的清单。示例的原画 670×520，折线在第 233 行边界。天空裁区为 (0,0)–(670,233)，水面为 (0,233)–(670,520)，近船为 (278,334)–(359,395)。`fit_size` 取各输出 JSON 的 width/height，`source_size` 是该裁区在原画中的尺寸；`baseline_y` 用船壳实际接水点确定。文件路径相对清单。
+Adapt the dimensions in the manifest below. The example painting is 670×520 with the fold at the row 233 boundary. The sky crop spans (0,0)–(670,233), the water (0,233)–(670,520), and the foreground boat (278,334)–(359,395). Take `fit_size` from the `width` and `height` in each output JSON. Use the original crop dimensions for `source_size` and the actual hull-water contact point for `baseline_y`. File paths are relative to the manifest.
 
 ```json
 {
@@ -81,16 +81,16 @@ python scripts/fit_painting_ellipses.py "$w/boat-rgb.png" --mask "$w/boat-local.
 & $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python scripts/export_webgl_preview.py -- --blend "$w/out/painting.blend" --request "$w/out/painting.request" --out "$w/out/preview.html"
 ```
 
-## 4. 用中间结果定位故障
+## 4. Trace problems through intermediate results
 
-| 观察到的现象 | 优先检查 |
+| Symptom | First checks |
 |---|---|
-| 桨、树尖或建筑间隙在黑白图中已经消失 | 修描点、保留孔洞，缩小修边范围。 |
-| 蒙版正确，拟合预览丢了尖端 | 裁小局部、提高该层工作分辨率或调整预算，查未覆盖像素的位置。 |
-| 物件立起来，背后还出现一艘船或一棵树 | 单独查看干净背景，核对前景并集及需要保留的倒影。 |
-| 正面月亮变窄或出现斜插的薄片 | 先核对 JSON 主视图，再查半轴 SVD、旋转约定及普通启动 Blender 的实际网格顶点。 |
-| 正面已对齐，侧面有悬空、穿底或乱序 | 核对真实椭圆边缘到**该位置的地面上表面**的距离，调整基脚、层序或接触深度；必要时沿主相机视线移动并复测。 |
+| An oar, treetop, or gap between buildings is already missing in the black-and-white mask | Correct the tracing, preserve holes, and narrow the edge refinement band. |
+| The mask is correct but a tip disappears in the fit preview | Tighten the crop, raise that layer's working resolution, or adjust the budget. Locate uncovered pixels. |
+| After a foreground object stands up, another boat or tree appears behind it | Inspect the cleaned background alone. Check the foreground mask union and the reflections that should remain. |
+| The moon looks narrow from the front or tilted slivers protrude | Check the main view in the JSON first, then the semiaxis SVD, rotation conventions, and actual mesh vertices in a normal Blender session. |
+| The front aligns but the side shows gaps, penetration through the ground, or incorrect layer order | Measure the distance from the actual ellipse edge to **the top surface of the ground at that location**. Adjust the base, layer order, or contact depth. If necessary, move along the main camera's sightline and measure again. |
 
-导出报告的 layer_support 记录真实椭圆相对名义折线、基脚的越界数量与像素距离。upright 的 bottom_minus_baseline_px 为负时，最低轮廓仍高于名义基线。它不含当地地面上表面高度；两层都很厚或地面有洞时，另查真实接触位置。
+The export report's `layer_support` records how many actual ellipses extend past the nominal fold or base and by how many pixels. For an `upright` layer, a negative `bottom_minus_baseline_px` means the lowest outline still lies above the nominal baseline. This value excludes the local ground's top surface elevation. Check the actual contact separately if both layers are thick or the ground has holes.
 
-完成时用 `.blend` 保存的正交视角与原画对齐，用 WebGL 透视预览检查斜视近景和薄片接触。回读 GIA 核对实际件数、颜色与空间变换。游戏内显示由玩家自行审核。
+Finally, align the orthographic view saved in the `.blend` with the original painting. Use the WebGL perspective preview to inspect oblique close-ups and contact between thin pieces. Read back the GIA to check the actual part count, colors, and spatial transforms. The player reviews the in-game appearance.

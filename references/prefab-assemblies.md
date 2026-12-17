@@ -1,48 +1,48 @@
-# 可复用预制件组合 · Prefab assemblies
+# Reusable prefab assemblies
 
-下列配方可直接加入已有的 `MiliastraSceneBuilder`。长度单位为米，局部坐标采用 Blender 的 X、Y、Z 向上；`yaw` 沿用构建器的约定，从上方看顺时针为正。连接点位于通行面或墙端地面，支持整组平移、旋转。每个实例分别计入实体预算。
+Add these assemblies directly to an existing `MiliastraSceneBuilder`. Measurements are in meters in Blender local XYZ coordinates, with Z up. The builder’s `yaw` convention is positive clockwise when viewed from above. Connection points lie on the walking surface or at ground level at the wall ends. Translate or rotate the assembly as a unit. Each instance counts separately toward the entity budget.
 
-| 配方 | 原生实例 / 不同 ID | 局部占地 X × Y | 基准点 |
+| Assembly | Native instances / distinct IDs | Local footprint X × Y | Origin |
 |---|---:|---:|---|
-| `terrace` 露台桌椅组 | 4 / 3 | 5.00 × 5.00 | 铺装顶面中心 |
-| `wall_corner` 短墙转角收柱 | 5 / 2 | 3.50 × 3.50 | 转角柱底面中心 |
-| `stair_gallery` 外楼梯接连廊 | 10 / 4 | 4.20 × 7.65 | 楼梯下口中心 |
+| `terrace` Terrace table and benches | 4 / 3 | 5.00 × 5.00 | Center of the paving’s top surface |
+| `wall_corner` Low wall corner with posts | 5 / 2 | 3.50 × 3.50 | Center of the corner post’s base |
+| `stair_gallery` Exterior stairs to a raised walkway | 10 / 4 | 4.20 × 7.65 | Center of the foot of the stairs |
 
-进一步看实测构造与玩家视角对照：[直路接弯道与路肩](./road-bend-example.md) · [门洞与跨层楼板](./room-entry-example.md)。
+For more measured assemblies and comparisons from player views, see [a straight road joining a bend and shoulder](./road-bend-example.md) and [doorways and floor slabs between stories](./room-entry-example.md).
 
-## 露台桌椅组
+## Terrace table and benches
 
-![圆桌与两条竹凳置于方形石台，两侧留出通道](../assets/kits/terrace.png)
+![A round table and two bamboo benches on a square stone platform with room to pass on both sides](../assets/kits/terrace.png)
 
-`20001682 木质圆桌2` × 1，`20001510 竹质条凳` × 2，`20001307 方形石质平台2` × 1。条凳沿 X 摆放，中心位于 Y = ±1.50。桌面直径 2.343 m、高 0.770 m，凳高 0.528 m；俯视时桌沿与凳沿最近相距约 0.16 m。桌沿到石台东西边缘各有 1.33 m，可接两侧步道。
+`20001682 Round Wooden Table 2` × 1, `20001510 Bamboo Bench` × 2, and `20001307 Square Stone Platform 2` × 1. The benches run along X with centers at Y = ±1.50. The tabletop is 2.343 m in diameter and 0.770 m high. The benches are 0.528 m high. In plan view, the closest gap between the table and bench edges is about 0.16 m. There is 1.33 m from the table edge to each of the east and west platform edges, enough to connect walkways on both sides.
 
-连接点 `west = (−2.5, 0, 0)`、`east = (2.5, 0, 0)`。石台底面在 Z = −0.40，独立放在平地上时将组合原点抬高 0.40 m；嵌入铺地时按顶面标高对齐。
+The connection points are `west = (−2.5, 0, 0)` and `east = (2.5, 0, 0)`. The platform bottom is at Z = −0.40. For standalone placement on level ground, raise the assembly origin by 0.40 m. When embedding it in paving, align the top elevations.
 
-## 短墙转角收柱
+## Low wall corner with posts
 
-![两段直角矮墙在角柱两侧收口，两端各有一根略高的柱子](../assets/kits/wall_corner.png)
+![Two low walls meet adjacent faces of a shared corner post, with a slightly taller post at each free end](../assets/kits/wall_corner.png)
 
-`20001313 石质护栏` × 2，`20001317 石柱2` × 3。每段墙长 2.50 m、厚 0.50 m、高 1.00 m；原高 2.50 m 的柱子仅沿 Z 缩放为 1.20 m。墙身端面贴到柱面，角柱由两臂共用。
+`20001313 Stone Railing` × 2 and `20001317 Stone Pillar 2` × 3. Each wall is 2.50 m long, 0.50 m thick, and 1.00 m high. Scale the original 2.50 m pillars along Z only to reach 1.20 m. The wall ends sit flush against the post faces. Both arms share the corner post.
 
-连接点 `west = (−3.25, 0, 0)`、`north = (0, 3.25, 0)` 位于外侧柱面。向北续一段相同的墙时，墙中心取 `(0, 4.50, 0.50)`、`yaw=90`；当前端柱即可作为新墙的起点。
+The connection points `west = (−3.25, 0, 0)` and `north = (0, 3.25, 0)` lie on the outer post faces. To extend the same wall north, place the next section’s center at `(0, 4.50, 0.50)` with `yaw=90`. Use the existing end post as its starting post.
 
-## 外楼梯接连廊
+## Exterior stairs to a raised walkway
 
-![六级宽石梯接入两侧有护栏、下方用石柱支承的连廊](../assets/kits/stair_gallery.png)
+![Six wide stone steps lead to a walkway with railings on both sides and stone pillars beneath](../assets/kits/stair_gallery.png)
 
-`20002151 石质楼梯` × 1，`20001307 方形石质平台2` × 1，`20001313 石质护栏` × 4，`20001317 石柱2` × 4。沿局部 −Y 上行，梯段宽 4.20 m、进深 2.65 m，顶级高 1.30 m。连廊宽 4.20 m、长 5.00 m，平台底面高 0.90 m，由四根 0.90 m 石柱支承。柱中心在 X = ±1.85 m、Y = −2.90 m 或 −7.40 m，柱底齐下层地面。栏杆内侧净宽 3.20 m。
+`20002151 Stone Stairs` × 1, `20001307 Square Stone Platform 2` × 1, `20001313 Stone Railing` × 4, and `20001317 Stone Pillar 2` × 4. The flight rises along local −Y. It is 4.20 m wide and 2.65 m deep, with the top tread at 1.30 m. The walkway is 4.20 m wide and 5.00 m long. Its underside sits at 0.90 m on four 0.90 m stone pillars. Pillar centers are at X = ±1.85 m and Y = −2.90 m or −7.40 m. The bases are flush with the lower ground. Clear width between the railings is 3.20 m.
 
-几何审核能识别连廊柱顶接触。甲板中央跨空，因此可能出现局部悬挑候选。用侧视确认四根柱顶与甲板贴合。
+The geometry audit can detect contact at the pillar tops. Since the center of the deck spans open space, the audit may flag a local overhang. Check from the side that all four pillar tops meet the deck.
 
-| 连接点 | 局部位置 | 对接方式 |
+| Connection point | Local position | How to connect |
 |---|---|---|
-| `foot` | (0, 0, 0) | 下层铺地边缘齐梯脚 |
-| `landing` | (0, −2.65, 1.30) | 最高踏面与连廊同高，边缘有约 9 mm 的原生倒角 |
-| `exit` | (0, −7.65, 1.30) | 接同高廊道或露台入口，沿 −Y 继续 |
+| `foot` | (0, 0, 0) | Align the lower paving edge with the stair foot. |
+| `landing` | (0, −2.65, 1.30) | The top tread is level with the walkway. The native edge bevel is about 9 mm. |
+| `exit` | (0, −7.65, 1.30) | Continue along −Y to a corridor or terrace entrance at the same elevation. |
 
-## 在已有场景中复用
+## Reuse in an existing scene
 
-从[最小构建示例](./getting-started.md#build-a-small-scene)取得 `skill_dir` 和 `builder` 后，把以下片段放在保存之前。`west` 是露台的局部连接点名；露台转过 180° 后，这个点位于它的世界东侧。示例将这里接到楼梯末端，假设露台下方已有高台，承托面标高为 0.90 m。
+After obtaining `skill_dir` and `builder` from the [minimal build example](./getting-started.md#build-a-small-scene), insert this snippet before saving. The terrace’s local connection point `west` lies on its world east side after a 180° rotation. The example joins this point to the exit of the stair and walkway assembly. It assumes a raised platform already supports the terrace at an elevation of 0.90 m.
 
 ```python
 import sys
@@ -55,13 +55,13 @@ terrace = add_kit(builder, "terrace", origin=(x - 2.5, y, z), yaw=180, prefix="u
 assert all(abs(a - b) < 1e-6 for a, b in zip(terrace["ports"]["west"], (x, y, z)))
 ```
 
-## 实测与复核
+## Measurements and verification
 
-图中 19 个实例均加载了本地资产库的原生展示网格，包围盒代理为 0。三组共用 6 种 ID。占地来自 Blender 5.3 的求值顶点，图中的影棚地面仅用于呈现接触阴影。通行尺寸是展示网格的几何净距；游戏内角色移动和碰撞由玩家自行审核。
+All 19 instances shown use native display meshes from the local asset library, with 0 bounding-box proxies. The three assemblies share 6 distinct IDs. Footprints come from evaluated vertices in Blender 5.3. The studio floor in the images serves only to show contact shadows. Passage dimensions are geometric clearances between display meshes. The player checks character movement and collision in the game.
 
-[组合代码](../examples/kits/assemblies.py) · [六种原生网格的局部边界](../examples/kits/bounds.json) · [渲染脚本](../examples/kits/render_kits.py)
+[Assembly code](../examples/kits/assemblies.py) · [Local bounds of the six native meshes](../examples/kits/bounds.json) · [Render script](../examples/kits/render_kits.py)
 
-从技能根目录运行。先按[准备说明](./getting-started.md#resolve-the-blender-executable)设置 `$blender`，将输出写入自己的工作目录。
+Run from the skill root. First set `$blender` using the [setup instructions](./getting-started.md#resolve-the-blender-executable). Write the outputs to your own working directory.
 
 ```powershell
 & $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python scripts/prefab_bounds.py -- --refresh --ids 20001307,20001313,20001317,20001510,20001682,20002151 --out work/kit-bounds.json

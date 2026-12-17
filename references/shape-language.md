@@ -1,44 +1,44 @@
-# 从动作到轮廓
+# From action to silhouette
 
-适合“有这个风格，但还没想好要做成什么样”的委托。先画出能看出用途的空间关系，再查能实现它的素材。已有指定外观时，先从目标里找这些关系，保留原作有意的比例与节奏。
+Use this approach when the brief specifies a style but leaves the form open. First sketch the spatial relationships that show how the design works. Then look for assets that can express them. When the brief specifies an appearance, identify these relationships in the target first and preserve its deliberate proportions and rhythm.
 
-## 一次构思只解决三个问题
+## Answer three questions per concept
 
-1. **人在做什么？** 选一个动词。候船的人面向水停留，需要能靠近的檐下边缘。换乘的人正要穿过，需要从前一段路能看见的贯通开口。两者都可以有青瓦木柱。
-2. **缩小后认什么？** 选一个大轮廓和一个空隙。把“轻盈”落实为宽而薄的出檐、内收的支点、檐下连续的透亮带。把“沉稳”落实为低重心台基、厚转角和深门洞。只调整与意图相关的比例，保留真实头顶净空与支撑。
-3. **哪里重复，哪里停？** 让同一形状跨尺度呼应。长檐可由长凳和水平石岸呼应，让竖柱在入口中断一次。若每条窗缝、每段栏杆都同样抢眼，先合并次级分格。庄重的中轴可以完整对称。
+1. **What is the person doing?** Choose a verb. Someone waiting for a boat stops facing the water and needs an accessible edge under the eaves. Someone making a connection is passing through and needs a clear opening visible from the preceding stretch of path. Both designs can have blue-gray tiles and timber columns.
+2. **What survives at thumbnail size?** Choose one main silhouette and one gap. Express “lightness” through wide, thin eaves, inset supports and a continuous band of light beneath the roof. Express “solidity” through a low, broad base, thick corners and a deep doorway. Adjust only proportions that serve the intent. Preserve real headroom and support.
+3. **Where does repetition begin and end?** Repeat a shape at different scales. A long bench and a horizontal stone bank can echo a long eave, with one break in the row of vertical columns at the entrance. If every window joint and length of railing draws equal attention, merge secondary divisions first. A formal central axis can remain fully symmetrical.
 
-## 同一个题目做出两种设计
+## Develop two designs from the same brief
 
-委托为“从桥头走到临水茶亭，桥宽不改”。下表是两个可分别采用的方案。只有构图选择确实影响委托时，才需要搭两版粗模。
+The brief is “Walk from the bridgehead to a waterside tea pavilion. Keep the bridge width unchanged.” Either design below can work on its own. Build both blockouts only when the composition choice materially affects the brief.
 
-| 决策 | 雨后听水 | 渡口早茶 |
+| Decision | Listening to the water after rain | Morning tea at the ferry landing |
 |---|---|---|
-| 动作 | 坐定后看水 | 上岸、点茶、从侧面取茶 |
-| 桥头剪影 | 一道向水面伸出的低长檐 | 两段短棚错开高度和前后距离 |
-| 负空间 | 将靠水一排支点错开主视线，保住檐下亮水带 | 少做一跨柜台，在短棚之间露出点单凹口 |
-| 中景 | 低坐面呼应檐口，一根偏心立柱收住长线 | 柜台与布帘形成一组短块，取茶台后退 |
-| 近景 | 干处放长凳，湿石止于滴水线 | 卸货筐靠码头侧，担子绕开排队区 |
-| 必须留空 | 亭右连续水面，坐下时栏杆避开对岸主体 | 前方回转与取茶离开的通道 |
-| 验收 | 桥头看到檐下水带，坐下看见远岸 | 桥头辨出点单处，取茶回望能找回桥面 |
+| Action | Sit down and look at the water | Come ashore, order tea and collect it from the side |
+| Silhouette from the bridgehead | One long, low eave projects toward the water | Two short canopies staggered in height and depth |
+| Negative space | Offset the waterside row of supports from the main sightline, keeping a bright strip of water visible under the eave | Omit one counter bay to expose the ordering recess between the short canopies |
+| Middle ground | A low seat echoes the eave and one off-center post ends the long line | The counter and curtain form a compact group, with the pickup counter set back |
+| Foreground | Place a bench in the dry area and keep the stone wet only up to the drip line | Put unloading baskets on the dock side and keep carrying poles and loads clear of the queue |
+| Space to keep clear | Keep the water to the right of the pavilion uninterrupted. From a seat, the railing should clear the main feature on the opposite bank. | Leave room to turn in front and a route to leave after collecting tea. |
+| Acceptance | See the water strip under the eave from the bridgehead and the far bank from a seat | Identify the ordering point from the bridgehead and find the bridge deck when looking back from pickup |
 
-用同样的灰材质与桥头视角比较。若只能靠灯笼和招牌识别两版，先试檐口连断、柜台退进和开口位置。选定后才传播到全亭。两案的颜色与原生件随实测结果选择。
+Compare the designs with the same gray material and bridgehead view. If only lanterns and signs distinguish them, first try changing where the eaves break, how far the counters recede and where the openings sit. Apply the design to the whole pavilion only after choosing it. Choose colors and native parts for either option based on measurements.
 
-## 换题材时保留什么
+## What to preserve for other subjects
 
-| 题材 | 先占住轮廓的关系 | 减件时先合并 | 从哪里看 |
+| Subject | Relationships that define the silhouette first | Merge these first to save parts | Views to check |
 |---|---|---|---|
-| 载具、机械 | 区分前后重心，留出涵道、轮拱和关节间隙。外壳包住连接件 | 同面的分格和次要叶片，先试一个半翼 | 斜上认开口，侧面认首尾，下方查支架。见 [Skyfin](hero-props.md) |
-| 生物雕塑 | 先放受力脚和躯干轴，再定头部朝向、肩胯倾斜和四肢间空隙 | 远处读不到的毛发分束、衣褶和纹样 | 正侧各看一次剪影，脚底与基座另查。动态姿态允许偏心，落实支撑 |
-| 家具、器物 | 椅背、坐面、扶手形成可进入的空处。壶嘴与壶把说明倾倒方向 | 同向板条、装饰环和窄边 | 玩家距离看用途，侧视看真实厚度和支点 |
-| 地貌 | 让山脊的长坡与短折交替，留出通往目标的天光缺口 | 远处碎石、小树和重复纹理 | 从谷底和高处反查，防止近处树梢正贴目标山尖 |
-| 像素、纸雕、平面 | 保护眼角、桨尖、字内空隙或折线处的关键转折 | 平缓背景与连续同色区域 | 同裁切看识别细节，折面另从侧面检查接触 |
+| Vehicles and machinery | Distinguish the visual weight of the front and rear. Keep ducts, wheel arches and joint gaps open. Wrap the casing around the connectors. | Divisions on one plane and secondary blades. Test one half-wing first. | Look down at an angle to see openings, check the side for front and rear, and inspect brackets from below. See [Skyfin](hero-props.md). |
+| Figurative sculpture | Place the weight-bearing foot and torso axis first. Then establish head direction, shoulder and hip tilts, and gaps between limbs. | Hair locks, folds and patterns that disappear at a distance | Check the silhouette from the front and side. Inspect the soles and base separately. Off-center poses can suggest motion if the supports work. |
+| Furniture and utensils | The chair back, seat and arms define an accessible space. A pot's spout and handle indicate the pouring direction. | Parallel slats, decorative rings and narrow trim | Check use from the player's distance, then actual thickness and supports from the side. |
+| Landforms | Alternate long slopes with short breaks along a ridge, leaving a gap of sky that points to the destination. | Distant loose stones, small trees and repeated textures | Cross-check from the valley floor and higher ground. Avoid a nearby treetop just touching the target peak. |
+| Pixel art, paper sculpture and flat artwork | Preserve crucial turns at eye corners, paddle tips, spaces inside letters or fold lines. | Smooth backgrounds and continuous areas of one color | Check identifying details with the same crop. Also inspect contact between folded surfaces from the side. |
 
-**限件练习**　假设入口模组 12 件，重复 6 次，共 72 件。如需省 15 件，可将 5 个普通跨各合并 3 条次级分格，保留入口跨的深门洞与扶手。先在一跨核对合并后材质、厚度、接缝和碰撞，再按实际导出统计。分组宿主另计。若预算改变了用途或通路，先调整方案范围。
+**Practice with a part limit.** Suppose an entrance module uses 12 parts and repeats 6 times for a total of 72 parts. To save 15 parts, absorb 3 secondary divisions into adjacent parts in each of the 5 ordinary bays. Keep the entrance bay's deep doorway and handrail. In one bay, check materials, thickness, joints and collision after merging, then count the parts in the actual export. Count group hosts separately. If the budget changes how people use or move through the design, adjust its scope first.
 
-## 缩图排错顺序
+## Troubleshoot thumbnails in order
 
-- 树冠与塔尖刚好相切时，横移前景，试出明确的间隙或有意的重叠。检查玩家向两侧移动后是否仍成立。
-- 主体已经完整但与背景融成一片，先检查承托它的那一块背景。给邻面一个明度差或真实进深，保住主体的既定颜色。
-- 主体清楚但画面零碎，退到交付尺寸，只保留指向入口或说明转折的强边。让普通窗带和次要铺缝连成片。
-- 有意先藏后露时，在该揭示的机位保护线索。可用[展馆对照](art-comparisons.md)分清遮挡与配色问题。
+- When a tree crown just touches a spire, shift the foreground sideways to make a clear gap or a deliberate overlap. Check whether the relationship holds as the player moves to either side.
+- If the entire subject is visible but blends into the background, start with the patch directly behind it. Give the neighboring surface a different value or real depth, preserving the subject's specified color.
+- If the subject is clear but the image looks fragmented, return to delivery size. Keep strong edges only where they point to the entrance or explain a turn. Let ordinary window bands and secondary paving joints read as continuous areas.
+- When a design deliberately hides a feature before revealing it, preserve the cues at the intended reveal camera. Use the [exhibition hall comparison](art-comparisons.md) to separate occlusion problems from palette issues.

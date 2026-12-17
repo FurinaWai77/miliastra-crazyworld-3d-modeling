@@ -1,47 +1,47 @@
-# 封闭室内的美术与配色
+# Art direction and color for enclosed interiors
 
-适用于室内新作、主景精修和配色调整。新作按白模、主景样板、全室复看推进。已有场景先保存当前画面，只调整委托涉及的部分。指定的参考、功能、尺寸、造型语言和件数区间优先。墙体、门洞、走道和剖切的方法见[室内几何指南](./gameplay-and-interior-guide.md)。
+Use this guide to design an interior, refine a focal area or adjust a palette. For a new room, progress from the blockout to a representative build of the focal area, then review the whole room. For an existing scene, save the current view first and limit changes to the brief. Give priority to the specified references, functions, dimensions, shape language and part count range. See the [interior geometry guide](./gameplay-and-interior-guide.md) for walls, doorways, aisles and cutaways.
 
-## 白模阶段先看玩家进门时会看见什么
+## Check the player's first view on entry during blockout
 
-从实际门槛内侧设置命名机位，眼高从脚下可行走表面量起。用一句话说明从这里应先认出什么、靠什么形状或动作认出。酒店可以是“看到柜台的长台面和背墙，就知道向右办理入住”。若路线设计成转角揭示，入口先让玩家找到转向线索，在转角之后另设主景机位。
+Set a named camera just inside the actual threshold. Measure eye height from the walkable surface underfoot. In one sentence, say what the player should recognize first and which shape or action makes it recognizable. In a hotel, for example, “The long counter and the wall behind it tell me to turn right to check in.” If the route reveals the focal area around a corner, show the player where to turn at the entrance and set another camera after the turn for the reveal.
 
-先放墙、楼板、真实尺度的主景与近景家具块。用完整顶盖看入口缩图：主景是否被一把椅背遮掉？栏杆是否恰好穿过主体外轮廓？明亮门口是否先于柜台吸引注意？若有冲突，先试移动遮挡物、改变主景朝向或简化背后的分格。挑高厅另从对角或回廊看上下层关系；入口若也需要交代挑空，调整瞄准点后同时检查台面和楼板边界。保留真实通道、门槛和观看高度。
+Start with walls and floor slabs. Block out the focal area and foreground furniture at full scale. With the entire ceiling in place, inspect a thumbnail of the entrance view. Does a chair back hide the focal point? Does a railing cut across its silhouette? Does a bright doorway draw the eye before the counter? If so, try moving the obstruction, turning the main feature or simplifying the divisions behind it. In a double-height hall, also check how the levels relate from a diagonal view or the gallery. If the entrance view must show the full height, adjust the aim and check both the countertop and the slab edges. Preserve the actual paths, thresholds and viewing height.
 
-题面规定主景占比时，先界定主景包含哪些部分，例如“雕塑及基座”。按可见轮廓计入像素，单独标记用外接矩形估出的范围。空心雕塑、细扶手和多腿家具的矩形里会含大量背景。
+If the brief specifies how much of the image the subject should occupy, first define what it includes, such as “the sculpture and its plinth.” Count pixels within the visible silhouette. Label any estimate made from a bounding rectangle separately. The rectangles around open sculptures, thin handrails and furniture with multiple legs can include a great deal of background.
 
-## 把调色板分给具体表面
+## Assign palette colors to specific surfaces
 
-从参考画面找出最大的连续面、能托出主体的背景，以及最先被注意到的一块颜色。把它们落实到房间中实际可见的构件。保留参考要求的冷暖和饱和度。下面是咖啡馆的一种分配方式，其他房间按自身功能决定。
+Find the largest continuous surface in the reference, the background that sets off the subject and the patch of color that draws attention first. Map these to components visible in the room. Preserve the color temperature and saturation the reference requires. The table shows one possible distribution for a café. Adapt it to the function of each room.
 
-| 颜色的作用 | 承载表面 | 从入口检查 |
+| Role of the color | Surfaces | What to check from the entrance |
 |---|---|---|
-| 暖白形成安静背景 | 连续抹灰墙与操作台面 | 台面前缘能与后墙分开；窗边的大片高亮仍能看到边界 |
-| 木色连接坐客区域 | 地板、桌面与吧台木质侧板 | 木色在中景连成片，深浅分组能区分地面与家具 |
-| 深绿标出服务点 | 菜单背板或吧台正面 | 入口缩图上能指出这块绿所在的位置；桌上的绿瓶只作呼应 |
-| 黄铜或白瓷提供近看细节 | 灯罩内沿、把手、杯口 | 小亮点围绕服务动作，数量与亮度不会把视线带离柜台 |
+| Warm white creates a quiet background | Continuous plaster walls and worktops | The front edge of the worktop stands apart from the back wall. Broad highlights by the window still have visible boundaries. |
+| Wood tones tie the seating area together | Floor, tabletops and wooden side panels of the bar | Wood tones form a continuous area in the middle distance. Groups of lighter and darker tones distinguish furniture from the floor. |
+| Dark green marks the service point | Menu backing or bar front | You can point to the green area in a thumbnail of the entrance view. Green bottles on tables simply repeat the accent. |
+| Brass or white porcelain adds detail up close | Inner rims of lampshades, handles and cup rims | Small highlights cluster around the act of serving. Their number and brightness keep attention on the counter. |
 
-如果指定色在成图里消失，先在入口指出它所占的面。面积太小或被挡，就调整承载面或位置；面积足够但与邻面混在一起，再调相邻明度、冷暖或照明。强色落在大侧墙会与小面积主景争夺注意力，可在原机位比较缩小面积与降低饱和度两种效果。极简展厅可以用一处很小的赭色完成识别，热闹店铺可以按活动区形成多个色组。比例的取样与透明表面归属见[画面配色测量](./decoration-review.md#measuring-palette-coverage-in-a-saved-view)。
+If a specified color disappears in the final image, locate its surface from the entrance first. If the area is too small or obscured, adjust the surface or position. If it is large enough but blends into its neighbors, adjust nearby values, color temperatures or lighting. Strong color on a large side wall can compete with a small focal area. Compare reducing the area with lowering saturation from the original camera. One small patch of ocher may give a minimalist gallery its identity. A busy shop may have several color groups organized by activity. See [measuring palette coverage in a view](./decoration-review.md#measuring-palette-coverage-in-a-saved-view) for sampling proportions and assigning transparent surfaces.
 
-## 先做一组，再决定是否铺满
+## Build one group before deciding how far to repeat it
 
-挑一组能决定房间身份的构件，例如一跨满书架、一段吧台、一个展台，或一段包含水面和木台的池边。在实体预算内，优先比较能承担该组轮廓的原生 prefab 与原生组合。观察真实显示网格的正面朝向、落地、侧面厚度和玩家距离下的轮廓。若柜背朝向入口，先转向；若书脊投影太小，先试把几本合成一段色带。按题面保留统一的跨度、踏步和座位数。
+Choose a group that gives the room its identity, such as a full bay of bookshelves, a section of bar, a display stand or a stretch of poolside with water and a wooden deck. Within the entity budget, first compare native prefabs and assemblies of native parts that can carry the group's silhouette. Inspect the actual display mesh for facing direction, ground contact, side thickness and silhouette at the player's viewing distance. If the cabinet faces away from the entrance, rotate it first. If the book spines are too small to see from that distance, try combining several books into one band of color. Preserve the consistent spans, steps and seat counts specified in the brief.
 
-入口看整体是否可识别，侧面看厚度和连接，细节图看伸手能触到的部位。窄条在交付画幅缩小时若只剩零星像素，结合任务决定放大整体分组、减少高反差缝，或只让它在近景显现。同一条厚度规则难以覆盖不同焦距与观看距离。代表组通过后再重复；改变摆放、留空、书带颜色等次级特征，保持结构节奏。
+Check overall recognition from the entrance, thickness and connections from the side, and surfaces within reach in a detail view. If a thin strip turns into scattered pixels when the delivery image is reduced, decide whether to enlarge the group, reduce high-contrast joints or let the strip appear only up close. A single thickness rule rarely works across focal lengths and viewing distances. Repeat the representative group only after it passes review. Vary secondary features such as placement, gaps and the color of book bands while keeping the structural rhythm.
 
-## 五种室内的判断示例
+## Examples for five interiors
 
-| 房间与设计意图 | 画面上的信号与首选修改 | 在哪个视角复核 |
+| Room and design intent | Visual evidence and first changes to try | Views to recheck |
 |---|---|---|
-| 酒店，让客人找到偏轴前台 | 中央吊灯和休息岛最清楚，前台只有特写能认出。先从进门方向找台面和接待背墙，让两者叠成一个明确的接待区。需要时调整近景家具、吊灯亮度或背墙与台面的明度差。 | 入口能找到柜台和通往它的路，对角能看懂楼梯与回廊。 |
-| 展厅，保留留白和一件主展 | 数片金属板在正面并成一根柱，红球藏在后面。维持指定高度与展品数，旋转一片、错开前后距离，让内部空隙露出来。把门框、格栅和主展边缘从同一条视线上错开。 | 入口见完整轮廓，侧面见负空间。光斑触及基座和地面，空墙仍连续。 |
-| 咖啡馆，建立服务与停留的区别 | 绿坐垫和绿瓶都有，吧台远看仍是一排棕块。用一块可见的菜单墙或柜面承接深绿；暖光落在操作面和手部活动区，窗边保留另一层明暗。 | 入口能指出点单位置，座位视角能看见桌面。减弱主灯后再看柜台轮廓。 |
-| 图书馆，书架成阵列且有内容 | 一层书格有零散书脊，二层只有空框。先检查资产朝向和上层是否真的放了书；用有内容的柜件或成组书带完成一跨。相邻跨改变留空的位置，把有限细节留给人能靠近的层高。 | 入口远看能分出书带与空格，回廊近看能见书脊错落。重复后复核桌椅净宽和总件数。 |
-| 汤池，让水、湿砖和木台各自可辨 | 天花上两道光很亮，水面只剩一片青。先固定透明度调光向，检查光带实际落点；再固定光向调水体外观，保持池底分砖和下水踏步可见。用池沿厚度、砖缝方向和木格栅交代干湿边界。 | 入口见水面与通行边，斜看见水下踏步和池底。另核对导出的透明度与混合字段。 |
+| Hotel where guests need to find an off-center reception desk | The central chandelier and seating island stand out, while the desk is recognizable only up close. Locate the countertop and reception backdrop from the direction of entry. Align them in the view to form a distinct reception area. Adjust foreground furniture, chandelier brightness or the value difference between backdrop and countertop as needed. | From the entrance, find the desk and the path to it. From a diagonal view, check the stairs and gallery. |
+| Gallery with open space and one featured exhibit | Several metal plates merge into a column head-on, hiding a red sphere. Keep the specified height and exhibit count. Rotate one plate and stagger the plates in depth to expose the internal gaps. Separate the door frame, grille and edges of the main exhibit along the sightline. | Check the whole silhouette from the entrance and the negative space from the side. A patch of light should reach the plinth and floor while the blank wall stays continuous. |
+| Café with distinct areas for service and lingering | Green cushions and bottles are present, yet the bar still looks like a row of brown blocks from afar. Place dark green on a visible menu wall or counter front. Let warm light fall on work surfaces and areas where hands move. Keep a separate range of light and shade by the windows. | Locate the ordering point from the entrance and check the tabletop from a seat. Dim the main light and recheck the counter silhouette. |
+| Library with rows of stocked shelves | Scattered book spines appear on the first floor and only empty frames on the second. First check the asset orientation and whether the upper level actually contains books. Complete one bay with stocked shelf units or grouped bands of books. Shift the gaps between adjacent bays and concentrate limited detail at heights people can approach. | From the entrance, distinguish book bands from empty compartments. From the gallery, see staggered spines up close. After repeating the bays, recheck clear widths around tables and chairs and the total part count. |
+| Bath where water, wet tile and wooden decking are distinct | Two bright bands light the ceiling while the water reads as a solid cyan patch. Lock transparency, adjust light direction and check where the light bands land. Then lock direction and change the water's appearance, keeping the floor tile divisions and submerged steps visible. Show the boundary between wet and dry areas through pool edge thickness, tile joint direction and wood slats. | Check the water and walkable edge from the entrance. View the steps and bottom through the water at an angle. Check the exported transparency and blending fields separately. |
 
-## 用同一机位定位问题
+## Diagnose problems from the same camera
 
-1. **先看彩色小图。** 把入口缩到接近缩略图的尺寸，例如约 250 像素宽，用一句话说出第一眼认出的对象。若只能从特写认出，回到入口处理距离、角度、遮挡或承载背景。恢复原尺寸看细部。
-2. **再看同图灰度。** 检查主景最重要的边界在哪里消失。若彩色可辨、灰度合并，按该边界的用途选择加深背板、留一道真实空隙或改变受光面。刻意低对比的安静墙面可以保留。
-3. **分开诊断颜色和光。** 调色时固定相机、几何、光照和曝光。查光照时固定材质和曝光，只改变相关光源，比较照到哪个面、亮部是否溢出、暗部是否吞掉轮廓。需要水面反光或金属亮边时，也看普通照明下是否有厚度、分缝或透底等可导出的识别线索。
-4. **回到玩家视角收尾。** 复看改动影响的入口、邻近机位和离线预览。若 Blender 与 WebGL 的第一眼不同，检查材质覆盖、环境补光和相机。按[后端外观说明](./backend-compatibility.md)区分已回读的原生字段、本地灯光或着色效果与游戏内实测。对白模到成品的关键调整，可留一句“哪个构件变了、从哪里看变清楚了”。
+1. **Start with a small color image.** Reduce the entrance view to roughly thumbnail size, for example about 250 pixels wide. Name the first object you recognize in one sentence. If you recognize it only up close, return to the entrance and address distance, angle, obstructions or the background behind it. Restore full size to review details.
+2. **Check the same image in grayscale.** Find where the most important boundary of the focal area disappears. If it is clear in color but merges in grayscale, consider what that edge needs to do. Darken the backing, leave a physical gap or change which surface catches light. Keep deliberately quiet, low-contrast walls.
+3. **Diagnose color and light separately.** Lock camera, geometry, lighting and exposure when adjusting color. To check lighting, lock materials and exposure and change only the relevant light. Compare which surface it illuminates, whether highlights clip and whether shadows swallow the silhouette. When the design needs reflections on water or bright metal edges, also check for exportable cues under ordinary lighting, such as thickness, joints or a visible bottom through the water.
+4. **Finish from the player's viewpoint.** Recheck the affected entrance, nearby cameras and offline preview. If Blender and WebGL draw attention to different things first, check material overrides, ambient fill and cameras. Use the [backend appearance guide](./backend-compatibility.md) to distinguish native fields verified by readback, local lighting or shading effects and in-game tests. For key changes between blockout and final build, a single sentence can record which component changed and from where it became clearer.

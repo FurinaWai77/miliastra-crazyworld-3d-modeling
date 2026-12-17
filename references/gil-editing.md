@@ -1,32 +1,32 @@
-# 修改现有 GIL 关卡副本
+# Edit a copy of an existing GIL level save
 
-只在用户明确提出检查或修改关卡存档时启用。纯咨询、提供参考文件、普通建模与 GIA 交付不会触发写入。用户只要求检查时仅使用 `--inspect`。保留原始存档，不改游戏目录、不启动客户端、不上传或发布。
+Use this workflow only when the user explicitly asks to inspect or edit a level save. General advice, a reference file, routine modeling, and GIA delivery alone never authorize a write. If the user requests inspection only, use only `--inspect`. Keep the original save intact. Leave the game directory untouched and do not launch the client, upload files, or publish anything.
 
-## 选择操作
+## Choose an operation
 
-从技能根目录调用 Python 3.10+。使用完整技能目录和标准库。已有原生清单或兼容 GIA 时无需渊星、素材库或 Blender。使用用户指定的底本，避免拿演示模板替代。多份底本或同名实体无法区分时先核对目标。
+Run Python 3.10+ from the skill root with the complete skill directory and the standard library. With a native manifest or compatible GIA, you can work without Yuanxing, an asset library, or Blender. Use the base file specified by the user. Never substitute a demo template. If several base files or entities with the same name could match, confirm the target first.
 
-| 用户意图 | 模式 | 结果 |
+| User goal | Mode | Result |
 |---|---|---|
-| 只往元件库放一件家具或建筑 | `gil-prefab` | 新增一个静态空模型元件及 1–999 个装饰物，保留场景摆放 |
-| 创建元件并摆放一次或多次 | `gil-place` | 新增一个元件，每个 `--at` 放一个实例，全部引用这个元件 |
-| 追加整片街区或独立布景 | `gil-scene` | 按清单的世界坐标逐件新增独立静态实体 |
-| 移动已有静态实体 | `gil-move` | 只修改指定实体位置和 Y 轴角度，保留其他轴旋转、缩放与装饰物 |
+| Add one piece of furniture or one building to the prefab library only | `gil-prefab` | Adds one static prefab with an empty-model host and 1–999 decorations. Existing scene placements stay unchanged. |
+| Create a prefab and place it one or more times | `gil-place` | Adds one prefab and places an instance for each `--at`. All instances reference the same prefab. |
+| Append an entire district or independent scene dressing | `gil-scene` | Adds each item as an independent static entity at the world coordinates in the manifest. |
+| Move an existing static entity | `gil-move` | Changes only the specified entity's position and Y-axis angle. Preserves rotation about the other axes, scale, and decorations. |
 
-`gil-place` 每次调用都会新建一个元件。相同物件要摆多次就一次传多个 `--at`。需要复用已有库中元件 ID、覆盖元件、删除物件、改地形数据、改节点图或动态玩法时，当前工具不支持，保留底本并明确说明缺口。
+Each call to `gil-place` creates a new prefab. To place the same object several times, supply multiple `--at` arguments in one call. The tool cannot reuse existing library prefab IDs, overwrite prefabs, delete objects, or edit terrain data, node graphs, or dynamic gameplay. For these requests, preserve the base file and explain the specific limitation.
 
-## 查找目标与坐标
+## Locate the target and check coordinates
 
 ```powershell
 python -B scripts/edit_gil.py --source work/base.gil --inspect
-python -B scripts/edit_gil.py --source work/base.gil --inspect --find 长凳
+python -B scripts/edit_gil.py --source work/base.gil --inspect --find Bench
 ```
 
-`--find` 按场景实体名包含匹配，最多列前 100 个，核对 `match_count` 和 ID。不要把素材 ID、元件 ID 当成场景实体 ID。位置用游戏坐标 X Y Z，单位米、Y 向上，最后一项为绕 Y 轴的绝对角度（度）。移位时保留原有朝向就传入读取的原始 Y 角。只改朝向时传原坐标。不要从 Blender 的 Z 向上坐标直接照抄。
+Replace `Bench` with a substring of the actual scene entity name. `--find` lists up to the first 100 matches. Check `match_count` and the IDs. Use the scene entity ID, keeping it distinct from the asset ID and prefab ID. Supply X Y Z in meters in the game's Y-up coordinate system, followed by the absolute angle around Y in degrees. To move an entity without changing its orientation, pass its original Y angle from inspection. To change only the orientation, pass the original coordinates. Convert Blender's Z-up coordinates before use.
 
-## 预演、写入和核验
+## Preview, write, and verify
 
-先用 `--dry-run` 看变更，再把同一组参数传给 `--out` 写入新的工作副本。最后用 `--verify` 从原始底本和相同参数重算，核对磁盘文件。此例用长凳清单放置两个朝向不同的实例。
+Preview the changes with `--dry-run`, then use the same edit arguments with `--out` to write a new working copy. Finally, use `--verify` to recompute the result from the original base file and the same arguments, then check the file on disk. This example places two instances of the bench manifest facing different directions.
 
 ```powershell
 $edit = @('scripts/edit_gil.py', '--source', 'work/base.gil', '--mode', 'gil-place',
@@ -37,7 +37,7 @@ python -B @edit --out work/placed.gil
 python -B @edit --verify work/placed.gil
 ```
 
-其他操作沿用相同流程。以下示例中的文件名、ID 和坐标要换成实际值。
+Follow the same steps for other operations. Replace the filenames, IDs, and coordinates below with the actual values.
 
 ```powershell
 python -B scripts/edit_gil.py --source work/base.gil --mode gil-prefab --gia work/house.gia --dry-run
@@ -45,9 +45,9 @@ python -B scripts/edit_gil.py --source work/base.gil --mode gil-scene --request 
 python -B scripts/edit_gil.py --source work/base.gil --mode gil-move --entity-id 1077936135 --at 8 0 4 45 --dry-run
 ```
 
-- 优先用 `--request` 传扁平静态零件清单或 components JSON。已有兼容 Blender 工程时复用 [GIA 导出](../scripts/offline_gia/使用说明.md)的已核验快照。元件以原点为摆放基点，零件坐标相对主体。独立场景使用世界坐标。按 999 件限制核算每个元件，超限时先优化，不能自行切换成分散实体。
-- `--gia` 接受本技能可逐字节重建资产内容的 GIA。元件模式对应 `prefab`，独立场景对应 `static`。分组实体、混合资产、非默认 shell 或 variant、未知字段无法保真时停止，优先找同版原清单。新建静态元件会保留支持的变换、颜色、材质、碰撞和攀爬设置。
-- 检查 `before`、`after`、`changed_sections`、分配的 ID 和 `verified`。模板计数含玩家等其他模板，应看增量。N 件元件摆放 K 次会增加 N 个模板装饰记录、K 个场景实体和 N×K 个实例装饰记录。核对 `source_sha256` 不变、预演和写入的 `output_sha256` 一致。仅交付回读通过的副本，失败时不交付测试文件。
-- 仅支持已识别的分区和默认页签布局。库写入涉及 4、6、27，摆放另加 5，独立实体涉及 5、6，移动只改 5。保留其他分区、既有记录和未识别字段。工具不新增编辑器预览区记录，不会校验全图预算、原地图建筑穿插、实际游戏表现或发布资格。说明离线验证范围和未实测的客户端行为。
+- Prefer `--request` with a flat manifest of static parts or a `components` JSON file. For an existing compatible Blender project, reuse the verified snapshot from [GIA export](../scripts/offline_gia/%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.md). Prefab placement uses the origin as the pivot, with part coordinates relative to the host. Independent scene entities use world coordinates. Check each prefab against the 999-part limit. Optimize over-budget prefabs first. Never switch to separate entities without the user's agreement.
+- `--gia` accepts GIA files whose asset contents the skill can reconstruct byte for byte. Use `prefab` files for prefab operations and `static` files for independent scenes. Stop if the tool cannot faithfully preserve grouped entities, mixed assets, nondefault shell or variant values, or unknown fields. Look first for the original manifest from the same version. New static prefabs retain supported transforms, colors, materials, collision, and climbing settings.
+- In a dry run, `verified` indicates only that the in-memory structure matches the expected changes. A version field alone cannot guarantee client compatibility. Check `before`, `after`, `changed_sections`, the assigned IDs, and `verified`. Template counts include other templates such as the player, so check the increase. Placing an N-part prefab K times adds N template decoration records, K scene entities, and N×K instance decoration records. Confirm that `source_sha256` stays unchanged and that `output_sha256` matches between the dry run and the write. Deliver only a copy that passes readback. Withhold test files if verification fails.
+- The tool supports only recognized sections and the default tab layout. Library writes touch sections 4, 6, and 27. Placement also touches 5. Independent entities use 5 and 6. Moves change only 5. Preserve all other sections, existing records, and unrecognized fields. The tool adds no editor preview records and does not check the whole-map budget, intersections with existing buildings, in-game behavior, or publishing eligibility. State what the offline checks covered and which client behaviors remain untested.
 
-结构资料可参考 [openGil](https://github.com/yang999876/opengil/blob/main/docs/capabilities.md)、[Miliastra-Tools](https://github.com/Ayn1631/Miliastra-Tools) 和 [GIL 分区资料](https://github.com/QHY8IV/miliastra-ugc/blob/main/references/formats/schema/gil.proto)。运行不依赖这些外部项目。
+For format details, see [openGil](https://github.com/yang999876/opengil/blob/main/docs/capabilities.md), [Miliastra-Tools](https://github.com/Ayn1631/Miliastra-Tools), and the [GIL section schema](https://github.com/QHY8IV/miliastra-ugc/blob/main/references/formats/schema/gil.proto). The tool runs independently of these external projects.

@@ -457,7 +457,7 @@ def d(out: Path):
     txt = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     ref_paths = sorted((SKILL / "references").glob("*.md"))
     refs = "".join(p.read_text(encoding="utf-8") for p in ref_paths)
-    for key, where in (("单件道具", txt), ("heading_to_yaw", refs), ("prefab_bounds.py", txt), ("probe_rotation.py", refs + txt),
+    for key, where in (("references/hero-props.md", txt), ("heading_to_yaw", refs), ("prefab_bounds.py", txt), ("probe_rotation.py", refs + txt),
                        ("--expected-float", refs + txt), ("blockout", txt), ("opacity=", refs + txt), ("anchor=\"top\"", refs + txt),
                        ("primitive_ratio", refs), ("Six-Point Visual QA Checklist", refs),
                        ("vista_ref_match", txt + refs), ("excessive_expected_float", txt + refs)):

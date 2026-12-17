@@ -20,6 +20,8 @@ Set `WEBGL_TEST_BROWSER` to a Chromium or Edge executable to include the offline
 
 修改场景检查时，重点运行 `test_output_paths.py`（拒绝覆盖工程、附属文件和硬链接）、`test_dressing.py`（版本指纹、实体身份、可见组逐对比较）、`test_collection_visibility.py`（多集合链接及嵌套实例）和 `test_audit_coverage.py`（隐式地面与水面承托边界）。
 
+`test_builder_roundtrip.py` 覆盖无效素材编号、两种预算范围，以及渊星插件创建单体后的工程重开、审计与再次导出。插件用例需要本地渊星环境。`test_planting.py` 覆盖非地栽碰撞和多部件体素植株的落根计数。
+
 修改 GIL 编辑器时用 `python -B -m unittest discover -s tests/regression -p test_edit_gil.py -v`。合成底本不含玩家存档。用真实底本做补充验证时仅在工作目录输出新文件，按 [存档指南](../../references/gil-editing.md)核对结果，不提交存档。
 
 ## 原生网格补充测试

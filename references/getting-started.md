@@ -1,85 +1,85 @@
 # Getting Started From Scratch
 
-从技能根目录运行命令，或给脚本传绝对路径。将成果放到用户项目的工作目录。
+Run commands from the skill root or supply absolute paths to the scripts. Save results in the working directory of the user's project.
 
 ## First run
 
-### 没装任何建模软件
+### Start without modeling software
 
-只要能读取技能文本，就能给用户一份可照着搭的方案。写出主体轮廓、拆件数量、每组尺寸、放置关系和待验证项。需要图元清单时，复制[三件长凳](../examples/no-install/bench.json)的格式。位置按中心点填写，Y 向上。示例中两支脚从 0 到 0.38 m，座面底部在 0.38 m，座面顶部在 0.46 m。换尺寸后再核对接触。没有执行工具时在对话中给出完整 JSON，标明未导出、未验证。
+If you can read the skill text, you can provide a plan the user can build by hand. Describe the main silhouette, part count, dimensions of each group, relative placement, and anything still to verify. For a primitive manifest, follow the [three-part bench](../examples/no-install/bench.json) format. Use center positions with Y up. In the example, the two supports extend from 0 to 0.38 m. The bottom of the seat is at 0.38 m and the top at 0.46 m. Recheck contact after resizing. If you cannot run tools, provide the complete JSON in the conversation and state that export and verification are pending.
 
-| 想得到什么 | 最少需要 | 暂缺时能做什么 |
+| Goal | Minimum requirements | What you can do if something is missing |
 |---|---|---|
-| 构思、原生图元草稿、手搭步骤 | 能读写文字的助手 | 纯对话也可给方案，按图判断另需看图能力 |
-| 从图元清单或已有 request 导出 GIA 并回读 | 完整技能目录和 Python 3.10+ 标准库 | 保留组件清单。已有组件不需要再搜库 |
-| 编辑、渲染基础图元，生成 WebGL 交互预览 | Blender 4.x / 5.x，可利用其自带 Python | 先导出可用的 GIA 或保留草稿。无须 Node 或插件 |
-| 查本机预制件 | Python 3.10+ 和[任选一套库的索引](#asset-libraries) | 仅按[案例索引](scenic-prefab-recipes.md)给候选，标记未核实 |
-| 原生预制件测量及真实形状预览 | Blender 4.x / 5.x、索引及对应的渊星网格或星构 GLB | 有目录可先查 ID。代理只能辅助布局 |
-| 生成审阅拼图、绘画拟合或使用插件 | 仅安装下文列出的对应可选项 | 继续不依赖该工具的步骤 |
+| Concept, native primitive draft, or manual build steps | An assistant that can read and write text | Give the plan in chat. Judging a reference image also requires image viewing. |
+| Export and verify a GIA from a primitive manifest or an existing request | Complete skill directory and Python 3.10+ with the standard library | Keep the component manifest. Existing components need no further catalog search. |
+| Edit and render basic primitives or generate an interactive WebGL preview | Blender 4.x / 5.x, optionally using its bundled Python | Export a usable GIA first or keep the draft. Neither Node nor a plugin is required. |
+| Search local prefabs | Python 3.10+ and [an index from either library](#asset-libraries) | Suggest candidates only from the [example index](scenic-prefab-recipes.md) and mark them as unverified. |
+| Measure native prefabs and preview their actual geometry | Blender 4.x / 5.x, an index, and the corresponding Yuanxing meshes or XingGou GLBs | Look up IDs if the catalog is available. Use proxies only for layout. |
+| Generate review sheets, fit paintings, or use the plugin | Install only the applicable optional tools listed below | Continue any steps that do not depend on the missing tool. |
 
-### Agent 如何给选择
+### How the agent should present choices
 
-先判断当前任务是否受影响。纯图元导出遇到缺库提示可以直接继续。需要或默认使用素材库而未检测到可用库时，按[选库提示](#asset-libraries)询问用户并推荐渊星。已指定库时直接按对应步骤处理。
+First determine whether the issue affects the task. For a primitive-only export, continue past a missing-library warning. If the task requires or defaults to a library and no usable one is detected, follow the [library selection guidance](#asset-libraries) to ask the user and recommend Yuanxing. If the user has already chosen a library, follow its instructions directly.
 
-只需从图元清单或已有 request 导出 GIA 时，先找现成解释器，确实没有才建议只装 Python。还要 `.blend` 或渲染时，先找 Blender，验证它自带的 Python 能否运行下方导出测试。通过后无需另装 Python。
+When the only goal is GIA export from a primitive manifest or existing request, look for an installed interpreter first. Suggest installing Python alone only if none is available. When the user also needs a `.blend` or renders, look for Blender first and try the export test below with its bundled Python. If it passes, skip a separate Python installation.
 
-> 你要的工程和 GIA 可以共用 Blender 自带的 Python。我可以从 Blender 官网下载便携版到项目的 `work/tools/`，验证后继续制作。你想这样做、指定已装的 Blender 路径，还是先拿免安装的图元清单？
+> Blender's bundled Python can handle both your project and GIA export. I can download the portable version from Blender's official site into `work/tools/` in the project, verify it, and continue the build. Would you prefer that, provide the path to an existing Blender installation, or get a primitive manifest first without installing anything?
 
-按当前系统调整示例。安装、下载或登录前说明本次需要什么、取自哪里、安装到哪里，按用户授权执行。用户已经明确选择或授权时直接按范围做。终端不可用时提供对应手动步骤。不要从报错推断需要重装整套工具。
+Adapt the example to the current operating system. Before installation, download, or sign-in, explain what the task requires, where it comes from, and where you will install it. Stay within the user's authorization. If the user has already chosen or authorized an option, proceed within that scope. If the terminal is unavailable, provide the corresponding manual steps. An error alone does not justify reinstalling the entire toolchain.
 
-### 检查与安装顺序
+### Check and install in order
 
-1. Windows 用 `Get-Command py,python,python3,blender -ErrorAction SilentlyContinue` 查看候选，再试 `py -3 --version` 或 `python --version`。商店占位程序不算已验证。macOS、Linux 用 `python3 --version`。若已有 Blender，检查其版本目录下的 `python/bin`，直接调用其中的解释器验证版本。后续把示例中的 `python` 换成实际可用命令。
-2. 若只缺 Python，获准后从 [Python 官方下载](https://www.python.org/downloads/) 选择受支持的 3.10+，或用系统包管理器安装。Windows 可先用 `winget show --id Python.Python.3.13 -e` 核对来源，再用 `winget install --id Python.Python.3.13 -e`。重新定位解释器，执行下方图元测试。不要对普通导出运行 pip。
-3. 需要工程或渲染时，从 [Blender 官方下载](https://www.blender.org/download/) 选择兼容版本，已有便携版可直接指定 `BLENDER_BIN`。用下方 `blender-basic` 验证。基础图元无需安装渊星工具箱。
-4. 只在需要时安装附加功能。拼图用 Pillow。折叠绘画按[绘画指南](folded-painting.md)选 Pillow、NumPy、SciPy 和有 C++17 能力的编译器。优先用项目虚拟环境，如 `python -m venv work/.venv` 后用该环境的解释器执行 `-m pip install Pillow`。插件模式另需与资源匹配的 `miliastra_ugc`。不要把 `bpy`、`mathutils` 当作此次缺库错误的 pip 依赖。
-5. 验证后继续用户原来的任务。命令行和环境变量只影响当前进程及其子进程，换终端需重新指定。只要实际产物通过相应验证即可，无需把所有可选项装齐。
+1. On Windows, list candidates with `Get-Command py,python,python3,blender -ErrorAction SilentlyContinue`, then try `py -3 --version` or `python --version`. A Microsoft Store placeholder does not count as a verified installation. On macOS and Linux, run `python3 --version`. If Blender is installed, check `python/bin` under its version directory and invoke the interpreter directly to verify the version. In later examples, replace `python` with the working command.
+2. If only Python is missing, get authorization and install a supported 3.10+ release from [Python's official downloads](https://www.python.org/downloads/) or the system package manager. On Windows, check the source with `winget show --id Python.Python.3.13 -e` before running `winget install --id Python.Python.3.13 -e`. Locate the interpreter again and run the primitive test below. Skip pip for ordinary exports.
+3. For a project or renders, select a compatible version from [Blender's official downloads](https://www.blender.org/download/). If a portable build is already available, set `BLENDER_BIN` directly. Run the `blender-basic` test below. Basic primitives require no Yuanxing Toolbox installation.
+4. Install extras only as needed. Review sheets use Pillow. For folded paintings, follow the [painting guide](folded-painting.md) to choose Pillow, NumPy, SciPy, and a C++17 compiler. Prefer a project virtual environment. For example, run `python -m venv work/.venv`, then use that environment's interpreter with `-m pip install Pillow`. Plugin mode also requires a version of `miliastra_ugc` that matches the assets. Do not install `bpy` or `mathutils` via pip to resolve a missing asset library.
+5. Once verified, resume the user's original task. Command-line settings and environment variables set here affect only the current process and its children. Set them again in a new terminal. Once the actual deliverables pass their applicable checks, skip any remaining optional installations.
 
 ## Asset libraries
 
-### 选库时先向用户说明区别
+### Explain the differences before selecting a library
 
-用户指定的库或路径优先。未指定时先检测现有库，渊星优先，星构备选。需要或默认使用素材库时，若已查路径没有命中、索引不可用或任务所需网格缺失，先核对已知路径。仍无可用库，必须向用户提问并等待选择。渊星列为首选并标明推荐，已指定库时直接询问该库的路径或修复方式。未经同意不下载、不切换、不改用纯图元。
+Give priority to the library or path the user specified. Otherwise, detect existing libraries first, preferring Yuanxing with XingGou as a fallback. If the task requires or defaults to a library and the search finds no match, the index is unusable, or required meshes are missing, recheck known paths. If no usable library remains, ask the user and wait for their choice. List Yuanxing first and mark it as recommended. If the user has already selected a library, ask directly for its path or how to repair it. Obtain consent before downloading, switching libraries, or changing to a primitive-only build.
 
-> 已检查的路径里没有找到本次可用的素材库。推荐渊星工具箱，覆盖的游戏 ID 更多，需登录并确认「千星奇域 UGC 工具」权益。备选星构完整版约 1.51 GB，无需渊星账号。你想准备渊星（推荐）、提供已有素材库路径，还是使用星构完整版？
+> I couldn't find a usable asset library in the paths checked. I recommend Yuanxing Toolbox for its wider game ID coverage. It requires sign-in and confirmation of access to Miliastra Wonderland UGC Tools. The full XingGou package is about 1.51 GB and requires no Yuanxing account. Would you like to set up Yuanxing (recommended), provide an existing library path, or use the full XingGou package?
 
-| 对比 | [渊星工具箱](https://ugc.seadp.cn/download) | [星构完整版](https://github.com/Crazyfourrrrrrrrrrr/XingGou/releases/tag/v0.4.0) |
+| Comparison | [Yuanxing Toolbox](https://ugc.seadp.cn/download) | [Full XingGou package](https://github.com/Crazyfourrrrrrrrrrr/XingGou/releases/tag/v0.4.0) |
 |---|---|---|
-| 适用情况 | 优先选用，特别是指定预制件、需要插件时 | 已有星构包，或希望不依赖渊星账号时 |
-| 准备成本 | 由工具箱管理资源。下载量及账号权益以客户端为准 | v0.4.0 完整 ZIP 约 1.51 GB。源码版没有素材 |
-| 搜索范围 | 实测 1.2.7 索引含 2,950 个 ID，含空模型 | 实测 2,996 个独立 GLB，按星构默认绑定取 2,367 个模型。其余 629 个未默认绑定，不能直接作为游戏预制件导出 |
-| 预览与测量 | Blender 加几何库和贴图。默认无需启用插件 | Blender 加内置 glTF 2.0 导入器。使用 `use_plugin=False`，不支持渊星插件模式 |
+| Best fit | First choice, especially for specific prefabs or plugin use | When the package is already available or the user prefers to work without a Yuanxing account |
+| Setup | The toolbox manages the assets. Check the client for download size and account access. | The full v0.4.0 ZIP is about 1.51 GB. The source distribution omits assets. |
+| Search coverage | The tested 1.2.7 index contained 2,950 IDs, including the empty model. | Testing found 2,996 distinct GLBs. XingGou's default bindings cover 2,367 models. The other 629 lack default bindings and cannot be exported directly as game prefabs. |
+| Preview and measurement | Blender plus the geometry library and textures. The plugin can stay disabled by default. | Blender with its built-in glTF 2.0 importer. Set `use_plugin=False`. Yuanxing plugin mode is unsupported. |
 
-两库均为第三方整理。数量会随版本变动，ID 相同也要复核尺寸、方向、材质和支点。**指定 ID 时先查该 ID 是否可用。** 缺项要说明并征求替代选择，不猜编号、不自动下载第二套库。使用本人有权使用的资源，素材保留在本机。
+Both libraries are third-party collections. Counts vary by version. Even when IDs match, recheck dimensions, orientation, materials, and pivots. **For a requested ID, check its availability first.** Report missing items and ask the user to choose an alternative. Never guess IDs or automatically download a second library. Use only assets you have permission to use and keep them on the local machine.
 
 ### Yuanxing
 
-**渊星素材库获取步骤（Windows）**
+**Set up the Yuanxing asset library on Windows**
 
-1. 已有渊星素材库时直接[定位并验证](#verify-library)。否则从[渊星工具箱下载页](https://ugc.seadp.cn/download)获取安装器，说明安装位置，获准后安装。按提示登录，找到「千星奇域 UGC 工具」（Blender Tools，模块 `blender`）。
-2. 确认账号有此模块的使用权益。具体领取方式、费用和可用版本以工具箱为准。需要登录、领取或付费时让用户自行处理，不代为购买。
-3. 在该模块按提示准备 Blender 创作环境，同步素材目录、几何库和所需贴图。等环境显示已就绪后再检测。仅解压 Skill、安装 Blender 或下载单独的 JSON 都不能提供完整模型。
-4. `official_prefab_blender_library.json` 提供索引。实测版本的网格文件为 `geometry-0.blend` 到 `geometry-3.blend`，基础贴图位于 `textures-light/`。按本机版本实际引用的文件检查。只缺贴图或网格时优先回工具箱补齐。
+1. If the Yuanxing asset library is already available, [locate and verify it](#verify-library). Otherwise, get the installer from the [Yuanxing Toolbox download page](https://ugc.seadp.cn/download), explain the installation location, and install with authorization. Follow the sign-in prompts and locate Miliastra Wonderland UGC Tools (Blender Tools, module `blender`).
+2. Confirm that the account has access to this module. Check the toolbox for current access procedures, fees, and available versions. Leave sign-in, claiming access, and payment to the user. Never purchase on the user's behalf.
+3. Follow the module prompts to set up the Blender creation environment and sync the asset catalog, geometry library, and required textures. Wait for the environment to show as ready before checking it. Unpacking the skill, installing Blender, or downloading a standalone JSON file alone cannot provide complete models.
+4. The index is `official_prefab_blender_library.json`. The tested version stored meshes in `geometry-0.blend` through `geometry-3.blend` and basic textures in `textures-light/`. Check the files actually referenced by the installed version. If only textures or meshes are missing, use the toolbox first to restore them.
 
 ### XingGou
 
-**星构素材库获取步骤**
+**Set up the XingGou asset library**
 
-1. 已有完整包时复用。否则先说明约 1.51 GB 的下载和解压位置，获准后从[星构 v0.4.0 发布页](https://github.com/Crazyfourrrrrrrrrrr/XingGou/releases/tag/v0.4.0)选择 `XingGou-0.4.0-full.zip`。对照同页 `XingGou-0.4.0-SHA256SUMS.txt` 校验。不要选 `source.zip`、教程或 GitHub 的源代码包。
-2. 完整解压，保留 `XingGou/library/inventory.json`、`library/assets/` 和可选尺寸统计 `library/master-verification.json` 的相对位置。无需启动星构服务。可以把 `--library` 指向 `XingGou`、`library` 或 `inventory.json`。本技能不会自动扫描整盘寻找星构。
-3. 查库使用 Python 3.10+。星构自带的运行时面向 Windows x64，使用前先验证解释器，也可直接用已有 Python。星构自身的网页预览与本技能生成的 Blender 工程分开。需要本技能测量或预览时，验证 Blender 的 glTF 导入器能加载目标 GLB。
-4. 依据[星构的目录规则](https://github.com/Crazyfourrrrrrrrrrr/XingGou/blob/v0.4.0/core/catalog.py)，同一模型合并别名，取首个整数模板 ID。仅检索这些已绑定记录，不读取个人 `bindings.json`，不把本地字符串 ID 当游戏编号。尺寸统计不能确定支点。插件模式仅限渊星。
+1. Reuse an existing full package if available. Otherwise, explain the roughly 1.51 GB download and where you will extract it. With authorization, select `XingGou-0.4.0-full.zip` from the [XingGou v0.4.0 release page](https://github.com/Crazyfourrrrrrrrrrr/XingGou/releases/tag/v0.4.0). Verify it against `XingGou-0.4.0-SHA256SUMS.txt` from the same page. Skip `source.zip`, the tutorial, and GitHub's source archives.
+2. Extract the entire package. Preserve the relative locations of `XingGou/library/inventory.json`, `library/assets/`, and the optional dimension statistics in `library/master-verification.json`. You can leave the XingGou service stopped. Point `--library` to `XingGou`, `library`, or `inventory.json`. The skill does not automatically scan entire drives for XingGou.
+3. Use Python 3.10+ for catalog searches. XingGou's bundled runtime targets Windows x64. Verify its interpreter before use or use an existing Python installation. XingGou's own web preview is separate from the Blender project generated by this skill. For measurement or preview with the skill, verify that Blender's glTF importer can load the target GLB.
+4. Follow [XingGou's catalog rules](https://github.com/Crazyfourrrrrrrrrrr/XingGou/blob/v0.4.0/core/catalog.py) to merge aliases for the same model and take the first integer template ID. Search only these bound records. Leave personal `bindings.json` files unread and never use local string IDs as game IDs. Dimension statistics cannot establish the pivot. Only Yuanxing supports plugin mode.
 
 ### Verify library
 
-**定位已有素材并验证**
+**Locate and verify existing assets**
 
-1. 运行 `python -B scripts/doctor.py --skip-blender-probe`。默认在用户目录、Windows 本地固定盘和常用应用目录的已知 YuanxingTools 布局中查找，不全盘递归。找不到只说明已查路径没命中。若已知自定义安装位置，直接给 `--library` 传工具安装目录、含 JSON 的文件夹或 JSON 完整路径。
-2. 若用户只知道大致位置，在指定的安装目录内查找文件名。例如 PowerShell 中运行 `Get-ChildItem -LiteralPath 'D:\工具\渊星' -Filter official_prefab_blender_library.json -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 5 -ExpandProperty FullName`。把示例路径换为真实目录。常见相对位置为 `blender/versions/<版本>/<构建>/libraries/<编号>/library/`。
-3. 明确路径的优先级为 `--library`、`MILIASTRA_ASSET_LIBRARY_ROOT`、自动查找。指定错误路径时先更正，或在当前 PowerShell 清除过期值 `Remove-Item Env:MILIASTRA_ASSET_LIBRARY_ROOT -ErrorAction SilentlyContinue` 后再试。跨工具最稳妥的是设置为直接含 JSON 的目录。
+1. Run `python -B scripts/doctor.py --skip-blender-probe`. By default, discovery checks known YuanxingTools layouts in the user directory, on Windows local fixed drives, and in common application directories. It skips recursive full-drive scans. A failed search establishes only that the checked paths had no match. If you know the custom installation location, pass the tool installation directory, the folder containing the JSON, or the full JSON path to `--library`.
+2. If the user knows only the general location, search by filename within the specified installation directory. In PowerShell, for example, run `Get-ChildItem -LiteralPath 'D:\Tools\Yuanxing' -Filter official_prefab_blender_library.json -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 5 -ExpandProperty FullName`. Replace the example path with the actual directory. A common relative path is `blender/versions/<version>/<build>/libraries/<id>/library/`.
+3. Path priority is `--library`, then `MILIASTRA_ASSET_LIBRARY_ROOT`, then automatic discovery. Correct an invalid path before retrying, or clear a stale value in the current PowerShell session with `Remove-Item Env:MILIASTRA_ASSET_LIBRARY_ROOT -ErrorAction SilentlyContinue`. For the most reliable behavior across tools, specify the directory directly containing the JSON.
 
 ```powershell
-$lib = 'D:\工具\渊星'  # 替换成实际位置。星构示例为 D:\工具\XingGou
+$lib = 'D:\Tools\Yuanxing'  # Use the actual path, e.g. D:\Tools\XingGou for XingGou.
 $check = python -B scripts/doctor.py --library "$lib" --json | ConvertFrom-Json
 $check.prefab_catalog
 $check.native_meshes
@@ -89,9 +89,9 @@ if ($check.prefab_catalog.status -eq 'loadable') {
 }
 ```
 
-检查 `prefab_catalog.provider` 是否为所选的 `yuanxing` 或 `xinggou`。目录为 `missing` 时检查路径。`found` 且带错误时检查文件是否为空、损坏或格式不兼容。`loadable` 说明能查素材。`native_meshes.status` 为 `verified` 仅代表载入过一个网格样本。仍要检查目标 ID 的 `mesh_file_present` 并实际测量。星构的文件统计只覆盖默认绑定的 GLB。
+Check that `prefab_catalog.provider` matches the selected `yuanxing` or `xinggou` library. If the catalog is `missing`, check the path. If it is `found` with an error, check for an empty, corrupted, or incompatible file. A `loadable` catalog supports searches. A `verified` value for `native_meshes.status` means only that one sample mesh loaded. Still check `mesh_file_present` for the target ID and measure it directly. XingGou file statistics cover only GLBs with default bindings.
 
-测量与建模在同一终端使用上面的 `MILIASTRA_ASSET_LIBRARY_ROOT`。切换库后用 `prefab_bounds.py --backend native --refresh` 重新测量，为每个库使用独立的 `--out` 文件。把测量文件传给 `MiliastraSceneBuilder(bounds_path=...)`。示例的 `20002184` 是竹子，实际使用时换成用户所需 ID。
+Measure and build in the same terminal using the `MILIASTRA_ASSET_LIBRARY_ROOT` set above. After switching libraries, measure again with `prefab_bounds.py --backend native --refresh` and use a separate `--out` file for each library. Pass the measurement file to `MiliastraSceneBuilder(bounds_path=...)`. The example ID `20002184` is bamboo. Replace it with the ID the user needs.
 
 ```powershell
 if ($check.blender.status -eq 'verified' -and $check.prefab_catalog.status -eq 'loadable') {
@@ -100,9 +100,9 @@ if ($check.blender.status -eq 'verified' -and $check.prefab_catalog.status -eq '
 }
 ```
 
-### 验证纯 Python 交付
+### Verify a Python-only export
 
-长凳示例用 `asset_kind: prop` 标记单体，自动导出 1 个静态元件和 3 个装饰物。多物件场景用 `scene`。先创建可写工作目录。命令中不需要指定任何素材路径。
+The bench example uses `asset_kind: prop` to mark a single object and automatically exports 1 static prefab with 3 decorations. Use `scene` for scenes with multiple objects. Create a writable working directory first. These commands need no asset paths.
 
 ```sh
 python -B scripts/export_gia.py --components examples/no-install/bench.json --out work/bench.gia
@@ -113,8 +113,8 @@ python -B scripts/export_gia.py --backend prefab --verify work/bench.gia --compa
 
 | Task | Check |
 |---|---|
-| Export or verify a GIA with a `.request` or native components | Run the [Python exporter](../scripts/offline_gia/使用说明.md) on the data. Use `--mode primitive-json` for a first-time smoke test. |
-| Search for prefabs | Use `python -B scripts/search_prefabs.py --query "台阶" --limit 20`. Set `MILIASTRA_ASSET_LIBRARY_ROOT` or pass `--library` if discovery needs a path. |
+| Export or verify a GIA with a `.request` or native components | Run the [Python exporter](../scripts/offline_gia/%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.md) on the data. For a first-time test run `python -B scripts/smoke_test.py --mode primitive-json`. |
+| Search for prefabs | Use `python -B scripts/search_prefabs.py --role stair --limit 20`. For a name search, pass `--query` with a substring of the actual catalog name. Set `MILIASTRA_ASSET_LIBRARY_ROOT` or pass `--library` if discovery needs a path. |
 | Edit Blender scenes, measure prefabs, or render | Resolve Blender below. Check the catalog and native display meshes as well if building with official prefabs. |
 | Use the optional add-on | Check whether `miliastra_ugc` loads in the selected Blender installation. The native prefab preview and offline GIA routes work without it. |
 
@@ -137,7 +137,7 @@ Use `& $blender` in the PowerShell examples. On macOS/Linux, set `blender` to th
 ## Smoke-test the selected route
 
 ```powershell
-# Python export only
+# Python only: independent static entities, grouped entities and a static prefab
 python -B scripts/smoke_test.py --mode primitive-json
 # Plugin-free Blender editing and export
 python -B scripts/smoke_test.py --mode blender-basic
@@ -145,11 +145,20 @@ python -B scripts/smoke_test.py --mode blender-basic
 python -B scripts/smoke_test.py --mode blender-ugc
 ```
 
-Use `--mode auto` for broad environment checks. Export probes use asymmetric sample data and verify static and grouped wire readback. Blender-based probes additionally check parent-child transforms and save/reopen behavior. Use `doctor.py` to check native display meshes. Verify the user's scene locally. The player reviews in-game behavior.
+Use `--mode auto` for broad environment checks. The Python test also checks automatic single-object selection. Blender probes cover static and grouped export, parent-child transforms and save/reopen behavior. Use `doctor.py` to check native display meshes. For the optional [GIL route](gil-editing.md), run `python -B -m unittest discover -s tests/regression -p test_edit_gil.py` on synthetic fixtures. No player save is required. The player reviews in-game behavior.
 
 ## Build a small scene
 
 In a new working directory, save this as `build_example.py`. It uses one native primitive and needs only Python and Blender.
+
+Both examples describe the same box in meters, 2 m wide, 1 m deep, and 3 m tall, with the center of its base at the origin.
+
+| Interface | Axes and arguments | The same box |
+|---|---|---|
+| Blender's `builder.box` | Z up. Supply the minimum and maximum bounds for X, then Y, then Z. | `-1, 1, -0.5, 0.5, 0, 3` |
+| Primitive JSON | Y up. Give the center and dimensions in X, height, depth order. | `{"shape":"cube","position":[0,1.5,0],"scale":[2,3,1]}` |
+
+The builder converts coordinates automatically. GIL placement also uses Y-up game coordinates, with the prefab pivot as the placement point.
 
 ```python
 import sys
@@ -161,7 +170,7 @@ sys.path.insert(0, str(skill_dir / "scripts"))
 from scene_builder import MiliastraSceneBuilder, build_and_save
 
 builder = MiliastraSceneBuilder("Example prop")
-builder.box("prop", "Example block", -0.5, 0.5, -0.5, 0.5, 0.0, 1.0, [0.3, 0.6, 0.8, 1.0])
+builder.box("prop", "Example block", -1, 1, -0.5, 0.5, 0, 3, [0.3, 0.6, 0.8, 1.0])
 build_and_save(
     builder,
     blend_path="model.blend",
@@ -178,11 +187,11 @@ From that directory, set `$skill` to the absolute path of this skill and run the
 $skill = 'C:\path\to\miliastra-crazyworld-3d-modeling'
 $blender = (python -B "$skill/scripts/doctor.py" --skip-blender-probe --json | ConvertFrom-Json).blender.path
 & $blender --factory-startup --background --disable-autoexec --python-exit-code 1 --python build_example.py -- "$skill"
-python -B "$skill/scripts/export_gia.py" --verify model.gia --compare model.request
+python -B "$skill/scripts/export_gia.py" --backend prefab --verify model.gia --compare model.request
 ```
 
 Open `model.blend` to inspect the block. The readback compares `model.gia` against `model.request`. For native library meshes, remove `native_preview=False` and [pass your measured bounds](./prefab-cheatsheet.md#measure-prefab-bounds-and-silhouettes) to the builder.
 
 ## Project layout
 
-Keep inputs read-only. Keep the request, scripts, bounds, audit evidence and other supporting files in the working folder. Follow the [scene delivery rules](../SKILL.md#验证与交付). Reuse the project's existing layout when available.
+Keep inputs read-only. Keep the request, scripts, bounds, audit evidence and other supporting files in the working folder. Follow the [scene delivery rules](../SKILL.md#verification-and-delivery). Reuse the project's existing layout when available.

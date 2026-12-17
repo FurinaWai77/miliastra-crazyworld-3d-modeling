@@ -25,6 +25,7 @@ _SCRIPT_DIR = Path(__file__).resolve().parent
 if str(_SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_DIR))
 
+from offline_gia.prefab_id import parse_prefab_id
 
 _BUILDS = 0
 CLASSIC_CAP = 200
@@ -189,7 +190,7 @@ class Assembly:
         climbable: bool = True,
     ) -> "Assembly":
         self.items.append({
-            "prefab_id": int(prefab_id),
+            "prefab_id": parse_prefab_id(prefab_id),
             "name": name,
             "x": float(x), "y": float(y), "z": float(z),
             "sx": float(sx), "sy": float(sy), "sz": float(sz),
@@ -281,12 +282,12 @@ class MiliastraSceneBuilder:
                 raise ValueError("opacity requires an explicit color (custom_color_enabled)")
             if not 0.0 <= float(opacity) <= 100.0:
                 raise ValueError(f"opacity must be 0..100 percent, got {opacity}")
+        pid = parse_prefab_id(prefab_id)
         eid = self.next_id
         self.next_id += 1
         self.categories[cat] = self.categories.get(cat, 0) + 1
         if float_ok:
             self.expected_float.add(eid)
-        pid = int(prefab_id)
         ent: dict[str, Any] = {
             "local_id": eid,
             "prefab_id": pid,
@@ -880,6 +881,18 @@ def _apply_preview_material(obj, appearance: dict[str, Any] | None, mat_cache: d
     return True
 
 
+def plugin_request(scene, base, rows, export_mode):
+    """Rebuild the same request during creation, audit and add-on extraction."""
+    from miliastra_ugc.runtime import build_gia_export_payload
+
+    doc = json.loads(build_gia_export_payload(base, rows, export_mode=export_mode))
+    kind = scene.get("crazyworld_asset_kind", "scene")
+    if kind != "scene":
+        doc["asset_kind"] = kind
+        doc["name"] = base["name"]
+    return doc
+
+
 def build_and_save(
     builder: MiliastraSceneBuilder,
     *,
@@ -916,6 +929,8 @@ def build_and_save(
     if asset_kind not in ASSET_KINDS:
         raise ValueError(f"Invalid asset_kind {asset_kind!r}")
     total = len(builder.entities)
+    if budget < 0:
+        raise ValueError("budget must be non-negative")
     if budget > 0 and total > budget:
         raise ValueError(f"Entity count {total} exceeds budget {budget}")
     if builder.categories.get("blockout") and not allow_blockout:
@@ -1082,7 +1097,6 @@ def build_and_save(
     else:
         ensure_miliastra_loaded(host_dir, library_dir)
         from miliastra_ugc import automation
-        from miliastra_ugc.runtime import build_gia_export_payload
         from miliastra_ugc.scene import load_base_scene, save_base_scene, transform_rows
 
         def call(method, params=None, **binding):
@@ -1144,6 +1158,8 @@ def build_and_save(
                 ent_by_id[actual_eid]["appearance"] = ent["appearance"]
                 actual_app_map[actual_eid] = ent["appearance"]
         save_base_scene(base_scene, bpy.context.scene)
+        # The add-on's payload schema doesn't carry the skill's auto-export choice.
+        bpy.context.scene["crazyworld_asset_kind"] = asset_kind
         stamped = _stamp_official_appearance(set(local_to_actual.values()), actual_app_map)
         bpy.context.view_layer.update()
 
@@ -1160,19 +1176,15 @@ def build_and_save(
         used_mode = export_mode
         mode_fallback = False
         try:
-            payload = build_gia_export_payload(base_after, rows, export_mode=used_mode)
+            parsed = plugin_request(bpy.context.scene, base_after, rows, used_mode)
         except Exception as exc:
             print(f"WARNING: export_mode={export_mode!r} failed ({exc}); falling back to 'unlimited'")
             used_mode = "unlimited"
             mode_fallback = True
-            payload = build_gia_export_payload(base_after, rows, export_mode=used_mode)
+            parsed = plugin_request(bpy.context.scene, base_after, rows, used_mode)
 
         req_p.parent.mkdir(parents=True, exist_ok=True)
-        parsed = json.loads(payload)
-        if asset_kind != "scene":
-            parsed["asset_kind"] = asset_kind
-            parsed.setdefault("name", builder.scene_name)
-            payload = json.dumps(parsed, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        payload = json.dumps(parsed, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         req_p.write_bytes(payload)
     colored_out = sum(1 for e in parsed.get("entities", []) if (e.get("appearance") or {}).get("custom_color_enabled"))
 

@@ -2,7 +2,7 @@
 """Isolated cold-start single-object smoke test for Miliastra 3D modeling.
 
 Modes:
-  - primitive-json : local JSON self-check plus static and grouped .gia export
+  - primitive-json : local JSON self-check plus static, prefab and grouped .gia export
   - blender-basic  : headless Blender SE(3) parent-child matrix, color, and .blend save/reopen check
   - blender-ugc    : blender-basic PLUS miliastra_ugc API checks and a populated prefab catalog
   - auto           : chooses plugin-free blender-basic with supported Blender, else primitive-json
@@ -65,7 +65,11 @@ def run_primitive_smoke(tmp_dir: Path) -> dict:
     grouped_ver = grouped_res["verification"]
     grouped_ok = bool(grouped_res.get("backend") == "grouped" and grouped_ver["passed"]
                       and grouped_ver["primary_count"] == 1 and grouped_ver["decoration_count"] == 1)
-    all_ok = ok and gia_ok and grouped_ok
+    prefab_res = export_request_to_gia({**loaded, "asset_kind": "prop"}, tmp_dir / "smoke_prefab.gia")
+    prefab_ver = prefab_res["verification"]
+    prefab_ok = (prefab_res["backend"] == "prefab" and prefab_ver["passed"]
+                 and prefab_ver["prefab_count"] == 1 and prefab_ver["decoration_count"] == 1)
+    all_ok = ok and gia_ok and grouped_ok and prefab_ok
     tiers = []
     if ok:
         tiers.append("T1_local_json_serialization_selfcheck")
@@ -73,6 +77,8 @@ def run_primitive_smoke(tmp_dir: Path) -> dict:
         tiers.extend(["T2_static_gia_binary_export", "T3_static_gia_wire_readback"])
     if grouped_ok:
         tiers.extend(["T2_grouped_gia_compatibility_export", "T3_grouped_gia_wire_readback"])
+    if prefab_ok:
+        tiers.extend(["T2_prefab_gia_binary_export", "T3_prefab_gia_wire_readback"])
     return {
         "mode": "primitive-json",
         "passed": all_ok,
@@ -85,6 +91,7 @@ def run_primitive_smoke(tmp_dir: Path) -> dict:
             "gia_bytes": gia_res["verification"]["container"]["file_size"],
             "gia_wire_ok": gia_ok,
             "grouped_compatibility_ok": grouped_ok,
+            "prefab_auto_export_ok": prefab_ok,
         },
         "warnings": [],
     }
