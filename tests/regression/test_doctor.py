@@ -13,6 +13,22 @@ from doctor import CATALOG_NAME, find_blender, probe_blender_version
 
 
 class ColdStartTests(unittest.TestCase):
+    def test_toolbox_custom_storage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            local = Path(tmp)
+            setting = local / "Yuanxing/Tools/blender/storage-location.json"
+            setting.parent.mkdir(parents=True)
+            module = local / "custom/YuanxingTools/blender"
+            lib = module / "versions/1.2.9/build/libraries/0/library"
+            lib.mkdir(parents=True)
+            (lib / CATALOG_NAME).write_text('{"prefabs":[{"prefab_id":20003871}]}')
+            setting.write_text(json.dumps(str(module)), encoding="utf-8")
+            env = dict(os.environ, LOCALAPPDATA=tmp, PYTHONIOENCODING="utf-8")
+            env.pop("MILIASTRA_ASSET_LIBRARY_ROOT", None)
+            cmd = [sys.executable, "-B", str(SCRIPTS / "search_prefabs.py"), "--json"]
+            data = json.loads(subprocess.check_output(cmd, env=env))
+            self.assertEqual(data["results"][0]["prefab_id"], 20003871)
+
     def test_portable_install_catalog_file_and_path_priority(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "素材 空间"

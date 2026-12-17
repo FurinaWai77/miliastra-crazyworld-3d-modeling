@@ -21,6 +21,8 @@ Choose the workflow by the requested result. Read only the sections relevant to 
 
 ### Prefab libraries
 
+- **Interactive Blender editor.** For manual placement, coloring, GIA export or editing a GIL copy in Blender, use the [session-only Yuanxing panel](references/blender-editor.md). Its library and configuration are local to the launch. Ordinary headless builds do not need this panel.
+
 - **Look up only what you need.** Use `python -B scripts/search_prefabs.py --role stair` for a category, `--query` for a name in the installed catalog or `--id` for an exact ID. Locate libraries with `python -B scripts/doctor.py --skip-blender-probe --json`. Pass `--library "PATH"` for a custom location. For measurement or preview, use the full diagnostic to check Blender 4.x or 5.x, `prefab_catalog` and `native_meshes`.
 - **Honor the user's choice.** When both libraries satisfy the task, prefer Yuanxing. Use XingGou if it is the only suitable one. Respect a specified path or library and ask before switching.
 - **If a required or default library is unavailable, ask first.** Report what was checked. When no provider is specified, offer setting up Yuanxing Tools first as the recommended option, followed by providing a local path or using the full XingGou distribution as applicable. Explain [coverage, account requirements and downloads](references/getting-started.md#asset-libraries). Until the user chooses, continue independent work only. Do not install, download, switch to primitives or deliver proxy boxes. Skip selection for offline exports from existing lists, 2D primitive artwork and primitive builds that need no native vegetation.

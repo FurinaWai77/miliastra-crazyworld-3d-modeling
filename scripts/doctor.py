@@ -56,6 +56,17 @@ def catalog_path(root):
 
 
 def default_asset_roots():
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        setting = Path(local) / "Yuanxing/Tools/blender/storage-location.json"
+        try:
+            value = json.loads(setting.read_bytes())
+            if isinstance(value, str):
+                module = Path(value)
+                if module.is_absolute() and module.name.lower() == "blender":
+                    yield module
+        except (OSError, ValueError):
+            pass
     yield Path.home()
     if platform.system() == "Windows":
         import ctypes
@@ -79,10 +90,10 @@ def version_folders(root: Path, *, explicit: bool):
     """Known YuanxingTools layouts, including a user-selected install or blender directory."""
     if explicit:
         yield root / "blender/versions"
-        if root.name.lower() == "blender":
-            yield root / "versions"
-        elif root.name.lower() == "versions":
+        if root.name.lower() == "versions":
             yield root
+    if root.name.lower() == "blender":
+        yield root / "versions"
     for prefix in (root / "YuanxingTools", root / "YuanxingTools/YuanxingTools"):
         yield prefix / "blender/versions"
 
