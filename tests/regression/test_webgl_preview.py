@@ -177,7 +177,7 @@ class WebGLPreviewTests(unittest.TestCase):
         const timer = setInterval(() => {
           if (statusEl.style.display !== 'none') return;
           clearInterval(timer);
-          let ok = boxCenter.y > 99;
+          let ok = boxCenter.y > 99 && renderer.capabilities.logarithmicDepthBuffer === true;
           for (const mode of ['overview', 'eye', 'rear', 'top']) {
             document.querySelector('button[data-cam="' + mode + '"]').click();
             renderer.render(scene, camera);
