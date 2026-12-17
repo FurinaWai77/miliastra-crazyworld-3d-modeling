@@ -4,7 +4,7 @@ Use this workflow when native basic shapes form much of a scene, building, prop 
 
 ## Vary the whole assembly first
 
-1. **Choose a clear role and dominant shape for each group.** For a building, sketch the footprint, height and setbacks, entrance, major openings, and roofline. For props, vary the silhouette, open and closed parts, and support profile. For rocks or trees built from primitives, vary the main outline and where the pieces meet the terrain.
+1. **Choose a clear role and dominant shape for each group.** For a building, sketch the footprint, height and setbacks, entrance, major openings, and roofline. For props, vary the silhouette, open and closed parts, and support profile. For rocks, vary the outline and terrain contact. Use [native vegetation](./planting.md) unless the user explicitly requests voxel vegetation.
 2. **Compare neighboring groups before dressing.** Use neutral lighting or a silhouette view and inspect the front, a relevant side, and the intended player view. If two groups read as the same, change an obvious feature such as footprint, wing, void, center of mass, or entrance depth. Apply color and surface decoration after this comparison.
 3. **Share parts that hold the style together.** Reuse the same frame, beam, fitting, or sill with compatible dimensions. Give placements a meaningful name prefix so an entire group can be found, hidden for comparison, or revised. Use `Assembly` and `b.place_assembly(...)` for reusable multi-piece modules. Each placed part becomes an entity.
 
