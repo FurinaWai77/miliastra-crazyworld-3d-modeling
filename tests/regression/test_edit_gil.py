@@ -14,6 +14,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from offline_gia.vendor_sources.vendor.format_support.format_core.protobuf import wire as w
 
 
+def frame(payload):
+    return struct.pack(">5I", len(payload) + 20, 1, 806, 2, len(payload)) + payload + struct.pack(">I", 0x679)
+
+
 def sample_gil():
     tab = w.len_field(3, w.rebuild_message([w.varint_field(3, 2)]))
     categories = [w.len_field(1, w.rebuild_message([w.varint_field(1, kind), tab]))
@@ -23,7 +27,7 @@ def sample_gil():
         w.len_field(8, b""), w.len_field(27, b""), w.len_field(43, b"7.0.0"),
         w.len_field(999, b"keep me"),
     ])
-    return struct.pack(">5I", len(payload) + 20, 1, 806, 2, len(payload)) + payload + struct.pack(">I", 0x679)
+    return frame(payload)
 
 
 def values(data, *path):
@@ -65,11 +69,159 @@ class GilTests(unittest.TestCase):
         result = subprocess.run(
             [sys.executable, "-B", ROOT / "scripts/edit_gil.py", "--source", source,
              *geometry, "--mode", mode, *args],
-            cwd=self.root, capture_output=True,
+            cwd=self.root, capture_output=True, env={**os.environ, "PYTHONUTF8": "1"},
         )
         self.assertEqual(source.read_bytes(), before)
         self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
         self.assertNotIn(b"Traceback", result.stderr)
+        if ok:
+            return json.loads(result.stdout)
+
+    def delete(self, *args, ok=True):
+        return self.cli("gil-delete", *args, source=self.out, request=None, ok=ok)
+
+    def test_delete_entities_and_keep_other_tab_namespaces(self):
+        self.cli("gil-scene", "--out", self.out)
+        top = w.parse_fields(self.out.read_bytes()[20:-4])
+        scene = values(w.rebuild_message(top), 5, 1)
+        first, middle, last = [one(obj, 1) for obj in scene]
+        # A different category can have the same numeric ID as a placed entity.
+        ref = w.rebuild_message([w.varint_field(1, 200), w.varint_field(2, first)])
+        tab = w.rebuild_message([w.varint_field(3, 2), w.len_field(5, ref)])
+        other = w.rebuild_message([w.varint_field(1, 9), w.len_field(3, tab)])
+        w.set_bytes(top, 6, w.first_bytes(top, 6) + w.rebuild_message([w.len_field(1, other)]))
+        self.out.write_bytes(frame(w.rebuild_message(top)))
+
+        output = self.root / "deleted.gil"
+        targets = ("--entity-id", str(first), "--entity-id", str(last))
+        plan = self.delete(*targets, "--dry-run")
+        self.assertFalse(output.exists())
+        self.assertEqual(plan["scene_ids"], [first, last])
+        self.assertEqual([item["name"] for item in plan["removed"]], ["seat", "right_support"])
+        self.assertEqual(plan["removed"][0]["decoration_ids"], [])
+        saved = self.delete(*targets, "--out", output)
+        self.assertEqual(saved["output_sha256"], plan["output_sha256"])
+        self.assertEqual(saved["changed_sections"], [5, 6])
+        self.delete(*targets, "--verify", output)
+        raw = output.read_bytes()
+        data = raw[20:-4]
+        self.assertEqual(values(data, 5, 1), [scene[1]])
+        categories = values(data, 6, 1)
+        self.assertEqual(categories[-1], other)
+        self.assertEqual(values(categories[0], 3, 5, 2), [middle])
+        self.assertEqual(one(data, 999), b"keep me")
+        self.delete(*targets, "--out", output, ok=False)
+        self.assertEqual(output.read_bytes(), raw)
+        output.write_bytes(raw.replace(b"keep me", b"changed"))
+        self.delete(*targets, "--verify", output, ok=False)
+
+    def test_delete_intersect_filters_and_cascade_only_owned_parts(self):
+        self.cli("gil-place", "--at", "1", "2", "3", "90", "--at", "-4", "5", "6", "0",
+                 "--out", self.out)
+        before = self.out.read_bytes()[20:-4]
+        first, second = values(before, 5, 1)
+        pid = one(before, 4, 1, 1)
+        both = [one(first, 1), one(second, 1)]
+        self.assertEqual(self.delete("--name", "长凳", "--dry-run")["scene_ids"], both)
+        self.assertEqual(self.delete("--prefab-id", str(pid), "--dry-run")["scene_ids"], both)
+        output = self.root / "one-instance.gil"
+        plan = self.delete("--name-prefix", "长凳", "--prefab-id", str(pid),
+                           "--bounds", "0", "1", "2", "2", "3", "4", "--out", output)
+        self.assertEqual(plan["scene_ids"], both[:1])
+        self.assertEqual(plan["changed_sections"], [5, 6, 27])
+        removed, = plan["removed"]
+        self.assertEqual(removed["id"], both[0])
+        self.assertEqual(removed["at"], [1, 2, 3, 90])
+        self.assertEqual(removed["prefab_id"], pid)
+        self.assertEqual(removed["decoration_ids"], w.decode_packed_varints(one(links(first, 5), 501)))
+        after = output.read_bytes()[20:-4]
+        self.assertEqual(values(after, 5, 1), [second])
+        self.assertEqual(one(after, 4), one(before, 4))
+        self.assertEqual(values(after, 27, 1), values(before, 27, 1))
+        self.assertEqual(values(after, 27, 2), values(before, 27, 2)[3:])
+        self.assertEqual(values(after, 6, 1, 3, 5, 2), [pid, both[1], pid])
+
+    def test_reuse_equals_direct_placement(self):
+        library = self.root / "lib.gil"
+        prefab = self.cli("gil-prefab", "--out", library)["prefab_id"]
+        poses = ["--at", "4", "1", "2", "30", "--at", "2", "0", "3", "-15"]
+        direct = self.root / "direct.gil"
+        self.cli("gil-place", *poses, "--out", direct)
+        plan = self.cli("gil-reuse", "--prefab-id", str(prefab), *poses, "--out", self.out,
+                        source=library, request=None)
+        self.assertEqual(direct.read_bytes(), self.out.read_bytes())
+        self.assertEqual(plan["after"]["scene_decorations"], 6)
+        result = self.delete("--entity-id", str(plan["scene_ids"][0]), "--dry-run")
+        self.assertEqual(result["after"]["scene_decorations"], 3)
+
+    def test_delete_reject_invalid_or_empty_selection(self):
+        self.cli("gil-scene", "--out", self.out)
+        first = str(values(self.out.read_bytes()[20:-4], 5, 1, 1)[0])
+        target = self.root / "unexpected.gil"
+        for args in [(), ("--name", ""), ("--name", "sea"), ("--name-prefix", "s"),
+                     ("--name-prefix", "  "), ("--name", "seat", "--prefab-id", "10009002"),
+                     ("--entity-id", first, "--entity-id", "99999999"),
+                     ("--bounds", "1", "0", "0", "-1", "2", "3"),
+                     ("--bounds", "nan", "0", "0", "1", "2", "3"),
+                     ("--name", "seat", "--at", "1", "2", "3", "4"),
+                     ("--name", "seat", "--request", BENCH)]:
+            with self.subTest(args=args):
+                self.delete(*args, "--out", target, ok=False)
+                self.assertFalse(target.exists())
+        self.cli("gil-scene", "--name", "seat", "--dry-run", ok=False)
+
+    def test_delete_reject_built_in_dynamic_and_damaged_ownership(self):
+        self.cli("gil-scene", "--out", self.out)
+        raw = self.out.read_bytes()
+        first = values(raw[20:-4], 5, 1)[0]
+        target = self.root / "unsafe.gil"
+        original_id = w.encode_varint(one(first, 1))
+        self.assertEqual(raw.count(original_id), 2)
+        self.out.write_bytes(raw.replace(original_id, w.encode_varint(1086324737)))
+        self.delete("--name", "seat", "--out", target, ok=False)
+        top = w.parse_fields(raw[20:-4])
+        w.set_bytes(top, 6, one(sample_gil()[20:-4], 6))
+        self.out.write_bytes(frame(w.rebuild_message(top)))
+        self.delete("--name", "seat", "--out", target, ok=False)
+        props, = [s for s in values(first, 5) if one(s, 1) == 1]
+        fields = w.parse_fields(one(props, 11))
+        w.set_varint(fields, 2, 0)
+        self.out.write_bytes(raw.replace(one(props, 11), w.rebuild_message(fields)))
+        self.delete("--name", "seat", "--out", target, ok=False)
+        self.out.unlink()
+        self.cli("gil-place", "--at", "1", "2", "3", "90", "--out", self.out)
+        raw = self.out.read_bytes()
+        owner = one(raw[20:-4], 5, 1, 1)
+        old = w.rebuild_message([w.varint_field(502, owner)])
+        wrong = w.rebuild_message([w.varint_field(502, owner + 1)])
+        self.assertIn(old, raw)
+        self.out.write_bytes(raw.replace(old, wrong, 1))
+        self.delete("--entity-id", str(owner), "--out", target, ok=False)
+        self.assertFalse(target.exists())
+
+    def test_delete_reject_surviving_references_and_wrong_child_template(self):
+        self.cli("gil-place", "--at", "1", "2", "3", "90", "--out", self.out)
+        original = self.out.read_bytes()[20:-4]
+        owner = one(original, 5, 1, 1)
+        child = values(original, 27, 2, 1)[0]
+        target = self.root / "referenced.gil"
+        for uid in (owner, child):
+            with self.subTest(surviving_reference=uid):
+                top = w.parse_fields(original)
+                w.set_bytes(top, 999, w.rebuild_message([w.varint_field(7, uid)]))
+                self.out.write_bytes(frame(w.rebuild_message(top)))
+                self.delete("--entity-id", str(owner), "--out", target, ok=False)
+                self.assertFalse(target.exists())
+        parts = w.parse_fields(one(original, 27))
+        instances = [part for part in parts if part.number == 2]
+        first = w.parse_fields(instances[0].value)
+        w.set_bytes(first, 12, one(instances[1].value, 12))
+        top = w.parse_fields(original)
+        parts[parts.index(instances[0])] = w.len_field(2, w.rebuild_message(first))
+        w.set_bytes(top, 27, w.rebuild_message(parts))
+        self.out.write_bytes(frame(w.rebuild_message(top)))
+        self.delete("--entity-id", str(owner), "--out", target, ok=False)
+        self.assertFalse(target.exists())
 
     def test_reject_invalid_prefab_ids_before_preview_or_write(self):
         request = self.root / "invalid.json"

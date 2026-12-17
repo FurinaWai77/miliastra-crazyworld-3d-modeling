@@ -89,7 +89,9 @@ Record the permitted changes, budget, main viewpoint, moment of reveal, two iden
 
 ## Optional level-save editing
 
-Use [GIL editing](references/gil-editing.md) only on an explicit request concerning an existing `.gil`. Ordinary modeling, prefab creation, map generation and GIA export leave saves untouched. Use the specified source. Check files already supplied before asking for an ambiguous or missing source. Supported changes include adding a static prefab to the library, placing one or more instances of a new prefab, appending independent static scenery and moving a static object by entity ID. Use `scripts/edit_gil.py` for writing and verification. No game launch is required.
+Use [GIL editing](references/gil-editing.md) only on an explicit request concerning an existing `.gil`. Ordinary modeling, prefab creation, map generation and GIA export leave saves untouched. Check supplied files before asking for a missing or ambiguous source. Use `scripts/edit_gil.py` for inspection, new static prefabs, reuse of decorated empty-model prefabs, placement, scenery, movement and filtered deletion of static instances. Removing an instance retains its library template. Never infer permission to delete a template from a placement edit.
+
+For multiple steps or advanced edits, use `scripts/gil_tools.py` with a reviewed JSON plan. Choose [openGil](references/gil-opengil.md) for library operations, instance reuse, transforms, color, attachments and variables. Choose [Miliastra MCP](references/gil-mcp.md) for prefab properties, terrain, environment, lighting, cameras, spawn, components, gameplay and UI. These dependencies are optional and local. Inspect the exact matches, preview the whole plan, write a new copy and verify it by replay. Report any tool or version limits. No game launch is required.
 
 ## Single objects and scene export
 
