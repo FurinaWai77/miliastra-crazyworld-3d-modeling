@@ -18,6 +18,11 @@
   支持交付<b>可编辑的 Blender 工程、经过回读校验的 GIA，以及可离线旋转查看的网页预览</b>，方便继续修改、分享和在千星编辑器里试用。
 </p>
 
+<p align="center">
+  欢迎加入 QQ 群 <b>1076787173</b>，分享建模案例和使用反馈。入群验证请填写「疯狂世界skill」。<br>
+  感谢渊星工具箱提供灵感。
+</p>
+
 ## 快速上手
 
 1. 在 GitHub 点击 **Code → Download ZIP**，解压后保留整个文件夹。
@@ -101,9 +106,7 @@ python -B scripts/smoke_test.py --mode primitive-json
 
 [首次使用](references/getting-started.md#first-run) · [Blender 示例](references/getting-started.md#build-a-small-scene) · [建模案例](references/modeling-cases.md) · [回归测试](tests/regression/README.md)
 
-## 交流与许可
-
-QQ 群 **1076787173**，入群验证填写「疯狂世界skill」。感谢渊星工具箱提供灵感。
+## 许可
 
 本项目采用 [GPL-3.0](LICENSE) 许可。第三方组件保留各自的许可。
 
